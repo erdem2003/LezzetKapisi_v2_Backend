@@ -1,0 +1,8 @@
+# Business servisine ÖZEL bağımlılıklar (Dilim 0: iskelet + DB).
+# Ortak paketler (python-jose, python-dotenv) kök requirements.txt'te.
+# JWT doğrulama (python-jose) Dilim 1'de get_current_user ile devreye girecek.
+
+asyncpg==0.30.0            # PostgreSQL bağlantı havuzu + ham SQL (db.py)
+fastapi==0.115.5           # web framework (main.py)
+uvicorn[standard]==0.32.1  # ASGI sunucu (uygulamayı çalıştırır)
+redis==5.2.1               # kuyruk Redis'ine iş bırakma (shared/event_bus.py, stream:mail)

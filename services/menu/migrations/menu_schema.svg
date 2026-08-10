@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 700" font-family="Segoe UI, Arial, sans-serif">
+  <style>
+    .title { font-size: 22px; font-weight: 700; fill: #0F6E56; }
+    .thead { fill: #1D9E75; }
+    .thot  { fill: #D85A30; }
+    .tname { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+    .tsub  { font-size: 10px; font-weight: 400; fill: #EAFBF4; }
+    .tsubh { font-size: 10px; font-weight: 400; fill: #FBEAE2; }
+    .tbody { fill: #F6FBF9; stroke: #CFE7DD; stroke-width: 1; }
+    .thoty { fill: #FDF2EC; stroke: #F0C9B8; stroke-width: 1; }
+    .col   { font-size: 11px; fill: #223; }
+    .pk    { font-size: 11px; font-weight: 700; fill: #0F6E56; }
+    .fk    { font-size: 11px; font-style: italic; fill: #185FA5; }
+    .rel   { stroke: #8AA; stroke-width: 1.6; fill: none; }
+    .rel1  { stroke: #1D9E75; stroke-width: 2; fill: none; }
+    .reld  { stroke: #B08; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+    .rlbl  { font-size: 10px; fill: #567; }
+    .note  { font-size: 11px; fill: #667; }
+    .nbox  { fill: #FFF7F2; stroke: #F0C4B3; stroke-width: 1; }
+  </style>
+
+  <text x="40" y="38" class="title">menu_db — Tablo İlişkileri (sabit ↔ oynak ayrık)</text>
+
+  <!-- ===== food_categories ===== -->
+  <g>
+    <rect x="40" y="66" width="210" height="24" rx="5" class="thead"/>
+    <text x="52" y="83" class="tname">food_categories</text>
+    <rect x="40" y="90" width="210" height="44" class="tbody"/>
+    <text x="52" y="107" class="pk">🔑 food_id  (YOLO cls+1)</text>
+    <text x="52" y="125" class="col">food_name</text>
+  </g>
+
+  <!-- ===== menu_stars ===== -->
+  <g>
+    <rect x="40" y="168" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="185" class="tname">menu_stars</text>
+    <rect x="40" y="192" width="250" height="112" class="tbody"/>
+    <text x="52" y="209" class="pk">🔑 star_id</text>
+    <text x="52" y="227" class="col">sender_id  (users)</text>
+    <text x="52" y="245" class="fk">menu_id  → menu_items</text>
+    <text x="52" y="263" class="col">star_value  0–5</text>
+    <text x="52" y="281" class="col">created_at · updated_at</text>
+    <text x="52" y="298" class="col">UNIQUE(sender_id, menu_id)</text>
+  </g>
+
+  <!-- ===== menu_comments ===== -->
+  <g>
+    <rect x="40" y="336" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="353" class="tname">menu_comments</text>
+    <rect x="40" y="360" width="250" height="112" class="tbody"/>
+    <text x="52" y="377" class="pk">🔑 comment_id</text>
+    <text x="52" y="395" class="col">sender_id  (users)</text>
+    <text x="52" y="413" class="fk">menu_id  → menu_items</text>
+    <text x="52" y="431" class="col">comment · labels[] (NLP)</text>
+    <text x="52" y="449" class="col">classified</text>
+    <text x="52" y="466" class="col">created_at</text>
+  </g>
+
+  <!-- ===== price_performance ===== -->
+  <g>
+    <rect x="40" y="504" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="521" class="tname">price_performance</text>
+    <rect x="40" y="528" width="250" height="112" class="tbody"/>
+    <text x="52" y="545" class="pk">🔑 price_performance_id</text>
+    <text x="52" y="563" class="col">sender_id  (users)</text>
+    <text x="52" y="581" class="fk">menu_id  → menu_items</text>
+    <text x="52" y="599" class="col">price_performance_value  0–10</text>
+    <text x="52" y="617" class="col">created_at · updated_at</text>
+    <text x="52" y="634" class="col">UNIQUE(sender_id, menu_id)</text>
+  </g>
+
+  <!-- ===== menu_items (SABİT) ===== -->
+  <g>
+    <rect x="430" y="200" width="290" height="30" rx="5" class="thead"/>
+    <text x="442" y="215" class="tname">menu_items</text>
+    <text x="442" y="226" class="tsub">SABİT → agresif cache'lenir</text>
+    <rect x="430" y="230" width="290" height="192" class="tbody"/>
+    <text x="442" y="248" class="pk">🔑 menu_id</text>
+    <text x="442" y="266" class="fk">business_id → Business (cross-db)</text>
+    <text x="442" y="284" class="col">food_name · food_description</text>
+    <text x="442" y="302" class="col">food_price · food_photo_url</text>
+    <text x="442" y="320" class="fk">category_ids[] → food_categories</text>
+    <text x="442" y="338" class="col">active</text>
+    <text x="442" y="356" class="col">created_at</text>
+    <text x="442" y="374" class="col">updated_at  (işletme düzenleyince)</text>
+    <text x="442" y="404" class="note">Oyu/yorumu YOK → cache oylardan</text>
+    <text x="442" y="418" class="note">etkilenmez.</text>
+  </g>
+
+  <!-- ===== menu_stats (OYNAK) ===== -->
+  <g>
+    <rect x="820" y="200" width="290" height="30" rx="5" class="thot"/>
+    <text x="832" y="215" class="tname">menu_stats</text>
+    <text x="832" y="226" class="tsubh">OYNAK → Rating/NLP Worker günceller</text>
+    <rect x="820" y="230" width="290" height="210" class="thoty"/>
+    <text x="832" y="248" class="pk">🔑 menu_id  (1:1, FK)</text>
+    <text x="832" y="266" class="col">average_star · total_star · count_star</text>
+    <text x="832" y="284" class="col">average_price_performance</text>
+    <text x="832" y="302" class="col">total_price_performance</text>
+    <text x="832" y="320" class="col">count_price_performance</text>
+    <text x="832" y="338" class="col">count_command  (yorum sayısı)</text>
+    <text x="832" y="356" class="col">menu_statistic[3]  (NLP)</text>
+    <text x="832" y="374" class="col">updated_at</text>
+    <text x="832" y="404" class="note">Her yıldız/yorumda burası yazılır;</text>
+    <text x="832" y="418" class="note">cache'lenmez (ya da kısa TTL).</text>
+  </g>
+
+  <!-- ===== İlişkiler ===== -->
+  <!-- menu_items 1:1 menu_stats -->
+  <path class="rel1" d="M720 300 L 820 300"/>
+  <text x="726" y="292" class="rlbl">1 : 1 · menu_id</text>
+
+  <!-- menu_stars -> menu_items -->
+  <path class="rel" d="M290 240 C 360 245, 380 265, 430 275"/>
+  <text x="300" y="255" class="rlbl">N:1 · menu_id · CASCADE</text>
+
+  <!-- menu_comments -> menu_items -->
+  <path class="rel" d="M290 405 C 360 390, 390 330, 430 315"/>
+  <text x="300" y="400" class="rlbl">N:1 · menu_id · CASCADE</text>
+
+  <!-- price_performance -> menu_items -->
+  <path class="rel" d="M290 570 C 380 520, 400 390, 430 360"/>
+  <text x="300" y="560" class="rlbl">N:1 · menu_id · CASCADE</text>
+
+  <!-- food_categories .. menu_items.category_ids -->
+  <path class="reld" d="M250 112 C 340 130, 380 260, 430 320"/>
+  <text x="262" y="150" class="rlbl">category_ids[] (dizi, FK yok)</text>
+
+  <!-- business note -->
+  <rect x="430" y="470" width="410" height="52" rx="6" class="nbox"/>
+  <text x="444" y="490" class="note">business_id = businesses.business_id (Business servisi, AYRI DB).</text>
+  <text x="444" y="508" class="note">Cross-db FK YOK; ilişki JWT sub + uygulama düzeyinde kurulur.</text>
+</svg>

@@ -1,0 +1,95 @@
+"""
+Event bus — Redis Streams (kuyruk Redis) yayıncısı.
+
+İki ayrı Redis vardır (docker-compose): cache (allkeys-lru) ve queue (noeviction+AOF).
+Bu modül QUEUE Redis'ine bağlanır — mesajlar kaybolmamalı (iş kuyruğu, kalıcı).
+
+Kullanım (yayıncı servis):
+  - açılışta:  await init_queue(settings.redis_queue_url)     # FastAPI lifespan
+  - iş atmak:  await publish(STREAM_MAIL, {"type": EVENT_MAIL_WELCOME, "sub_id": ...})
+  - kapanışta: await close_queue()
+
+Tüketen taraf (Mail Worker) aynı stream'i XREADGROUP + Consumer Group ile okuyacak
+(sonraki parça). Her iş türü AYRI stream → her worker yalnızca kendi stream'ini görür.
+
+Not: İlk kez business servisinde kullanılıyor ama birden çok servis (Auth, Mail Worker)
+paylaşacağı için shared/ altında — ortak tuğla.
+
+Bağlantı TEMBEL açılır (from_url ilk komutta bağlanır): kuyruk Redis'i o an erişilemezse
+bile servis AYAĞA KALKAR. Yayın best-effort olduğu için birincil işi (CRUD) engellemez.
+"""
+
+import redis.asyncio as redis
+
+# --- Stream adları (iş türü başına ayrı stream) ---
+STREAM_MAIL = "stream:mail"
+STREAM_STAR = "stream:star"       # yıldız değişti → Rating Worker ortalamayı hesaplar
+STREAM_PRICE = "stream:price"     # fiyat/performans değişti → Rating Worker hesaplar
+STREAM_COMMENT = "stream:comment" # yeni yorum → NLP Worker BERT ile labels'ı doldurur (Faz 4)
+
+# --- Mail iş türleri (job type) ---
+# Not: e-posta DOĞRULAMA maili kuyruğa girmez — Auth servisi onu kendisi senkron
+# gönderiyor (services/auth/mailer.py). Kuyruğa yalnızca kişiselleştirme sonrası
+# "hoş geldin" maili düşer.
+EVENT_MAIL_WELCOME = "mail.welcome"
+
+# --- Rating event kaynağı (source) ---
+# stream:star / stream:price ORTAK altyapıdır: hem menü hem işletme yıldızları buraya düşer.
+# Rating Worker paylaşımlıdır → hangi servisin verisi olduğunu 'source' söyler, worker o
+# servisin internal ucuna "yeniden hesapla" dedirtir (DB'ye DOĞRUDAN yazmaz — database-per-service).
+# Event yalnızca HEDEFİ taşır: {"source": ..., "target_id": ...}. Yıldız DEĞERİ taşınmaz;
+# worker sahibinden tüm oyları okuyup yeniden hesaplar (senkron AVG değil; idempotent).
+SOURCE_MENU = "menu"
+SOURCE_BUSINESS = "business"
+
+# Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
+# XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.
+# Not: worker'lar tüketimi yetiştirdiği sürece budanan mesajlar zaten işlenmiş olur.
+# Sınır, olası backlog'tan bol tutulmalı ki henüz işlenmemiş iş atılmasın.
+STREAM_MAXLEN = 10_000
+
+_client: "redis.Redis | None" = None
+
+
+async def init_queue(url: str) -> "redis.Redis":
+    """Queue Redis istemcisini kurar (uygulama açılışında, lifespan).
+
+    Ping ATMAZ — bağlantı ilk komutta (publish) kurulur. Amaç: kuyruk düşük olsa bile
+    servisin ana işini (business CRUD) startup'ta bloklamamak.
+    """
+    global _client
+    if _client is not None:
+        return _client
+    _client = redis.from_url(url, decode_responses=True)
+    return _client
+
+
+def get_queue() -> "redis.Redis":
+    """Açık istemciyi döner. Kurulmadan çağrılırsa hata (kurulum hatası göstergesi)."""
+    if _client is None:
+        raise RuntimeError(
+            "Queue Redis istemcisi kurulmadı. Uygulama lifespan'inde init_queue() çağrılmalı."
+        )
+    return _client
+
+
+async def close_queue() -> None:
+    """Uygulama kapanırken bağlantıyı bırakır."""
+    global _client
+    if _client is not None:
+        await _client.aclose()
+        _client = None
+
+
+async def publish(stream: str, fields: dict, maxlen: int = STREAM_MAXLEN) -> str:
+    """Bir stream'e iş bırakır (XADD) + stream'i maxlen ile budar. Döner: mesaj id'si.
+
+    fields düz bir sözlük olmalı (değerler str/int/float); Redis stream alanları
+    iç içe yapı kabul etmez.
+
+    approximate=True → Redis tam olarak maxlen'e değil, VERİMLİ biçimde budar (yalnızca
+    dolu makro-node'ları — ~100'lük blokları — atar). Bu yüzden uzunluk kısa süreliğine
+    maxlen'i biraz aşabilir; karşılığında budama neredeyse bedavadır. Sınırsız büyüme
+    (RAM şişmesi + noeviction Redis'in XADD'i reddetmesi) böylece önlenir.
+    """
+    return await get_queue().xadd(stream, fields, maxlen=maxlen, approximate=True)

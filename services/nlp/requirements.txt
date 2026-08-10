@@ -1,0 +1,16 @@
+# NLP servisi — Türkçe BERT çok-etiketli yorum sınıflandırma (eski CommentClassification ile aynı çekirdek).
+# transformers, BERT gövdesini (dbmdz/bert-base-turkish-cased) ilk çalıştırmada indirir.
+#
+# NOT: torch/numpy KESİN sürümle (==) pinlenmez — paylaşılan bir conda env'e kurulunca mevcut
+# (daha yeni) torch'u DÜŞÜRÜP torchvision gibi paketleri bozabilir. Alt-sınır (>=) yeterli;
+# transformers'ı sabitliyoruz çünkü API'si sürümle değişir. İzole venv'de (K8s) exact pinlenebilir.
+fastapi>=0.115
+uvicorn>=0.30
+torch>=2.8
+transformers==4.46.3
+numpy>=2.2
+scipy>=1.13          # transformers'ın çektiği scipy numpy 2.x uyumlu olmalı (eski scipy 1.13 numpy 1.x'e derli → ABI çakışması)
+#
+# NOT: transformers, sistemde TensorFlow varsa onu da import edip h5py→numpy ABI ile patlayabilir.
+# Bu yüzden kod (nlp_model.py / bert_multilabel.py) transformers import'undan ÖNCE USE_TF=0 / USE_FLAX=0
+# ayarlıyor → transformers PyTorch'a kilitli.

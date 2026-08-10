@@ -1,0 +1,127 @@
+<svg viewBox="0 0 1000 760" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <style>
+    .bg    { fill:#ffffff; }
+    .title { fill:#1a202c; font-size:26px; font-weight:700; }
+    .sub   { fill:#718096; font-size:14px; }
+    .thead { fill:#2d3748; }
+    .thtxt { fill:#ffffff; font-size:16px; font-weight:700; }
+    .rowk  { fill:#fff8e1; }   /* PK satırı */
+    .rowf  { fill:#e8f4fd; }   /* FK satırı */
+    .col   { fill:#2d3748; font-size:14px; }
+    .typ   { fill:#a0aec0; font-size:12px; text-anchor:end; }
+    .badge { fill:#718096; font-size:11px; font-weight:700; }
+    .brd   { fill:none; stroke:#cbd5e0; stroke-width:1.5; }
+    .div   { stroke:#edf2f7; stroke-width:1; }
+    .rel   { fill:none; stroke:#e53e3e; stroke-width:2; }
+    .relt  { fill:#e53e3e; font-size:15px; font-weight:700; }
+    .rlbl  { fill:#c53030; font-size:12px; font-weight:600; }
+    .lgnd  { fill:#4a5568; font-size:13px; }
+  </style>
+
+  <rect class="bg" x="0" y="0" width="1000" height="760"/>
+
+  <text class="title" x="40" y="46">auth_db — Tablo İlişkileri</text>
+  <text class="sub"   x="40" y="70">credentials kimliğin merkezi; token'lar ve doğrulama kodu ona bağlı</text>
+
+  <!-- ================= credentials (sol) ================= -->
+  <g>
+    <rect class="brd" x="50" y="210" width="330" height="244" rx="8"/>
+    <path class="thead" d="M50 218 a8 8 0 0 1 8 -8 h314 a8 8 0 0 1 8 8 v26 h-330 z"/>
+    <text class="thtxt" x="66" y="232">credentials</text>
+
+    <rect class="rowk" x="51" y="244" width="328" height="30"/>
+    <text class="badge" x="66" y="263">PK</text>
+    <text class="col" x="94" y="263">id</text>              <text class="typ" x="365" y="263">UUID</text>
+    <text class="col" x="94" y="293">email</text>           <text class="typ" x="365" y="293">TEXT · UNIQUE</text>
+    <text class="col" x="94" y="323">password_hash</text>   <text class="typ" x="365" y="323">TEXT</text>
+    <text class="col" x="94" y="353">role</text>            <text class="typ" x="365" y="353">TEXT · user|business</text>
+    <text class="col" x="94" y="383">email_verified</text>  <text class="typ" x="365" y="383">BOOLEAN</text>
+    <text class="col" x="94" y="413">verified_at</text>     <text class="typ" x="365" y="413">TIMESTAMPTZ</text>
+    <text class="col" x="94" y="443">created_at</text>      <text class="typ" x="365" y="443">TIMESTAMPTZ</text>
+
+    <line class="div" x1="51" y1="274" x2="379" y2="274"/>
+    <line class="div" x1="51" y1="304" x2="379" y2="304"/>
+    <line class="div" x1="51" y1="334" x2="379" y2="334"/>
+    <line class="div" x1="51" y1="364" x2="379" y2="364"/>
+    <line class="div" x1="51" y1="394" x2="379" y2="394"/>
+    <line class="div" x1="51" y1="424" x2="379" y2="424"/>
+  </g>
+
+  <!-- ================= refresh_tokens (sağ üst) ================= -->
+  <g>
+    <rect class="brd" x="620" y="80" width="340" height="214" rx="8"/>
+    <path class="thead" d="M620 88 a8 8 0 0 1 8 -8 h324 a8 8 0 0 1 8 8 v26 h-340 z"/>
+    <text class="thtxt" x="636" y="102">refresh_tokens</text>
+
+    <rect class="rowk" x="621" y="114" width="338" height="30"/>
+    <text class="badge" x="636" y="133">PK</text>
+    <text class="col" x="664" y="133">id</text>            <text class="typ" x="945" y="133">UUID</text>
+    <rect class="rowf" x="621" y="144" width="338" height="30"/>
+    <text class="badge" x="636" y="163">FK</text>
+    <text class="col" x="664" y="163">subject_id</text>    <text class="typ" x="945" y="163">UUID</text>
+    <text class="col" x="664" y="193">token_hash</text>    <text class="typ" x="945" y="193">TEXT</text>
+    <text class="col" x="664" y="223">expires_at</text>    <text class="typ" x="945" y="223">TIMESTAMPTZ</text>
+    <text class="col" x="664" y="253">revoked</text>       <text class="typ" x="945" y="253">BOOLEAN</text>
+    <text class="col" x="664" y="283">created_at</text>    <text class="typ" x="945" y="283">TIMESTAMPTZ</text>
+
+    <line class="div" x1="621" y1="174" x2="959" y2="174"/>
+    <line class="div" x1="621" y1="204" x2="959" y2="204"/>
+    <line class="div" x1="621" y1="234" x2="959" y2="234"/>
+    <line class="div" x1="621" y1="264" x2="959" y2="264"/>
+  </g>
+
+  <!-- ================= email_verifications (sağ alt) ================= -->
+  <g>
+    <rect class="brd" x="620" y="440" width="340" height="244" rx="8"/>
+    <path class="thead" d="M620 448 a8 8 0 0 1 8 -8 h324 a8 8 0 0 1 8 8 v26 h-340 z"/>
+    <text class="thtxt" x="636" y="462">email_verifications</text>
+
+    <rect class="rowk" x="621" y="474" width="338" height="30"/>
+    <text class="badge" x="636" y="493">PK</text>
+    <text class="col" x="664" y="493">id</text>            <text class="typ" x="945" y="493">UUID</text>
+    <rect class="rowf" x="621" y="504" width="338" height="30"/>
+    <text class="badge" x="636" y="523">FK</text>
+    <text class="col" x="664" y="523">credential_id</text> <text class="typ" x="945" y="523">UUID · UNIQUE</text>
+    <text class="col" x="664" y="553">code_hash</text>     <text class="typ" x="945" y="553">TEXT</text>
+    <text class="col" x="664" y="583">attempts</text>      <text class="typ" x="945" y="583">INT · yanlış deneme</text>
+    <text class="col" x="664" y="613">resend_count</text>  <text class="typ" x="945" y="613">INT · yeni kod sayısı</text>
+    <text class="col" x="664" y="643">expires_at</text>    <text class="typ" x="945" y="643">TIMESTAMPTZ</text>
+    <text class="col" x="664" y="673">created_at</text>    <text class="typ" x="945" y="673">TIMESTAMPTZ</text>
+
+    <line class="div" x1="621" y1="534" x2="959" y2="534"/>
+    <line class="div" x1="621" y1="564" x2="959" y2="564"/>
+    <line class="div" x1="621" y1="594" x2="959" y2="594"/>
+    <line class="div" x1="621" y1="624" x2="959" y2="624"/>
+    <line class="div" x1="621" y1="654" x2="959" y2="654"/>
+  </g>
+
+  <!-- ================= ilişki 1: credentials.id (1) → refresh_tokens.subject_id (N) ================= -->
+  <path class="rel" d="M380 259 C 500 259, 500 159, 620 159"/>
+  <text class="relt" x="388" y="252">1</text>
+  <g stroke="#e53e3e" stroke-width="2" fill="none">
+    <line x1="620" y1="159" x2="604" y2="151"/>
+    <line x1="620" y1="159" x2="604" y2="159"/>
+    <line x1="620" y1="159" x2="604" y2="167"/>
+  </g>
+  <text class="relt" x="590" y="150">N</text>
+  <text class="rlbl" x="430" y="192">1 kimlik → çok token</text>
+
+  <!-- ================= ilişki 2: credentials.id (1) → email_verifications.credential_id (1) ================= -->
+  <path class="rel" d="M380 259 C 500 259, 500 519, 620 519"/>
+  <text class="relt" x="388" y="278">1</text>
+  <g stroke="#e53e3e" stroke-width="2">
+    <line x1="612" y1="511" x2="612" y2="527"/>
+  </g>
+  <text class="relt" x="592" y="512">1</text>
+  <text class="rlbl" x="430" y="452">1 kimlik → tek aktif kod (UNIQUE)</text>
+
+  <!-- ================= açıklama ================= -->
+  <rect class="rowk" x="50" y="500" width="20" height="16"/>
+  <text class="lgnd" x="78" y="513">PK — Primary Key (birincil anahtar)</text>
+  <rect class="rowf" x="50" y="526" width="20" height="16"/>
+  <text class="lgnd" x="78" y="539">FK — Foreign Key (başka tabloya işaret eder)</text>
+  <text class="lgnd" x="50" y="575">Akış: 3 kez yanlış kod → attempts sıfırlanır, yeni kod üretilir</text>
+  <text class="lgnd" x="50" y="597">(resend_count artar; tavana ulaşınca cooldown = e-posta bombasını önler).</text>
+  <text class="lgnd" x="50" y="627">Tüm FK'ler ON DELETE CASCADE: kimlik silinince token'lar ve kod da silinir.</text>
+  <text class="lgnd" x="50" y="649">Doğrulama kodu artık Redis'te değil, bu tabloda (proje kararı).</text>
+</svg>

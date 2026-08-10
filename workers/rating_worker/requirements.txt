@@ -1,0 +1,3 @@
+# Rating Worker bağımlılıkları — stream:star tüketir, servislerin internal ucunu HTTP ile çağırır.
+redis==5.2.1       # Redis Streams tüketici (Consumer Group)
+requests==2.32.3   # recompute internal ucuna HTTP POST

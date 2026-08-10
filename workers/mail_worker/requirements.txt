@@ -1,0 +1,5 @@
+# Mail Worker bağımlılıkları — stream:mail'i tüketir, Auth'tan email çözer, SMTP gönderir.
+# Ortak paket (python-dotenv) kök requirements.txt'te. smtplib/socket stdlib.
+
+redis==5.2.1       # Redis Streams tüketimi (XREADGROUP / XACK / XAUTOCLAIM)
+requests==2.32.2   # Auth internal ucuna HTTP (sub_id → email)

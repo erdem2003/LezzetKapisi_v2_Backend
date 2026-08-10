@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Segoe UI, Arial, sans-serif">
+  <style>
+    .title { font-size: 22px; font-weight: 700; fill: #0F6E56; }
+    .thead { fill: #1D9E75; }
+    .thead2{ fill: #185FA5; }
+    .tname { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+    .tsub  { font-size: 10px; font-weight: 400; fill: #EAFBF4; }
+    .tsub2 { font-size: 10px; font-weight: 400; fill: #E6F1FB; }
+    .tbody { fill: #F6FBF9; stroke: #CFE7DD; stroke-width: 1; }
+    .tbody2{ fill: #EEF5FD; stroke: #B6D2EE; stroke-width: 1; stroke-dasharray: 5 4; }
+    .col   { font-size: 11px; fill: #223; }
+    .colm  { font-size: 11px; fill: #999; }
+    .pk    { font-size: 11px; font-weight: 700; fill: #0F6E56; }
+    .pk2   { font-size: 11px; font-weight: 700; fill: #185FA5; }
+    .uq    { font-size: 11px; font-weight: 700; fill: #0F6E56; }
+    .reld  { stroke: #185FA5; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; }
+    .rlbl  { font-size: 10px; fill: #567; }
+    .note  { font-size: 11px; fill: #667; }
+    .nbox  { fill: #F6FBF9; stroke: #CFE7DD; stroke-width: 1; }
+    .nboxr { fill: #FFF7F2; stroke: #F0C4B3; stroke-width: 1; }
+  </style>
+
+  <text x="40" y="40" class="title">user_db — Kullanıcı Profili  (Auth = kimlik · User = profil)</text>
+
+  <!-- ===== credentials (Auth · AYRI DB — kimlik kaynağı) ===== -->
+  <g>
+    <rect x="40" y="96" width="260" height="30" rx="5" class="thead2"/>
+    <text x="52" y="111" class="tname">credentials</text>
+    <text x="52" y="122" class="tsub2">Auth servisi · auth_db (AYRI DB)</text>
+    <rect x="40" y="126" width="260" height="130" class="tbody2"/>
+    <text x="52" y="145" class="pk2">🔑 id  (subject id = JWT sub)</text>
+    <text x="52" y="164" class="col">email  (TEK kaynak)</text>
+    <text x="52" y="183" class="col">password_hash  (bcrypt)</text>
+    <text x="52" y="202" class="col">role  (user / business)</text>
+    <text x="52" y="221" class="col">email_verified · verified_at</text>
+    <text x="52" y="240" class="col">created_at</text>
+  </g>
+
+  <!-- ===== users (User servisi · user_db) ===== -->
+  <g>
+    <rect x="530" y="96" width="300" height="30" rx="5" class="thead"/>
+    <text x="542" y="111" class="tname">users</text>
+    <text x="542" y="122" class="tsub">User servisi · user_db · PROFİL (şifre YOK)</text>
+    <rect x="530" y="126" width="300" height="164" class="tbody"/>
+    <text x="542" y="145" class="pk">🔑 user_id  (= credentials.id · GENERATE ETMEZ)</text>
+    <text x="542" y="164" class="col">username  (görünen ad)</text>
+    <text x="542" y="183" class="uq">username_lower  (UNIQUE · arama)</text>
+    <text x="542" y="202" class="col">gender  (opsiyonel)</text>
+    <text x="542" y="221" class="col">profile_photo  (Media / GCS URL)</text>
+    <text x="542" y="240" class="col">created_at</text>
+    <text x="542" y="259" class="col">updated_at</text>
+    <text x="542" y="281" class="colm">— email &amp; city YOK (aşağıya bak)</text>
+  </g>
+
+  <!-- ===== ilişki: user_id = credentials.id ===== -->
+  <path class="reld" d="M300 175 C 400 175, 430 190, 530 190"/>
+  <text x="330" y="168" class="rlbl">user_id = credentials.id = JWT sub</text>
+  <text x="330" y="205" class="rlbl">cross-db · FK YOK · JWT + uygulama düzeyinde</text>
+
+  <!-- ===== not kutuları ===== -->
+  <rect x="40" y="330" width="500" height="86" rx="6" class="nbox"/>
+  <text x="54" y="352" class="note" font-weight="700">Profil oluşumu (GATE — business ile aynı mekanizma):</text>
+  <text x="54" y="371" class="note">Kayıtta yalnızca credential açılır. User rolüyle ilk girişte:</text>
+  <text x="54" y="389" class="note">GET /users/me  →  404 (profil yok) → "Profilini tamamla" sihirbazı → POST /users</text>
+  <text x="54" y="407" class="note">200 (profil var) → akışa devam.  user_id token'dan gelir, üretilmez.</text>
+
+  <rect x="560" y="330" width="360" height="86" rx="6" class="nboxr"/>
+  <text x="574" y="352" class="note" font-weight="700">Kararlar:</text>
+  <text x="574" y="371" class="note">• email YOK → tek kaynak Auth (business ile aynı)</text>
+  <text x="574" y="389" class="note">• city YOK → "yakınımdaki" cihaz GPS'inden (user hareketli)</text>
+  <text x="574" y="407" class="note">• username_lower = benzersizlik + arama (business deseni)</text>
+
+  <rect x="40" y="440" width="880" height="86" rx="6" class="nbox"/>
+  <text x="54" y="462" class="note" font-weight="700">Eski projeyle uyum (LezzetKapisi/Model/User.kt):</text>
+  <text x="54" y="481" class="note">Korunan: user_id · username · gender · profile_photo · created_date (→ created_at).</text>
+  <text x="54" y="499" class="note">Eklenen: username_lower (benzersiz/aranabilir) · updated_at (tutarlılık).</text>
+  <text x="54" y="517" class="note">Çıkarılan: email (auth_db tek kaynak) · city (dinamik konum = GPS).</text>
+</svg>

@@ -1,0 +1,6 @@
+# shared/ paketinin ortak bağımlılıkları.
+# Her servis kendi requirements'ında bunları + kendine özel paketleri (fastapi,
+# asyncpg, redis...) listeler.
+
+python-jose[cryptography]==3.3.0   # JWT üret/doğrula (shared/jwt_utils)
+python-dotenv==1.0.1               # .env dosyasını okuma (shared/config)

@@ -1,0 +1,58 @@
+"""
+NLP servisi — Türkçe yorumları BERT ile çok-etiketli sınıflandırır (eski CommentClassification'ın
+v2 karşılığı; aynı model, aynı mantık). YOLO servisi deseninin kardeşi.
+
+  POST /nlp-api/internal/classify   { "text": "..." }  →  { "labels": [int, ...] }
+        labels = business_stats.labels[8] / menu_stats ile HİZALI etiket indeksleri.
+        Hiçbir etiket eşiği geçemezse [7] (belirsiz) döner.
+
+İÇ UÇ: yalnızca NLP Worker çağırır (gateway dışarı açmaz) → JWT YOK (recompute internal deseni gibi).
+DB YOK (stateless). Model açılışta bir kez yüklenir (nlp_model import).
+
+Çalıştırma (proje kökünden):
+    python -m uvicorn services.nlp.main:app --port 8007
+"""
+
+import logging
+
+from fastapi import APIRouter, FastAPI
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from services.nlp.inference import classify
+from services.nlp.nlp_model import model
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("nlp")
+
+app = FastAPI(title="NLP Comment Classification Service")
+router = APIRouter(prefix="/nlp-api", tags=["nlp"])
+
+
+class TextRequest(BaseModel):
+    text: str
+
+
+@app.get("/health")
+async def health():
+    """Liveness: süreç ayakta mı? (modele bakmaz)."""
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+async def ready():
+    """Readiness: model yüklendi mi? K8s trafik göndermeden önce sorar."""
+    if model is not None:
+        return {"status": "ready"}
+    return JSONResponse(status_code=503, content={"status": "not ready"})
+
+
+@router.post("/internal/classify")
+async def classify_comment(request: TextRequest):
+    """Yorum metnini sınıflandırır → etiket indeksleri. İç uç (JWT yok); NLP Worker çağırır."""
+    labels = classify(request.text)
+    log.info("cls %s | %s", labels, request.text[:60])
+    return {"labels": labels}
+
+
+app.include_router(router)

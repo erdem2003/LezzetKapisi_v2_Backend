@@ -1,0 +1,7 @@
+# Menu servisine ÖZEL bağımlılıklar (Dilim 1: CRUD + food_categories + cache).
+# Ortak paketler (python-jose, python-dotenv) kök requirements.txt'te.
+
+asyncpg==0.30.0            # PostgreSQL bağlantı havuzu + ham SQL (db.py, repository)
+fastapi==0.115.5           # web framework (main.py, routers)
+uvicorn[standard]==0.32.1  # ASGI sunucu (uygulamayı çalıştırır)
+redis==5.2.1               # cache Redis (shared/cache.py — menü + food_categories)

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" font-family="Segoe UI, Arial, sans-serif">
+  <style>
+    .title { font-size: 22px; font-weight: 700; fill: #0F6E56; }
+    .thead { fill: #1D9E75; }
+    .thot  { fill: #D85A30; }
+    .tname { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+    .tsub  { font-size: 10px; font-weight: 400; fill: #EAFBF4; }
+    .tsubh { font-size: 10px; font-weight: 400; fill: #FBEAE2; }
+    .tbody { fill: #F6FBF9; stroke: #CFE7DD; stroke-width: 1; }
+    .thoty { fill: #FDF2EC; stroke: #F0C9B8; stroke-width: 1; }
+    .col   { font-size: 11px; fill: #223; }
+    .pk    { font-size: 11px; font-weight: 700; fill: #0F6E56; }
+    .fk    { font-size: 11px; font-style: italic; fill: #185FA5; }
+    .rel   { stroke: #8AA; stroke-width: 1.6; fill: none; }
+    .rel1  { stroke: #1D9E75; stroke-width: 2; fill: none; }
+    .reld  { stroke: #B08; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+    .rlbl  { font-size: 10px; fill: #567; }
+    .note  { font-size: 11px; fill: #667; }
+    .nbox  { fill: #FFF7F2; stroke: #F0C4B3; stroke-width: 1; }
+    .cbox  { fill: #EAF6FF; stroke: #A9D2F0; stroke-width: 1; }
+    .cnote { font-size: 11px; fill: #185FA5; }
+  </style>
+
+  <text x="40" y="38" class="title">business_db — Tablo İlişkileri (sabit ↔ oynak ayrık)</text>
+
+  <!-- ===== business_stars ===== -->
+  <g>
+    <rect x="40" y="110" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="127" class="tname">business_stars</text>
+    <rect x="40" y="134" width="250" height="112" class="tbody"/>
+    <text x="52" y="151" class="pk">🔑 star_id</text>
+    <text x="52" y="169" class="col">sender_id  (users / business)</text>
+    <text x="52" y="187" class="fk">business_id  → businesses</text>
+    <text x="52" y="205" class="col">star_value  0–5</text>
+    <text x="52" y="223" class="col">created_at · updated_at</text>
+    <text x="52" y="240" class="col">UNIQUE(sender_id, business_id)</text>
+  </g>
+
+  <!-- ===== business_comments ===== -->
+  <g>
+    <rect x="40" y="286" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="303" class="tname">business_comments</text>
+    <rect x="40" y="310" width="250" height="112" class="tbody"/>
+    <text x="52" y="327" class="pk">🔑 comment_id</text>
+    <text x="52" y="345" class="col">sender_id  (users / business)</text>
+    <text x="52" y="363" class="fk">business_id  → businesses</text>
+    <text x="52" y="381" class="col">comment · labels[] (NLP)</text>
+    <text x="52" y="399" class="col">classified</text>
+    <text x="52" y="416" class="col">created_at</text>
+  </g>
+
+  <!-- ===== geo: cities ===== -->
+  <g>
+    <rect x="40" y="470" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="487" class="tname">cities  (geo)</text>
+    <rect x="40" y="494" width="250" height="44" class="tbody"/>
+    <text x="52" y="511" class="pk">🔑 plate  ("06")</text>
+    <text x="52" y="529" class="col">city_name</text>
+  </g>
+
+  <!-- ===== geo: districts ===== -->
+  <g>
+    <rect x="40" y="566" width="250" height="24" rx="5" class="thead"/>
+    <text x="52" y="583" class="tname">districts  (geo)</text>
+    <rect x="40" y="590" width="250" height="62" class="tbody"/>
+    <text x="52" y="607" class="pk">🔑 district_id</text>
+    <text x="52" y="625" class="fk">plate  → cities</text>
+    <text x="52" y="643" class="col">district_name</text>
+  </g>
+
+  <!-- ===== businesses (SABİT) ===== -->
+  <g>
+    <rect x="430" y="150" width="300" height="30" rx="5" class="thead"/>
+    <text x="442" y="165" class="tname">businesses</text>
+    <text x="442" y="176" class="tsub">SABİT → cache'lenir (business:profile:{id})</text>
+    <rect x="430" y="180" width="300" height="248" class="tbody"/>
+    <text x="442" y="199" class="pk">🔑 business_id  (= credentials.id)</text>
+    <text x="442" y="217" class="col">business_name · business_name_lower</text>
+    <text x="442" y="235" class="col">description</text>
+    <text x="442" y="253" class="col">city (plaka) · district · address</text>
+    <text x="442" y="271" class="col">latitude · longitude</text>
+    <text x="442" y="289" class="col">location  geography (PostGIS)</text>
+    <text x="442" y="307" class="col">profile_photo</text>
+    <text x="442" y="325" class="col">created_at</text>
+    <text x="442" y="357" class="note">Sayaç/labels YOK → profil cache'i</text>
+    <text x="442" y="371" class="note">tık/yıldız/yorumdan ETKİLENMEZ.</text>
+    <text x="442" y="389" class="note">PATCH'te cache invalidate edilir.</text>
+  </g>
+
+  <!-- ===== business_stats (OYNAK) ===== -->
+  <g>
+    <rect x="830" y="150" width="310" height="30" rx="5" class="thot"/>
+    <text x="842" y="165" class="tname">business_stats</text>
+    <text x="842" y="176" class="tsubh">OYNAK → Rating/NLP Worker + uygulama</text>
+    <rect x="830" y="180" width="310" height="230" class="thoty"/>
+    <text x="842" y="199" class="pk">🔑 business_id  (1:1, FK)</text>
+    <text x="842" y="217" class="col">average_star · total_star · count_star</text>
+    <text x="842" y="235" class="col">count_comments  (app ±1)</text>
+    <text x="842" y="253" class="col">count_clicks  (detay görüntülemede +1)</text>
+    <text x="842" y="271" class="col">labels[8]  (NLP)</text>
+    <text x="842" y="289" class="col">  hijyen · kurye · kotu_lezzet · porsiyon</text>
+    <text x="842" y="307" class="col">  eksik_urun · fiyat_problemi</text>
+    <text x="842" y="325" class="col">  genel_olumlu · belirsiz</text>
+    <text x="842" y="343" class="col">updated_at</text>
+    <text x="842" y="375" class="note">Her tık/yıldız/yorum burayı yazar;</text>
+    <text x="842" y="389" class="note">cache'lenmez → hep TAZE bindirilir.</text>
+  </g>
+
+  <!-- ===== İlişkiler ===== -->
+  <!-- businesses 1:1 business_stats -->
+  <path class="rel1" d="M730 265 L 830 265"/>
+  <text x="736" y="257" class="rlbl">1 : 1 · business_id</text>
+
+  <!-- business_stars -> businesses -->
+  <path class="rel" d="M290 185 C 360 195, 385 215, 430 235"/>
+  <text x="300" y="200" class="rlbl">N:1 · business_id · CASCADE</text>
+
+  <!-- business_comments -> businesses -->
+  <path class="rel" d="M290 360 C 360 345, 390 300, 430 285"/>
+  <text x="300" y="358" class="rlbl">N:1 · business_id · CASCADE</text>
+
+  <!-- cities .. businesses.city -->
+  <path class="reld" d="M290 512 C 370 500, 395 320, 430 262"/>
+  <text x="300" y="500" class="rlbl">city = plate (dizi değil; FK yok)</text>
+
+  <!-- cache note -->
+  <rect x="430" y="452" width="430" height="70" rx="6" class="cbox"/>
+  <text x="444" y="472" class="cnote">Detay isteği: SABİT profil cache'ten (miss → DB→cache);</text>
+  <text x="444" y="490" class="cnote">OYNAK sayaçlar business_stats'tan TAZE + count_clicks +1.</text>
+  <text x="444" y="508" class="cnote">İleride count_clicks → Redis INCR + periyodik flush (ölçek).</text>
+
+  <!-- cross-db note -->
+  <rect x="430" y="540" width="430" height="52" rx="6" class="nbox"/>
+  <text x="444" y="560" class="note">business_id = credentials.business_id (Auth servisi, AYRI DB).</text>
+  <text x="444" y="578" class="note">Cross-db FK YOK; ilişki JWT sub + uygulama düzeyinde kurulur.</text>
+</svg>

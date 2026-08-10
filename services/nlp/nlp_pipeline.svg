@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 880" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#5f8f80"/>
+    </marker>
+    <marker id="arrowb" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#185FA5"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-size: 22px; font-weight: 700; fill: #0F6E56; }
+    .thead { fill: #1D9E75; }
+    .tblue { fill: #378ADD; }
+    .torg  { fill: #D85A30; }
+    .tname { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+    .tnum  { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .tbody { fill: #F6FBF9; stroke: #CFE7DD; stroke-width: 1; }
+    .tbluebody { fill: #EAF4FD; stroke: #A9D2F0; stroke-width: 1; }
+    .torgbody  { fill: #FDF2EC; stroke: #F0C9B8; stroke-width: 1; }
+    .col   { font-size: 11px; fill: #223; }
+    .colb  { font-size: 11px; fill: #0C447C; }
+    .mono  { font-size: 10.5px; fill: #185FA5; font-family: Consolas, monospace; }
+    .flow  { stroke: #5f8f80; stroke-width: 2; fill: none; }
+    .flowb { stroke: #185FA5; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+    .rlbl  { font-size: 10.5px; fill: #567; }
+    .rlblb { font-size: 10.5px; fill: #185FA5; }
+    .note  { font-size: 11px; fill: #667; }
+    .nbox  { fill: #FFF7F2; stroke: #F0C4B3; stroke-width: 1; }
+  </style>
+
+  <text x="40" y="38" class="title">NLP Yorum Sınıflandırma Akışı (event-driven)</text>
+
+  <!-- ① Mobil -->
+  <g>
+    <rect x="60" y="66" width="300" height="26" rx="5" class="thead"/>
+    <text x="76" y="84" class="tnum">①</text>
+    <text x="96" y="84" class="tname">Mobil — kullanıcı</text>
+    <rect x="60" y="92" width="300" height="40" class="tbody"/>
+    <text x="72" y="110" class="col">İşletme/yemek sayfasında yorum yazar</text>
+    <text x="72" y="126" class="mono">POST /…/comment { comment }</text>
+  </g>
+
+  <!-- ② business/menu servisi -->
+  <g>
+    <rect x="60" y="168" width="300" height="26" rx="5" class="thead"/>
+    <text x="76" y="186" class="tnum">②</text>
+    <text x="96" y="186" class="tname">business / menu servisi</text>
+    <rect x="60" y="194" width="300" height="58" class="tbody"/>
+    <text x="72" y="212" class="col">yorumu kaydet — classified=false</text>
+    <text x="72" y="228" class="col">count_comments / count_command +1</text>
+    <text x="72" y="245" class="col">→ stream:comment YAYINLA (best-effort)</text>
+  </g>
+
+  <!-- ③ Redis queue -->
+  <g>
+    <rect x="60" y="288" width="300" height="26" rx="5" class="torg"/>
+    <text x="76" y="306" class="tnum">③</text>
+    <text x="96" y="306" class="tname">Redis Queue · stream:comment</text>
+    <rect x="60" y="314" width="300" height="46" class="torgbody"/>
+    <text x="72" y="332" class="mono">{ source, target_id, comment_id, text }</text>
+    <text x="72" y="349" class="col">kalıcı (AOF, noeviction) — kaybolmaz</text>
+  </g>
+
+  <!-- ④ NLP Worker -->
+  <g>
+    <rect x="60" y="398" width="300" height="26" rx="5" class="thead"/>
+    <text x="76" y="416" class="tnum">④</text>
+    <text x="96" y="416" class="tname">NLP Worker · cg-nlp</text>
+    <rect x="60" y="424" width="300" height="58" class="tbody"/>
+    <text x="72" y="442" class="col">XREADGROUP ile tüketir (Rating Worker deseni)</text>
+    <text x="72" y="458" class="col">DB'ye DOKUNMAZ → sahibine HTTP</text>
+    <text x="72" y="475" class="col">hata → ACK yok → pending → retry</text>
+  </g>
+
+  <!-- ⑤ NLP servisi (BERT) -->
+  <g>
+    <rect x="520" y="398" width="340" height="26" rx="5" class="tblue"/>
+    <text x="536" y="416" class="tnum">⑤</text>
+    <text x="556" y="416" class="tname">NLP Servisi (BERT) · :8007</text>
+    <rect x="520" y="424" width="340" height="94" class="tbluebody"/>
+    <text x="532" y="442" class="mono">POST /nlp-api/internal/classify { text }</text>
+    <text x="532" y="460" class="colb">dbmdz/bert-base-turkish-cased</text>
+    <text x="532" y="477" class="colb">multi-label · sigmoid · eşik 0.5</text>
+    <text x="532" y="494" class="colb">→ labels[] indeks  (ör. [1]=kurye, [7]=belirsiz)</text>
+    <text x="532" y="511" class="col">8 etiket: hijyen·kurye·kotu_lezzet·porsiyon·…</text>
+  </g>
+
+  <!-- ⑥ sahibi internal classify -->
+  <g>
+    <rect x="60" y="556" width="300" height="26" rx="5" class="thead"/>
+    <text x="76" y="574" class="tnum">⑥</text>
+    <text x="96" y="574" class="tname">Sahibi · internal classify</text>
+    <rect x="60" y="582" width="300" height="72" class="tbody"/>
+    <text x="72" y="600" class="mono">POST /…/internal/comments/{id}/classify</text>
+    <text x="72" y="617" class="col">comment.labels[] yaz + classified=true</text>
+    <text x="72" y="634" class="col">agregatı ARTIR (idempotent: classified=false koşulu)</text>
+    <text x="72" y="650" class="col">→ aynı event 2 kez gelse çift saymaz</text>
+  </g>
+
+  <!-- ⑦ agregat DB -->
+  <g>
+    <rect x="520" y="556" width="340" height="26" rx="5" class="torg"/>
+    <text x="536" y="574" class="tnum">⑦</text>
+    <text x="556" y="574" class="tname">Agregat (DB) · OYNAK</text>
+    <rect x="520" y="582" width="340" height="72" class="torgbody"/>
+    <text x="532" y="600" class="col">business_stats.labels[8]   (hijyen…belirsiz)</text>
+    <text x="532" y="617" class="col">menu_stats.menu_statistic[3]   (8→3 eşleme)</text>
+    <text x="532" y="640" class="note">cache'siz → her istekte taze; silmede düşülür</text>
+  </g>
+
+  <!-- ⑧ mobil detay -->
+  <g>
+    <rect x="60" y="726" width="800" height="26" rx="5" class="thead"/>
+    <text x="76" y="744" class="tnum">⑧</text>
+    <text x="96" y="744" class="tname">Mobil — İşletme detayı</text>
+    <rect x="60" y="752" width="800" height="46" class="tbody"/>
+    <text x="72" y="770" class="col">GET /businesses/{id} → labels[8] → "Yorumlar ne diyor?" bölümü</text>
+    <text x="72" y="787" class="col">yüzde barları (belirsiz hariç, çoktan aza) · veri yoksa %0 önizleme</text>
+  </g>
+
+  <!-- ===== oklar ===== -->
+  <path class="flow" d="M210 132 L 210 168" marker-end="url(#arrow)"/>
+  <text x="218" y="154" class="rlbl">POST comment</text>
+
+  <path class="flow" d="M210 252 L 210 288" marker-end="url(#arrow)"/>
+  <text x="218" y="274" class="rlbl">publish (XADD)</text>
+
+  <path class="flow" d="M210 360 L 210 398" marker-end="url(#arrow)"/>
+  <text x="218" y="382" class="rlbl">tüket (XREADGROUP)</text>
+
+  <!-- ④ ⇄ ⑤ -->
+  <path class="flow" d="M360 445 L 520 445" marker-end="url(#arrow)"/>
+  <text x="386" y="438" class="rlbl">1 · classify(text)</text>
+  <path class="flowb" d="M520 470 L 360 470" marker-end="url(#arrowb)"/>
+  <text x="386" y="485" class="rlblb">2 · labels[]</text>
+
+  <!-- ④ → ⑥ -->
+  <path class="flow" d="M210 482 L 210 556" marker-end="url(#arrow)"/>
+  <text x="218" y="522" class="rlbl">3 · write_labels(source, id, labels)</text>
+
+  <!-- ⑥ → ⑦ -->
+  <path class="flow" d="M360 618 L 520 618" marker-end="url(#arrow)"/>
+  <text x="378" y="610" class="rlbl">agregat ++</text>
+
+  <!-- ⑦/⑥ → ⑧ -->
+  <path class="flow" d="M210 654 L 210 726" marker-end="url(#arrow)"/>
+  <text x="218" y="690" class="rlbl">detay okunduğunda taze bindirilir</text>
+
+  <!-- worker note -->
+  <rect x="520" y="690" width="340" height="70" rx="6" class="nbox"/>
+  <text x="534" y="710" class="note">Rating Worker'ın kardeşi: aynı consumer-group +</text>
+  <text x="534" y="727" class="note">retry deseni. NLP servisi ile agregat yazımı AYRI</text>
+  <text x="534" y="744" class="note">adımlar → worker orkestratör, servisler kendi DB'sini yazar.</text>
+</svg>

@@ -1,0 +1,60 @@
+# LezzetKapisiv2 — LOCAL altyapı: PostgreSQL + iki Redis (cache / queue)
+#
+# Şimdilik SADECE veritabanı ve cache/queue ayakta; uygulama servisleri (auth,
+# business...) sonra eklenecek. Local geliştirme için; production'da bunlar GKE'de.
+#
+#   Başlat:   docker compose up -d
+#   Durum:    docker compose ps
+#   Loglar:   docker compose logs -f postgres
+#   Durdur:   docker compose down        (veriyi KORUR)
+#   Sıfırla:  docker compose down -v      (volume'ları da siler = TÜM veri gider)
+
+services:
+  # === PostgreSQL — tüm servislerin veritabanları (database-per-service) =====
+  # Tek instance, ama her servise AYRI database. PostGIS'li imaj: business_db
+  # yakınlık sorguları için PostGIS kullanır.
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: lezzet-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lezzet
+      POSTGRES_PASSWORD: lezzet
+      POSTGRES_DB: lezzet            # varsayılan db; asıl db'ler init script'te açılır
+    ports:
+      - "5433:5432"                  # host 5433 → konteyner 5432 (native Postgres 5432'de olduğu için)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Konteyner İLK KEZ ayağa kalkarken auth_db/user_db/business_db/menu_db oluşturulur.
+      # (Volume zaten doluysa init tekrar çalışmaz; sıfırlamak için: down -v)
+      - ./deploy/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lezzet"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # === Redis (cache) — sık okunan veri; dolunca ESKİYİ atar =================
+  redis-cache:
+    image: redis:7-alpine
+    container_name: lezzet-redis-cache
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    # Cache kalıcı olmak zorunda değil (kaybolursa yeniden üretilir) → volume yok.
+
+  # === Redis (queue) — iş kuyruğu (Redis Streams); ASLA veri atmaz ==========
+  redis-queue:
+    image: redis:7-alpine
+    container_name: lezzet-redis-queue
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"                  # host 6380 → konteyner 6379 (cache ile çakışmasın)
+    volumes:
+      - redisqueue:/data             # kuyruk mesajları kaybolmasın diye KALICI
+
+volumes:
+  pgdata:
+  redisqueue:

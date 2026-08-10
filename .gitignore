@@ -1,0 +1,111 @@
+# =============================================================================
+# 1) SIRLAR — asla repoya konmaz  (v1'de firebase_connect.json açıkta duruyordu)
+# =============================================================================
+.env
+.env.*
+*.env
+!.env.example
+
+# GCP servis hesabı anahtarı (Media Service → GCS)
+lezzet-kapisi-v2-*.json
+*service-account*.json
+*credentials*.json
+gcs-key*.json
+
+# Sertifika / özel anahtar
+*.pem
+*.key
+*.p12
+
+# K8s Secret manifest'leri (Faz F/6) — base64 sır içerir, şablonu commit'lenir
+deploy/k8s/**/*secret*.yaml
+deploy/k8s/**/*secret*.yml
+!deploy/k8s/**/*secret*.example.yaml
+
+# =============================================================================
+# 2) ML MODEL AĞIRLIKLARI — repoya girmez, GCS'ten indirilir
+# =============================================================================
+# Neden: best_model.pt 423 MB, best.pt 50 MB. GitHub'ın dosya başına limiti
+# 100 MB → 423 MB'lık dosya push EDİLEMEZ. Ayrıca ağırlıklar kaynak kod değil
+# yapı çıktısıdır; her clone'a 473 MB yüklemenin anlamı yok.
+#
+# Nereden gelecek: GCS bucket → Dockerfile build sırasında indirir (Faz F1).
+# İstisna gerekirse: git add -f <dosya>
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.h5
+*.pkl
+*.joblib
+
+# Chroma vektör veritabanı (Faz 4 — Chatbot RAG) — yerelde üretilir
+chroma/
+.chroma/
+*.chroma
+
+# =============================================================================
+# 3) PYTHON
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Sanal ortamlar
+.venv/
+venv/
+env/
+ENV/
+
+# Test & tip denetimi (Faz B1'de kullanılacak)
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# =============================================================================
+# 4) IDE / EDİTÖR / ARAÇLAR
+# =============================================================================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude Code makineye özel ayarları (paylaşılan .claude/settings.json commit'lenir)
+.claude/settings.local.json
+
+# =============================================================================
+# 5) İŞLETİM SİSTEMİ
+# =============================================================================
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# =============================================================================
+# 6) ÇALIŞMA ZAMANI / YEREL ARTIKLAR
+# =============================================================================
+*.log
+logs/
+*.pid
+*.sqlite3
+*.dump
+*.sql.gz
+tmp/
+.cache/
+uploads/
+
+# Birleştirme / yedek artıkları
+*.bak
+*.orig
+*.rej
