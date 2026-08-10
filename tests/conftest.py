@@ -197,25 +197,43 @@ async def business_client():
 
 
 # ---------------------------------------------------------------------------
-# SMTP sahtesi — gerçek mail gitmez, gönderilen kod yakalanır
+# Kuyruk sahtesi — mail işleri yakalanır (C2)
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def sent_mails(monkeypatch):
-    """Gönderilen doğrulama maillerini toplar: [(email, kod), ...].
+    """Kuyruğa bırakılan doğrulama maillerini toplar: [(email, kod), ...].
 
-    autouse: HİÇBİR test yanlışlıkla gerçek SMTP'ye bağlanamaz.
-    Router mailer'ı `from ... import send_verification_email` ile ADIYLA aldığı
-    için yama router modülüne uygulanmalı (mailer modülüne değil).
+    C2'DEN SONRA: Auth artık SMTP'ye dokunmuyor, `stream:mail`'e iş bırakıyor.
+    Bu yüzden yama `event_bus.publish` üzerinde — testler kodu MAİLDEN değil
+    EVENT'TEN okur. Testlerin İDDİALARI değişmedi, yalnızca kodu nereden
+    aldıkları değişti.
+
+    autouse: hiçbir test gerçek Redis'e/SMTP'ye bağlanamaz.
+    Yama router modülüne uygulanır (`from shared import event_bus` ile modül
+    nesnesi alındığı için setattr modül üzerinde yapılır).
     """
+    from shared import event_bus as eb
+
     box: list[tuple[str, str]] = []
 
-    def fake_send(to_email: str, code: str) -> None:
-        box.append((to_email, code))
+    async def fake_publish(stream: str, fields: dict, **kwargs) -> str:
+        if fields.get("type") == eb.EVENT_MAIL_VERIFICATION:
+            box.append((fields["email"], fields["code"]))
+        return "0-0"
 
-    monkeypatch.setattr(
-        "services.auth.routers.auth.send_verification_email", fake_send, raising=False
-    )
+    monkeypatch.setattr(eb, "publish", fake_publish)
     return box
+
+
+@pytest.fixture
+def kuyruk_bozuk(monkeypatch):
+    """Kuyruğa yazma hatasını simüle eder (C2'nin 503 davranışını sınamak için)."""
+    from shared import event_bus as eb
+
+    async def patlayan_publish(*args, **kwargs):
+        raise ConnectionError("kuyruk Redis erişilemez")
+
+    monkeypatch.setattr(eb, "publish", patlayan_publish)
 
 
 # ---------------------------------------------------------------------------

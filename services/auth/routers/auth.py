@@ -17,11 +17,11 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
+from shared import event_bus
 from shared.jwt_utils import create_access_token, create_refresh_token, decode_refresh_token
 
 from services.auth.config import settings
 from services.auth.db import get_pool
-from services.auth.mailer import send_verification_email
 from services.auth.schemas import (
     AccessTokenResponse,
     LoginRequest,
@@ -54,15 +54,45 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+async def _kuyruga_dogrulama_maili(email: str, code: str) -> None:
+    """Doğrulama kodu mailini kuyruğa bırakır (Mail Worker gönderir).
+
+    TRANSACTION'IN DIŞINDA, commit'ten SONRA çağrılır: SMTP ~2 sn sürüyordu ve
+    transaction'ın içindeydi; eşzamanlı kayıtlarda asyncpg havuzu tükeniyordu.
+
+    Bu publish BEST-EFFORT DEĞİL (yıldız/yorum event'lerinden farkı bu): kuyruğa
+    bırakılamazsa 503 döner. Sebebi — yıldız event'i kaybolursa ortalama biraz geç
+    güncellenir, kimse etkilenmez; doğrulama maili kaybolursa kullanıcı kodu HİÇ
+    alamaz ve hesap kullanılamaz hale gelir. Kullanıcı birazdan tekrar kayıt/resend
+    denediğinde doğrulanmamış kaydın üstüne yazılır (claim_or_create_credential),
+    yani tekrar denemek temiz çalışır.
+    """
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_MAIL,
+            {
+                "type": event_bus.EVENT_MAIL_VERIFICATION,
+                "email": email,
+                "code": code,
+            },
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=503,
+            detail="Doğrulama kodu şu an gönderilemiyor, birazdan tekrar dene.",
+        ) from e
+
+
 # ---------------------------------------------------------------------------
 # register
 # ---------------------------------------------------------------------------
 @router.post("/register", status_code=201, response_model=MessageResponse)
 async def register(body: RegisterRequest):
-    """Kayıt: kimlik oluştur (veya doğrulanmamışın üstüne yaz) + kod üret + mail gönder.
+    """Kayıt: kimlik oluştur (veya doğrulanmamışın üstüne yaz) + kod üret + maili kuyruğa bırak.
 
-    Tümü TEK transaction: mail gönderilemezse hiçbir şey yazılmaz (yarım kayıt olmaz).
-    E-posta zaten DOĞRULANMIŞ bir hesaba aitse 409 döner (squatting koruması).
+    Transaction YALNIZCA DB işini kapsar; mail kuyruğa commit'ten SONRA bırakılır
+    (bkz. _kuyruga_dogrulama_maili). E-posta zaten DOĞRULANMIŞ bir hesaba aitse
+    409 döner (squatting koruması).
     """
     code = generate_activation_code()
     code_hash = hash_token(code)
@@ -79,8 +109,9 @@ async def register(body: RegisterRequest):
                 raise HTTPException(status_code=409, detail="Bu e-posta zaten kayıtlı.")
 
             await ev.create_verification(conn, credential_id, code_hash, expires_at)
-            # Mail transaction'ın İÇİNDE: başarısız olursa yukarıdakiler geri alınır.
-            await asyncio.to_thread(send_verification_email, body.email, code)
+    # ← commit oldu, DB bağlantısı serbest. Mail artık kimseyi bekletmiyor.
+
+    await _kuyruga_dogrulama_maili(body.email, code)
 
     return MessageResponse(message="Kayıt alındı. Doğrulama kodu e-postana gönderildi.")
 
@@ -129,12 +160,17 @@ async def verify(body: VerifyRequest):
                             await ev.reset_with_new_code(
                                 conn, cred["id"], hash_token(new_code_sent), new_expires
                             )
-                            # yeni kod maili transaction içinde (atomik)
-                            await asyncio.to_thread(send_verification_email, body.email, new_code_sent)
+                            # Mail transaction'ın DIŞINDA kuyruğa bırakılır (aşağıda);
+                            # new_code_sent dolu kalarak bunu işaret eder.
                             result = (200, f"{MAX_ATTEMPTS} kez yanlış girildi. E-postana YENİ kod gönderildi.")
                     else:
                         kalan = MAX_ATTEMPTS - attempts
                         result = (400, f"Kod yanlış. {kalan} deneme hakkın kaldı.")
+    # ← commit oldu
+
+    # 3 yanlış denemeden sonra yeni kod üretildiyse maili şimdi kuyruğa bırak.
+    if new_code_sent is not None:
+        await _kuyruga_dogrulama_maili(body.email, new_code_sent)
 
     status, message = result
     if status == 200:
@@ -151,6 +187,7 @@ async def resend(body: ResendRequest):
     new_code = generate_activation_code()
     expires_at = _now() + timedelta(minutes=CODE_TTL_MIN)
     result: tuple[int, str] | None = None
+    kod_uretildi = False          # yalnızca gerçekten yeni kod yazıldıysa mail kuyruğa girer
 
     pool = get_pool()
     async with pool.acquire() as conn:
@@ -169,8 +206,12 @@ async def resend(body: ResendRequest):
                         await ev.create_verification(conn, cred["id"], hash_token(new_code), expires_at)
                     else:
                         await ev.reset_with_new_code(conn, cred["id"], hash_token(new_code), expires_at)
-                    await asyncio.to_thread(send_verification_email, body.email, new_code)
+                    kod_uretildi = True      # mail transaction'ın DIŞINDA kuyruğa bırakılacak
                     result = (200, "Yeni doğrulama kodu e-postana gönderildi.")
+    # ← commit oldu
+
+    if kod_uretildi:
+        await _kuyruga_dogrulama_maili(body.email, new_code)
 
     status, message = result
     if status == 200:

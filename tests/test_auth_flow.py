@@ -129,3 +129,68 @@ async def test_dogrulanmamis_eposta_uzerine_yeniden_kayit_olur(auth_client, sent
 
     assert resp.status_code == 201
     assert len(sent_mails) == 2      # ikinci kayıt yeni kod gönderdi
+
+
+# ---------------------------------------------------------------------------
+# C2 — mail kuyruğa bırakılır, SMTP transaction'ı bekletmez
+# ---------------------------------------------------------------------------
+async def test_resend_yeni_kod_kuyruga_birakir(auth_client, sent_mails):
+    await register(auth_client, "resend@ornek.com")
+    ilk_kod = sent_mails[-1][1]
+
+    resp = await auth_client.post("/auth/resend", json={"email": "resend@ornek.com"})
+
+    assert resp.status_code == 200
+    assert len(sent_mails) == 2
+    assert sent_mails[-1][1] != ilk_kod        # gerçekten YENİ kod üretildi
+
+
+async def test_resend_ile_gelen_yeni_kod_gecerli(auth_client, sent_mails):
+    """Kuyruktan giden kod DB'deki hash ile uyuşmalı (event ile DB tutarlı)."""
+    await register(auth_client, "yenikod@ornek.com")
+    await auth_client.post("/auth/resend", json={"email": "yenikod@ornek.com"})
+    yeni_kod = sent_mails[-1][1]
+
+    resp = await auth_client.post(
+        "/auth/verify", json={"email": "yenikod@ornek.com", "code": yeni_kod}
+    )
+    assert resp.status_code == 200
+
+
+async def test_kuyruk_erisilemezse_kayit_503(auth_client, kuyruk_bozuk):
+    """(b) kararı: mail kuyruğa bırakılamıyorsa kullanıcıya hata döner.
+
+    Sessizce 201 dönseydi kullanıcı kodu hiç alamaz, hesabı kilitli kalırdı.
+    """
+    resp = await register(auth_client, "kuyruksuz@ornek.com")
+    assert resp.status_code == 503
+
+
+async def test_503_sonrasi_kayit_tekrar_denenebilir(auth_client, monkeypatch, sent_mails):
+    """503 alan kullanıcı birazdan tekrar kayıt olabilmeli.
+
+    Kayıt satırı commit edildiği için ikinci denemede '409 zaten kayıtlı' ÇIKMAMALI:
+    doğrulanmamış kaydın üstüne yazılır (claim_or_create_credential). (b) kararının
+    kullanıcı için temiz bir çıkış yolu bırakması buna dayanıyor.
+
+    Kuyruk YALNIZCA ilk çağrıda patlar; ikincisi normal çalışır.
+    """
+    from shared import event_bus as eb
+
+    calisan_publish = eb.publish          # sent_mails'in yamalı hâli
+    cagri_sayisi = {"n": 0}
+
+    async def bir_kez_patla(stream, fields, **kwargs):
+        cagri_sayisi["n"] += 1
+        if cagri_sayisi["n"] == 1:
+            raise ConnectionError("kuyruk Redis erişilemez")
+        return await calisan_publish(stream, fields, **kwargs)
+
+    monkeypatch.setattr(eb, "publish", bir_kez_patla)
+
+    ilk = await register(auth_client, "tekrar@ornek.com")
+    ikinci = await register(auth_client, "tekrar@ornek.com")
+
+    assert ilk.status_code == 503
+    assert ikinci.status_code == 201       # 409 DEĞİL
+    assert len(sent_mails) == 1            # yalnızca ikinci deneme kuyruğa girdi

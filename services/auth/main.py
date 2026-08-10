@@ -13,7 +13,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from shared import event_bus
+
 from services.auth import db
+from services.auth.config import settings
 from services.auth.routers.auth import router as auth_router
 from services.auth.routers.internal import router as internal_router
 
@@ -22,8 +25,13 @@ from services.auth.routers.internal import router as internal_router
 async def lifespan(app: FastAPI):
     # --- açılış: trafik gelmeden önce havuzu aç ---
     await db.init_pool()
+    # Kuyruk (Redis Streams): doğrulama ve hoş geldin mailleri buraya iş bırakılır,
+    # Mail Worker gönderir. Bağlantı TEMBEL açılır (init_queue ping atmaz) → kuyruk
+    # o an erişilemezse bile servis ayağa kalkar.
+    await event_bus.init_queue(settings.redis_queue_url)
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
+    await event_bus.close_queue()
     await db.close_pool()
 
 

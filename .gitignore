@@ -109,3 +109,20 @@ uploads/
 *.bak
 *.orig
 *.rej
+
+# =============================================================================
+# 7) GÖRSELLER / ŞEMALAR — repoya girmez
+# =============================================================================
+# img/ altındaki akış şemaları (c2-nasil-calisir.png vb.) yerel referanstır;
+# kaynak kod değil, üretilmiş görseldir. Diskte durur, repoya konmaz.
+#
+# Sonuna eğik çizgi: yalnızca KLASÖRÜ yakalar (img adında bir dosya olsaydı
+# ona dokunmazdı). Not: migration klasörlerindeki *_schema.png/svg dosyaları
+# bu kuraldan ETKİLENMEZ — onlar zaten commit'li.
+img/
+
+# Genel görsel artıkları (kök seviyede tutulan ekran görüntüleri vb.)
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif

@@ -28,9 +28,16 @@ STREAM_PRICE = "stream:price"     # fiyat/performans değişti → Rating Worker
 STREAM_COMMENT = "stream:comment" # yeni yorum → NLP Worker BERT ile labels'ı doldurur (Faz 4)
 
 # --- Mail iş türleri (job type) ---
-# Not: e-posta DOĞRULAMA maili kuyruğa girmez — Auth servisi onu kendisi senkron
-# gönderiyor (services/auth/mailer.py). Kuyruğa yalnızca kişiselleştirme sonrası
-# "hoş geldin" maili düşer.
+# İKİ tür de kuyruğa girer; ikisini de Mail Worker gönderir. Auth servisi SMTP'ye
+# hiç dokunmaz (C2): SMTP ~2 sn sürüyordu ve DB transaction'ının içindeydi.
+#
+#   mail.verification → {"email": ..., "code": ...}  kayıt / yeni kod / resend
+#   mail.welcome      → {"sub_id": ...}              kişiselleştirme sonrası
+#
+# Neden 'code' event'te taşınıyor: DB'de kodun yalnızca SHA-256 HASH'i var
+# (email_verifications.code_hash), düz metni geri üretilemez. Kod 10 dk geçerli,
+# tek kullanımlık ve tek başına işe yaramaz (e-posta da gerekir).
+EVENT_MAIL_VERIFICATION = "mail.verification"
 EVENT_MAIL_WELCOME = "mail.welcome"
 
 # --- Rating event kaynağı (source) ---
