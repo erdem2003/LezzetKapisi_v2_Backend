@@ -32,3 +32,8 @@ class BaseConfig:
     # Cache (Redis, allkeys-lru) — sık okunan statik veri (geo vb.). Best-effort (shared/cache.py).
     # Kullanmayan servis yok sayar; erişilemezse istekler kaynağa (DB) düşer.
     redis_cache_url = os.getenv("REDIS_CACHE_URL")
+
+    # Servisler-arası paylaşılan sır (shared/internal_auth.py).
+    # internal/* uçlarını çağıran taraf başlıkta gönderir, çağrılan taraf doğrular.
+    # Mobil uygulamada ASLA bulunmaz — yalnızca backend bileşenleri bilir.
+    internal_token = os.getenv("INTERNAL_TOKEN")

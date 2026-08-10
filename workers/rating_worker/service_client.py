@@ -12,6 +12,8 @@ yazdıracağını event'teki 'source' söyler. Worker DB'ye DOKUNMAZ — sahibin
 import requests
 
 from shared.event_bus import SOURCE_BUSINESS, SOURCE_MENU
+from shared.internal_auth import internal_headers
+
 from workers.rating_worker.config import settings
 
 HTTP_TIMEOUT = 5  # saniye
@@ -30,5 +32,5 @@ def recompute(source: str, target_id: str) -> None:
     else:
         raise UnknownSource(f"bilinmeyen source: {source}")
 
-    resp = requests.post(url, timeout=HTTP_TIMEOUT)
+    resp = requests.post(url, headers=internal_headers(), timeout=HTTP_TIMEOUT)
     resp.raise_for_status()   # 4xx/5xx → exception → retry

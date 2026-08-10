@@ -15,9 +15,11 @@ DB YOK (stateless). Model açılışta bir kez yüklenir (nlp_model import).
 
 import logging
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from shared.internal_auth import require_internal_token
 
 from services.nlp.inference import classify
 from services.nlp.nlp_model import model
@@ -26,7 +28,14 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nlp")
 
 app = FastAPI(title="NLP Comment Classification Service")
-router = APIRouter(prefix="/nlp-api", tags=["nlp"])
+
+# NLP servisinin dışa açık HİÇBİR ucu yok — yalnızca NLP Worker çağırır.
+# Bu yüzden koruma router seviyesinde (health/ready app'te, onlar hariç).
+router = APIRouter(
+    prefix="/nlp-api",
+    tags=["nlp"],
+    dependencies=[Depends(require_internal_token)],
+)
 
 
 class TextRequest(BaseModel):

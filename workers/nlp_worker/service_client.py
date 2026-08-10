@@ -13,6 +13,8 @@ yazacağını event'teki 'source' söyler.
 import requests
 
 from shared.event_bus import SOURCE_BUSINESS, SOURCE_MENU
+from shared.internal_auth import internal_headers
+
 from workers.nlp_worker.config import settings
 
 HTTP_TIMEOUT = 30  # saniye (BERT çıkarımı CPU'da birkaç saniye sürebilir)
@@ -27,6 +29,7 @@ def classify(text: str) -> list[int]:
     resp = requests.post(
         f"{settings.nlp_service_url}/nlp-api/internal/classify",
         json={"text": text},
+        headers=internal_headers(),
         timeout=HTTP_TIMEOUT,
     )
     resp.raise_for_status()
@@ -42,5 +45,7 @@ def write_labels(source: str, target_id: str, comment_id: str, labels: list[int]
     else:
         raise UnknownSource(f"bilinmeyen source: {source}")
 
-    resp = requests.post(url, json={"labels": labels}, timeout=HTTP_TIMEOUT)
+    resp = requests.post(
+        url, json={"labels": labels}, headers=internal_headers(), timeout=HTTP_TIMEOUT
+    )
     resp.raise_for_status()   # 4xx/5xx → exception → retry

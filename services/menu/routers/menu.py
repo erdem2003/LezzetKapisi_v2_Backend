@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus
 from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.internal_auth import internal_headers, require_internal_token
 
 from services.menu.config import settings
 from services.menu.db import get_pool
@@ -147,7 +148,8 @@ async def _business_ids_for_city(city: str) -> "list[UUID] | None":
     çağıran 'boş liste' anlamalı → burada [] dönüp router boş yanıt verir. İl işletmesizse [] döner."""
     url = f"{settings.business_service_url}/business-api/internal/business-ids"
     async with httpx.AsyncClient(timeout=5) as client:
-        resp = await client.get(url, params={"city": city})
+        # internal uç → paylaşılan token başlığı zorunlu (shared/internal_auth.py)
+        resp = await client.get(url, params={"city": city}, headers=internal_headers())
         resp.raise_for_status()
         return [UUID(i) for i in resp.json()]
 
@@ -398,7 +400,11 @@ async def delete_menu_comment(
 # ---------------------------------------------------------------------------
 # internal — yorum NLP etiketlerini yaz (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # ---------------------------------------------------------------------------
-@router.post("/internal/comments/{comment_id}/classify", status_code=204)
+@router.post(
+    "/internal/comments/{comment_id}/classify",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
 async def classify_menu_comment_internal(comment_id: UUID, body: ClassifyRequest):
     """İÇ UÇ — NLP Worker çağırır. Yorumu (labels + classified=true) işaretler ve menu_statistic'i
     (8→3: kötü/iyi/belirsiz — eski Menu_Cronjob mantığı) toplar. İdempotent: zaten sınıflandırılmışsa no-op."""
@@ -408,7 +414,11 @@ async def classify_menu_comment_internal(comment_id: UUID, body: ClassifyRequest
 # ---------------------------------------------------------------------------
 # internal — menu_stats yeniden hesapla (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # ---------------------------------------------------------------------------
-@router.post("/internal/menu/{menu_id}/recompute-stats", status_code=204)
+@router.post(
+    "/internal/menu/{menu_id}/recompute-stats",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
 async def recompute_menu_stats(menu_id: UUID):
     """İÇ UÇ — Rating/NLP Worker çağırır (Auth'un /auth/internal deseni gibi; gateway dışarı
     açmaz). menu_stats'ı kaynak tablolardan yeniden üretir. menu_stats cache'siz olduğu için

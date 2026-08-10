@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus
+from shared.internal_auth import require_internal_token
 
 from services.business.db import get_pool
 from services.business.deps import CurrentUser, get_current_user, require_role
@@ -188,7 +189,7 @@ async def curated_businesses(
 # internal — bir ildeki işletme id'leri (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # Menü servisinin şehir aggregator'ı çağırır (şehir → id'ler → menü filtresi).
 # ---------------------------------------------------------------------------
-@router.get("/internal/business-ids")
+@router.get("/internal/business-ids", dependencies=[Depends(require_internal_token)])
 async def internal_business_ids(city: str = Query(min_length=1, max_length=2, description="Plaka kodu")):
     """İÇ UÇ — bir ildeki tüm işletme id'lerini (UUID str listesi) döner."""
     ids = await br.ids_by_city(get_pool(), city)
@@ -379,7 +380,11 @@ async def delete_business_comment(
 # ---------------------------------------------------------------------------
 # internal — yorum NLP etiketlerini yaz (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # ---------------------------------------------------------------------------
-@router.post("/internal/comments/{comment_id}/classify", status_code=204)
+@router.post(
+    "/internal/comments/{comment_id}/classify",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
 async def classify_comment_internal(comment_id: UUID, body: ClassifyRequest):
     """İÇ UÇ — NLP Worker çağırır. Yorumu (labels + classified=true) işaretler ve
     business_stats.labels[8]'e ekler. İdempotent: zaten sınıflandırılmışsa no-op."""
@@ -389,7 +394,11 @@ async def classify_comment_internal(comment_id: UUID, body: ClassifyRequest):
 # ---------------------------------------------------------------------------
 # internal — businesses yıldız sayaçlarını yeniden hesapla (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # ---------------------------------------------------------------------------
-@router.post("/internal/businesses/{business_id}/recompute-stats", status_code=204)
+@router.post(
+    "/internal/businesses/{business_id}/recompute-stats",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
 async def recompute_business_stats(business_id: UUID):
     """İÇ UÇ — Rating Worker çağırır (menü'deki recompute-stats deseninin aynısı; gateway dışarı
     açmaz). businesses'ın yıldız sayaçlarını business_stars'tan yeniden üretir. YALNIZCA yıldız
