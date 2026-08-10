@@ -6,6 +6,7 @@ o değişiklikten sonra bu dosya yeşil kalmalı.
 """
 
 PASSWORD = "gizli123"
+MAX_ATTEMPTS = 3          # services/auth/routers/auth.py ile aynı
 
 
 async def register(client, email: str, role: str = "user"):
@@ -57,6 +58,52 @@ async def test_yanlis_kod_deneme_hakkini_azaltir(auth_client, sent_mails):
     )
     assert resp.status_code == 400
     assert "deneme" in resp.json()["detail"].lower()
+
+
+async def test_uc_yanlis_denemede_400_doner_ve_yeni_kod_gelir(auth_client, sent_mails):
+    """3. yanlış denemede doğrulama BAŞARISIZ'dır → 400.
+
+    Bu uç 200 dönerse çağıran taraf (mobil) mesaj metnine bakmadan "doğrulandı"
+    sanar; ekranı geçer, sonra login 'önce e-postanı doğrula' der. Gerçekte yaşandı.
+    """
+    await register(auth_client, "ucyanlis@ornek.com")
+    ilk_kod = sent_mails[-1][1]
+
+    for _ in range(MAX_ATTEMPTS - 1):
+        ara = await auth_client.post(
+            "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000"}
+        )
+        assert ara.status_code == 400
+
+    ucuncu = await auth_client.post(
+        "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000"}
+    )
+
+    assert ucuncu.status_code == 400                  # 200 DEĞİL — doğrulanmadı
+    assert len(sent_mails) == 2                       # yeni kod kuyruğa bırakıldı
+    assert sent_mails[-1][1] != ilk_kod
+
+
+async def test_uc_yanlis_sonrasi_yeni_kod_calisir_eski_calismaz(auth_client, sent_mails):
+    """Yeni kod üretilince eski kod geçersizleşir."""
+    await register(auth_client, "eskikod@ornek.com")
+    eski_kod = sent_mails[-1][1]
+
+    for _ in range(MAX_ATTEMPTS):
+        await auth_client.post(
+            "/auth/verify", json={"email": "eskikod@ornek.com", "code": "000000"}
+        )
+    yeni_kod = sent_mails[-1][1]
+
+    eski = await auth_client.post(
+        "/auth/verify", json={"email": "eskikod@ornek.com", "code": eski_kod}
+    )
+    yeni = await auth_client.post(
+        "/auth/verify", json={"email": "eskikod@ornek.com", "code": yeni_kod}
+    )
+
+    assert eski.status_code == 400        # eski kod artık geçmez
+    assert yeni.status_code == 200        # yeni kod doğrular
 
 
 async def test_dogru_kod_sonrasi_login_token_verir(auth_client, sent_mails):

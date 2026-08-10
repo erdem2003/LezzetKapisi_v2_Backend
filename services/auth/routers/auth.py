@@ -162,7 +162,12 @@ async def verify(body: VerifyRequest):
                             )
                             # Mail transaction'ın DIŞINDA kuyruğa bırakılır (aşağıda);
                             # new_code_sent dolu kalarak bunu işaret eder.
-                            result = (200, f"{MAX_ATTEMPTS} kez yanlış girildi. E-postana YENİ kod gönderildi.")
+                            #
+                            # 400 (200 DEĞİL): doğrulama BAŞARISIZ oldu. Yeni kod göndermek
+                            # bir yan etki; işlemin sonucu değil. 200 dönseydi çağıran taraf
+                            # bunu "doğrulandı" sanardı — mesaj metnine bakmadan ayırt etmesi
+                            # imkânsız olurdu (mobilde tam olarak bu hata yaşandı).
+                            result = (400, f"{MAX_ATTEMPTS} kez yanlış girildi. E-postana YENİ kod gönderildi.")
                     else:
                         kalan = MAX_ATTEMPTS - attempts
                         result = (400, f"Kod yanlış. {kalan} deneme hakkın kaldı.")
