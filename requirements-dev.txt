@@ -1,0 +1,12 @@
+# Geliştirme/test bağımlılıkları — yalnızca yerelde ve CI'da kurulur, imaja GİRMEZ.
+# Servis bağımlılıkları her servisin kendi requirements.txt'sindedir.
+#
+# Kurulum (proje kökünden):
+#   pip install -r requirements-dev.txt
+#
+# Sürümler ortamda kurulu olanlara sabitlendi (tekrar üretilebilirlik).
+
+pytest==9.1.1
+pytest-asyncio==1.4.0     # async test/fixture desteği (asyncio_mode=auto)
+httpx==0.28.1             # ASGITransport ile FastAPI app'ine AĞ OLMADAN istek
+asyncpg==0.30.0           # test veritabanlarını kurmak/temizlemek için
