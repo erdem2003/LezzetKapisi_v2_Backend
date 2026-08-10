@@ -55,6 +55,29 @@ services:
     volumes:
       - redisqueue:/data             # kuyruk mesajları kaybolmasın diye KALICI
 
+  # === API Gateway (NGINX) — dışarıya açılan TEK kapı =======================
+  # Tüm istekler buradan girer: http://localhost:8080
+  # Kurallar gateway/nginx.conf'ta (yönlendirme + internal kapatma + rate-limit).
+  gateway:
+    image: nginx:alpine
+    container_name: lezzet-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:80"                    # host 8080 → konteyner 80 (tek açık kapı)
+    volumes:
+      # nginx.conf'u conf.d/ altına koyuyoruz: imajın kendi ana yapılandırması
+      # (events/http blokları) korunur, bizimki onun İÇİNE eklenir.
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    extra_hosts:
+      # Servisler ŞU AN host'ta uvicorn ile çalışıyor; konteynerden host'a
+      # erişmek için gerekli. F2'de servisler compose'a girince bu satır silinir.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/gateway/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
 volumes:
   pgdata:
   redisqueue:
