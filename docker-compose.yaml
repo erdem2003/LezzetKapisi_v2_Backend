@@ -73,7 +73,9 @@ services:
       # erişmek için gerekli. F2'de servisler compose'a girince bu satır silinir.
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/gateway/health"]
+      # 127.0.0.1 (localhost DEĞİL): konteyner içinde localhost önce IPv6'ya (::1)
+      # çözülüyor, nginx ise yalnızca IPv4 dinliyor → "connection refused" olurdu.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/gateway/health"]
       interval: 10s
       timeout: 3s
       retries: 3
