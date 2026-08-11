@@ -47,15 +47,15 @@ class MessageResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """login yanıtı: hem access hem refresh token."""
+    """login VE refresh yanıtı: hem access hem refresh token.
+
+    C4'ten sonra refresh de bu modeli döner (eskiden yalnızca access dönüyordu):
+    her yenilemede refresh token de değişiyor (rotasyon). Çağıran taraf yanıttaki
+    refresh_token'ı SAKLAMALI; saklamazsa bir sonraki yenilemede elindeki token
+    iptal edilmiş olacağı için 401 alır.
+    """
     access_token: str
     refresh_token: str
-    token_type: str = "bearer"
-
-
-class AccessTokenResponse(BaseModel):
-    """refresh yanıtı: sadece yeni access token."""
-    access_token: str
     token_type: str = "bearer"
 
 

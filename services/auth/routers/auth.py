@@ -4,26 +4,29 @@ Auth endpoint'leri — /auth/*
   POST /auth/register  → kayıt + doğrulama kodu maili (business veya user)
   POST /auth/verify    → kodu kontrol et → email_verified=true
   POST /auth/resend    → yeni doğrulama kodu gönder
-  POST /auth/login     → şifre kontrol → access + refresh token
-  POST /auth/refresh   → refresh token → yeni access token
-  POST /auth/logout    → refresh token'ı iptal et
+  POST /auth/login      → şifre kontrol → access + refresh token
+  POST /auth/refresh    → refresh token → yeni access + YENİ refresh token (rotasyon)
+  POST /auth/logout     → refresh token'ı iptal et
+  POST /auth/logout-all → kullanıcının tüm oturumlarını iptal et (access token ister)
 
 Roller (user/business) aynı akıştan geçer; fark sadece credentials.role ve token'daki role.
 """
 
 import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
 from shared import event_bus
+from shared.auth_dep import CurrentUser, get_current_user
 from shared.jwt_utils import create_access_token, create_refresh_token, decode_refresh_token
 
 from services.auth.config import settings
 from services.auth.db import get_pool
 from services.auth.schemas import (
-    AccessTokenResponse,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
@@ -44,6 +47,7 @@ from services.auth.repository import email_verification_repo as ev
 from services.auth.repository import refresh_token_repo as rt
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+log = logging.getLogger("auth")
 
 CODE_TTL_MIN = 10   # doğrulama kodunun geçerlilik süresi (dakika)
 MAX_ATTEMPTS = 3    # kaç yanlış denemeden sonra yeni kod üretilir
@@ -256,27 +260,67 @@ async def login(body: LoginRequest):
 # ---------------------------------------------------------------------------
 # refresh
 # ---------------------------------------------------------------------------
-@router.post("/refresh", response_model=AccessTokenResponse)
+@router.post("/refresh", response_model=TokenResponse)
 async def refresh(body: RefreshRequest):
-    """Geçerli refresh token → yeni access token."""
+    """Geçerli refresh token → yeni access + YENİ refresh token (rotasyon, C4).
+
+    Her yenilemede eski refresh token yakılır ve yenisi basılır. İki kazancı var:
+
+    1) Çalınan bir kopyanın ömrü, meşru uygulamanın bir sonraki yenilemesine kadar
+       kısalır (30 gün yerine dakikalar).
+    2) HIRSIZLIK GÖRÜNÜR OLUR: yakılmış bir token ikinci kez gelirse bu kaza değildir
+       — aynı token'ın iki sahibi var demektir. O anda kullanıcının TÜM oturumları
+       iptal edilir; meşru kullanıcı şifresiyle geri girer, hırsız giremez.
+    """
     # 1) İmza/tip/süre kontrolü (JWT olarak).
     user_id = decode_refresh_token(body.refresh_token, settings)
     if user_id is None:
         raise HTTPException(status_code=401, detail="Geçersiz veya süresi dolmuş refresh token.")
 
     pool = get_pool()
-    # 2) DB kontrolü: iptal edilmiş / bilinmeyen token reddedilir.
-    row = await rt.get_active_by_hash(pool, hash_token(body.refresh_token))
-    if row is None:
-        raise HTTPException(status_code=401, detail="Refresh token geçersiz (iptal edilmiş).")
+    gelen_hash = hash_token(body.refresh_token)
 
-    # 3) Yeni access token için güncel rol lazım → credential'dan al.
+    # 2) Token'ı DURUMUNA BAKMADAN bul: "hiç yok" ile "yakılmış" ayrımı gerekiyor.
+    row = await rt.get_by_hash(pool, gelen_hash)
+    if row is None:
+        raise HTTPException(status_code=401, detail="Refresh token geçersiz.")
+
+    # 3) HARCANMIŞ token yeniden geldi = çalıntı sinyali → tüm oturumları kapat.
+    #    (Çıkış yapılmış token'lar SİLİNDİĞİ için buraya düşmez — bkz. repository.)
+    if row["revoked"]:
+        await rt.delete_all_for_subject(pool, row["subject_id"])
+        log.warning(
+            "Refresh token yeniden kullanildi (calinti olabilir) — tum oturumlar iptal edildi: subject=%s",
+            row["subject_id"],
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="Oturum güvenliği nedeniyle tüm oturumlar kapatıldı. Lütfen tekrar giriş yap.",
+        )
+
+    if row["expires_at"] <= _now():
+        raise HTTPException(status_code=401, detail="Refresh token süresi dolmuş.")
+
+    # 4) Yeni token'lar için güncel rol lazım → credential'dan al.
     cred = await cr.get_credential_by_id(pool, row["subject_id"])
     if cred is None:
         raise HTTPException(status_code=401, detail="Kimlik bulunamadı.")
 
+    yeni_refresh = create_refresh_token(str(cred["id"]), cred["role"], settings)
+    yeni_expires = _now() + timedelta(days=settings.refresh_token_ttl_days)
+
+    # 5) ROTASYON — tek transaction: ya ikisi de olur ya hiçbiri.
+    #    Ayrı ayrı olsaydı araya düşen bir hata ya kullanıcıyı token'sız bırakır
+    #    (eski iptal, yeni yok) ya da iki geçerli token üretirdi.
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await rt.mark_rotated(conn, gelen_hash)
+            await rt.create_refresh_token(
+                conn, cred["id"], hash_token(yeni_refresh), yeni_expires
+            )
+
     access = create_access_token(str(cred["id"]), cred["role"], settings)
-    return AccessTokenResponse(access_token=access)
+    return TokenResponse(access_token=access, refresh_token=yeni_refresh)
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +328,26 @@ async def refresh(body: RefreshRequest):
 # ---------------------------------------------------------------------------
 @router.post("/logout", response_model=MessageResponse)
 async def logout(body: LogoutRequest):
-    """Refresh token'ı iptal eder. Token bilinmese bile başarı döner (idempotent)."""
+    """Oturumu kapatır. Token bilinmese bile başarı döner (idempotent).
+
+    Kaydı SİLER, 'harcandı' diye işaretlemez: işaretleseydi bu token sonradan bir kez
+    daha gelince (ör. eski bir cihaz) sistem bunu çalıntı sanıp kullanıcının tüm
+    oturumlarını boşuna kapatırdı.
+    """
     pool = get_pool()
-    await rt.revoke_refresh_token(pool, hash_token(body.refresh_token))
+    await rt.delete_refresh_token(pool, hash_token(body.refresh_token))
     return MessageResponse(message="Çıkış yapıldı.")
+
+
+@router.post("/logout-all", response_model=MessageResponse)
+async def logout_all(user: CurrentUser = Depends(get_current_user)):
+    """Kullanıcının TÜM cihazlardaki oturumlarını kapatır ("telefonumu kaybettim").
+
+    Refresh token değil ACCESS token ister: elinde geçerli access token olan zaten
+    o hesabın sahibidir; ayrıca hangi cihazdan çağrıldığı fark etmeksizin hepsini
+    kapatmak istiyoruz. Kendi refresh token'ın da iptal olur — yeniden giriş gerekir.
+    """
+    pool = get_pool()
+    await rt.delete_all_for_subject(pool, UUID(user.user_id))
+    log.info("Tum oturumlar kapatildi: subject=%s", user.user_id)
+    return MessageResponse(message="Tüm cihazlardaki oturumlar kapatıldı.")
