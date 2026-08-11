@@ -55,6 +55,17 @@ SOURCE_BUSINESS = "business"
 # Sınır, olası backlog'tan bol tutulmalı ki henüz işlenmemiş iş atılmasın.
 STREAM_MAXLEN = 10_000
 
+
+def dlq_name(stream: str) -> str:
+    """Bir stream'in ölü mektup kuyruğu (DLQ) adı: stream:mail → stream:mail:dlq.
+
+    Tek yerden türetilir ki yayıncı, tüketici ve inceleme aracı aynı adı kullansın.
+    DLQ'ya YALNIZCA worker yazar (C3): bir iş üst üste MAX_DENEME kez başarısız
+    olursa ana kuyruktan çıkarılıp buraya konur — silinmez, kenara alınır.
+    """
+    return f"{stream}:dlq"
+
+
 _client: "redis.Redis | None" = None
 
 
