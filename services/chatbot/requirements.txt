@@ -1,0 +1,17 @@
+# Chatbot servisine ÖZEL bağımlılıklar.
+# Ortak paketler (python-jose, python-dotenv) kök requirements.txt'te.
+
+asyncpg==0.30.0            # menu_db + business_db salt okunur sorgular (repository/)
+fastapi==0.115.5           # web framework (main.py, routers)
+uvicorn[standard]==0.32.1  # ASGI sunucu
+python-multipart==0.0.12   # /transcribe ses dosyası yüklemesi (UploadFile)
+
+# --- LangGraph / LangChain ---
+# Sürümler LangChain 1.x hattından; v1 projesi 0.2/0.3 hattındaydı, API'de
+# ufak farklar var (tool tanımı ve mesaj tipleri aynı kaldı).
+langgraph==1.0.8           # agent akışı (rag_check → model → tools → response)
+langchain-core==1.5.3      # @tool, mesaj tipleri
+langchain-openai==1.4.3    # ChatOpenAI + OpenAIEmbeddings
+langchain-chroma==1.1.0    # RAG vektör deposu
+chromadb==1.5.9            # Chroma'nın kendisi (kalıcı klasör)
+openai==2.53.0             # Whisper (ses→metin) için doğrudan istemci

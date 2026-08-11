@@ -35,6 +35,16 @@ os.environ["MENU_DB_URL"] = f"{PG}/menu_test_db"
 os.environ["JWT_SECRET"] = "test-jwt-secret-sadece-testler-icin"
 os.environ["INTERNAL_TOKEN"] = "test-internal-token"
 
+# Chatbot iki veritabanını SALT OKUNUR okur. Testlerde `lezzet` kullanıcısı
+# kullanılıyor, `chatbot_ro` değil: test veritabanları her oturumda silinip
+# yeniden kuruluyor, chatbot_ro'nun yetkileri onlarda yok.
+# Salt okunurluk zaten bir DAĞITIM özelliğidir (Postgres GRANT'leri) ve
+# deploy/docker/postgres/chatbot_ro.sql ile verilir; uygulama kodunun
+# davranışını değiştirmez, o yüzden testler etkilenmez.
+os.environ["CHATBOT_MENU_DB_URL"] = f"{PG}/menu_test_db"
+os.environ["CHATBOT_BUSINESS_DB_URL"] = f"{PG}/business_test_db"
+os.environ.setdefault("OPENAI_API_KEY", "test-anahtar-kullanilmayacak")
+
 # Redis: testlerde kuyruk/cache best-effort. Erişilemezse kod zaten sessizce
 # devam ediyor (event_bus/cache "birincil işi engelleme" felsefesi) — testler
 # bu davranışa da dolaylı olarak bakmış olur.
@@ -194,6 +204,100 @@ async def business_client():
     finally:
         await client.aclose()
         await db.close_pool()
+
+
+@pytest_asyncio.fixture
+async def chatbot_client():
+    """Chatbot servisi — İKİ salt okunur havuz açar (menu_test_db + business_test_db).
+
+    Diğer servislerden farkı: kendi veritabanı yok, iki DB'yi de o servislerin
+    tabloları üzerinden okur. Bu yüzden her iki tablo kümesi de temizlenir.
+    """
+    from services.chatbot import db
+    from services.chatbot.main import app
+
+    await db.init_pools()
+    await _truncate(db.menu_pool(), os.environ["CHATBOT_MENU_DB_URL"], SERVICES["menu"][1])
+    await _truncate(db.business_pool(), os.environ["CHATBOT_BUSINESS_DB_URL"], SERVICES["business"][1])
+    client = await _client(app)
+    try:
+        yield client
+    finally:
+        await client.aclose()
+        await db.close_pools()
+
+
+@pytest_asyncio.fixture
+async def chatbot_veri(chatbot_client):
+    """Chatbot tool'larının okuyacağı örnek veriyi yazar.
+
+    Tool'lar iki DB'yi birleştirdiği için veri de İKİ tarafa yazılır:
+    işletme business_test_db'ye, menüsü menu_test_db'ye. `business_id` iki
+    tarafta da aynı — cross-db FK yok, bağ uygulama seviyesinde.
+    """
+    from uuid import UUID
+
+    from services.chatbot import db
+
+    isletmeler = [
+        # (id, ad, plaka, ilce, lat, lng, yildiz, yorum, labels)
+        ("aaaaaaaa-0000-0000-0000-000000000001", "Aspava", "06", "Çankaya",
+         39.9200, 32.8500, 4.5, 10, [3, 0, 0, 2, 0, 1, 8, 0]),
+        ("aaaaaaaa-0000-0000-0000-000000000002", "Köfteci Yusuf", "06", "Keçiören",
+         39.9800, 32.8600, 3.8, 4, [0, 1, 2, 0, 0, 0, 3, 1]),
+        ("aaaaaaaa-0000-0000-0000-000000000003", "Uzak Lokanta", "34", "Kadıköy",
+         40.9900, 29.0300, 4.9, 2, [0, 0, 0, 0, 0, 0, 2, 0]),
+    ]
+    bp = db.business_pool()
+    for bid, ad, plaka, ilce, lat, lng, yildiz, yorum, labels in isletmeler:
+        await bp.execute(
+            """
+            INSERT INTO businesses (business_id, business_name, business_name_lower,
+                                    city, district, address, latitude, longitude, location)
+            VALUES ($1, $2, lower($2), $3, $4, 'Test cad.', $5, $6,
+                    ST_MakePoint($7, $5)::geography)
+            """,
+            UUID(bid), ad, plaka, ilce, lat, lng, lng,
+        )
+        await bp.execute(
+            """
+            INSERT INTO business_stats (business_id, average_star, count_star,
+                                        count_comments, labels)
+            VALUES ($1, $2, 5, $3, $4)
+            """,
+            UUID(bid), yildiz, yorum, labels,
+        )
+
+    yemekler = [
+        # (menu_id, business_id, ad, fiyat, kategori, yildiz, fp, yorum)
+        ("bbbbbbbb-0000-0000-0000-000000000001", isletmeler[0][0], "Adana Kebap",
+         180.0, [1], 4.6, 8.5, 12),
+        ("bbbbbbbb-0000-0000-0000-000000000002", isletmeler[0][0], "Mercimek Çorbası",
+         60.0, [2], 4.0, 9.2, 3),
+        ("bbbbbbbb-0000-0000-0000-000000000003", isletmeler[1][0], "Köfte Ekmek",
+         120.0, [1], 4.2, 7.0, 6),
+    ]
+    mp = db.menu_pool()
+    for mid, bid, ad, fiyat, kat, yildiz, fp, yorum in yemekler:
+        await mp.execute(
+            """
+            INSERT INTO menu_items (menu_id, business_id, food_name, food_description,
+                                    food_price, category_ids, active)
+            VALUES ($1, $2, $3, 'test', $4, $5, true)
+            """,
+            UUID(mid), UUID(bid), ad, fiyat, kat,
+        )
+        await mp.execute(
+            """
+            INSERT INTO menu_stats (menu_id, average_star, count_star,
+                                    average_price_performance, count_price_performance,
+                                    count_command)
+            VALUES ($1, $2, 5, $3, 5, $4)
+            """,
+            UUID(mid), yildiz, fp, yorum,
+        )
+
+    return {"isletmeler": isletmeler, "yemekler": yemekler}
 
 
 # ---------------------------------------------------------------------------
