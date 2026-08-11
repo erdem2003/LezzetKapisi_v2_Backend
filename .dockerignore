@@ -1,0 +1,55 @@
+# Docker build bağlamına (context) GİRMEYECEK dosyalar.
+#
+# .gitignore'dan AYRI bir dosyadır ve amacı farklıdır:
+#   .gitignore  → repoya ne girmesin
+#   .dockerignore → imaja ne girmesin / bağlam ne kadar küçük olsun
+#
+# Neden önemli: `docker build` önce TÜM bağlamı daemon'a gönderir. .venv veya
+# .git gönderilirse build yavaşlar; sırlar gönderilirse imaja sızma riski doğar.
+
+# --- Sırlar: ASLA imaja girmemeli (env/Secret ile verilir) ---
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+lezzet-kapisi-v2-*.json
+*.pem
+*.key
+
+# --- Versiyon kontrolü / geliştirme artıkları ---
+.git
+.gitignore
+.github
+.claude
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# --- Çalışma zamanı artıkları ---
+*.log
+logs
+tmp
+uploads
+chroma
+
+# --- İmajda işi olmayanlar ---
+tests
+pytest.ini
+requirements-dev.txt
+img
+docker-compose.yaml
+CLAUDE.md
+*.md
+
+# NOT: *.pt / *.pth BİLEREK hariç tutulmadı.
+# NLP ve YOLO imajları ağırlık dosyalarını COPY ile içine alıyor (bkz. ilgili
+# Dockerfile'lar). Hariç tutulsaydı o iki imaj model olmadan derlenir, konteyner
+# ilk istekte patlardı. Diğer servislerin bağlamına da girerler ama Docker
+# bağlamı yerel diskten okur — maliyeti düşüktür.

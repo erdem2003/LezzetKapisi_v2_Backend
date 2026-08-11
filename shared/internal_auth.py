@@ -14,6 +14,10 @@ pod) için de kapıyı kapatır. Tek katmana güvenilmez — nginx'te bir path k
 yanlış yazılırsa bu token yine tutar.
 
 Sır nereden gelir: INTERNAL_TOKEN env değişkeni (K8s Secret / .env). Repoya yazılmaz.
+
+DİKKAT — bu dosya FastAPI'ye bağımlıdır (dependency içerir). Yalnızca BAŞLIK ÜRETMEK
+isteyen taraf (worker'lar) `shared/internal_token.py`'yi kullanmalı; oraya fastapi
+bulaşmasın diye ayrıldı. `internal_headers` buradan da erişilebilir (geri uyumluluk).
 """
 
 import secrets
@@ -21,8 +25,7 @@ import secrets
 from fastapi import Header, HTTPException
 
 from shared.config import BaseConfig
-
-HEADER_NAME = "X-Internal-Token"
+from shared.internal_token import HEADER_NAME, internal_headers  # noqa: F401  (yeniden dışa aktarım)
 
 
 async def require_internal_token(
@@ -45,13 +48,3 @@ async def require_internal_token(
     # ilk farkta durur; aradaki süre farkından token harf harf tahmin edilebilir (timing attack).
     if not x_internal_token or not secrets.compare_digest(x_internal_token, expected):
         raise HTTPException(status_code=403, detail="Geçersiz internal token.")
-
-
-def internal_headers() -> dict[str, str]:
-    """Çağıran taraf (worker / servis) için hazır başlık sözlüğü.
-
-    Başlık adı tek yerde tanımlı olsun diye fonksiyon: adı değiştirmek gerekirse
-    çağıran 4 dosyayı tek tek düzeltmek yerine burası değişir.
-    """
-    token = BaseConfig.internal_token
-    return {HEADER_NAME: token} if token else {}

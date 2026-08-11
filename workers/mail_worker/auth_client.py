@@ -7,7 +7,7 @@ Auth servisinin internal ucundan sub_id → email çözer.
 
 import requests
 
-from shared.internal_auth import internal_headers
+from shared.internal_token import internal_headers
 
 from workers.mail_worker.config import settings
 

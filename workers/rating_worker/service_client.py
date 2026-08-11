@@ -12,7 +12,7 @@ yazdıracağını event'teki 'source' söyler. Worker DB'ye DOKUNMAZ — sahibin
 import requests
 
 from shared.event_bus import SOURCE_BUSINESS, SOURCE_MENU
-from shared.internal_auth import internal_headers
+from shared.internal_token import internal_headers
 
 from workers.rating_worker.config import settings
 
