@@ -20,7 +20,7 @@ from shared import cache, event_bus
 from shared.internal_auth import require_internal_token
 
 from services.business.db import get_pool
-from services.business.deps import CurrentUser, get_current_user, require_role
+from shared.auth_dep import CurrentUser, get_current_user, require_role
 from services.business.repository import businesses_repo as br
 from services.business.schemas import (
     BusinessCreate,

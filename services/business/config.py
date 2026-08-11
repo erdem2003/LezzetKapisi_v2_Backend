@@ -13,9 +13,6 @@ from shared.config import BaseConfig
 class BusinessConfig(BaseConfig):
     # Business'a özel: kendi veritabanı (database-per-service)
     business_db_url = os.getenv("BUSINESS_DB_URL")
-    # Bağlantı havuzu boyutu (db.py). Yoksa varsayılan: 1..10 arası bağlantı.
-    db_pool_min = int(os.getenv("DB_POOL_MIN", "1"))
-    db_pool_max = int(os.getenv("DB_POOL_MAX", "10"))
 
 
 # Servis içinde: from services.business.config import settings

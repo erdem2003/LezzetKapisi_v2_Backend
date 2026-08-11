@@ -13,9 +13,6 @@ from shared.config import BaseConfig
 class UserConfig(BaseConfig):
     # User'a özel: kendi veritabanı (database-per-service)
     user_db_url = os.getenv("USER_DB_URL")
-    # Bağlantı havuzu boyutu (db.py). Yoksa varsayılan: 1..10 arası bağlantı.
-    db_pool_min = int(os.getenv("DB_POOL_MIN", "1"))
-    db_pool_max = int(os.getenv("DB_POOL_MAX", "10"))
 
 
 # Servis içinde: from services.user.config import settings

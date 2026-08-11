@@ -9,8 +9,7 @@ BaseConfig'te (jwt_secret/jwt_algorithm) — sınıf niteliği olarak doğrudan 
   - get_current_user → token geçerli mi? (401 değilse)
   - require_role      → rol uygun mu?      (403 değilse)
 
-Not: Business servisi kendi deps.py'sini kullanıyor (daha önce yazılmıştı); yeni
-servisler (Media, User...) buradan alır. İleride Business de buraya bağlanabilir.
+D1'den sonra TÜM servisler buradan alıyor — Business'ın kendi kopyası (deps.py) silindi.
 """
 
 from dataclasses import dataclass

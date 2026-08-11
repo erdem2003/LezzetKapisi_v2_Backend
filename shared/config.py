@@ -33,6 +33,12 @@ class BaseConfig:
     # Kullanmayan servis yok sayar; erişilemezse istekler kaynağa (DB) düşer.
     redis_cache_url = os.getenv("REDIS_CACHE_URL")
 
+    # Veritabanı bağlantı havuzu boyutu (shared/db.py). Dört servis de aynı env'i
+    # okuyordu; tek yere alındı. DSN servise ÖZELDİR (database-per-service), havuz
+    # ayarı ortaktır.
+    db_pool_min = int(os.getenv("DB_POOL_MIN", "1"))
+    db_pool_max = int(os.getenv("DB_POOL_MAX", "10"))
+
     # Servisler-arası paylaşılan sır (shared/internal_auth.py).
     # internal/* uçlarını çağıran taraf başlıkta gönderir, çağrılan taraf doğrular.
     # Mobil uygulamada ASLA bulunmaz — yalnızca backend bileşenleri bilir.
