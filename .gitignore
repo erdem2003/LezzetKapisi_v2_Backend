@@ -128,3 +128,9 @@ img/
 /*.gif
 
 CLAUDE.md
+
+# #13 — FCM servis hesabi anahtari. Firebase Console'dan inen JSON.
+# v1'de firebase_connect.json repoya konmustu; o hata tekrarlanmaz.
+fcm-*.json
+*firebase*.json
+*service-account*.json

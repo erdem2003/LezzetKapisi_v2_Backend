@@ -1,0 +1,11 @@
+# Push Worker bagimliliklari — stream:push'u tuketir, FCM'e bildirim gonderir.
+# Ortak paket (python-dotenv) kok requirements.txt'te.
+
+redis==5.2.1              # Redis Streams tuketimi (XREADGROUP / XACK / XAUTOCLAIM)
+requests==2.32.2          # Auth internal ucu (subject_id -> cihaz jetonlari) + FCM HTTP v1
+
+# FCM HTTP v1 OAuth2 imzasi icin. YALNIZCA gercek gonderimde kullanilir;
+# kuru modda (kimlik bilgisi yok) hic import edilmez — sender.py icinde,
+# fonksiyonun basinda import ediliyor. Yine de imajda bulunmali ki kimlik
+# bilgisi eklendigi anda yeniden derleme gerekmesin.
+google-auth==2.35.0

@@ -310,6 +310,21 @@ services:
     depends_on:
       redis-queue: {condition: service_healthy}
 
+  # #13 — Push Worker. FCM kimlik bilgisi YOKSA "kuru mod"da çalışır: bildirimi
+  # gönderir gibi yapıp loglar. Böylece akış (event → worker → jeton → gönderim)
+  # Firebase projesi açılmadan da uçtan uca denenebilir.
+  push-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/push_worker/Dockerfile}
+    image: lezzet-push-worker
+    environment:
+      <<: *adresler
+      # Sırlar .env'den gelir; buraya YAZILMAZ. Tanımlı değilse kuru mod.
+      FCM_PROJECT_ID: "${FCM_PROJECT_ID:-}"
+      FCM_CREDENTIALS_FILE: "${FCM_CREDENTIALS_FILE:-}"
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
   account-worker:
     <<: *servis
     build: {context: ., dockerfile: workers/account_worker/Dockerfile}

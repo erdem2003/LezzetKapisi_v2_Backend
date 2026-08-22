@@ -8,6 +8,7 @@ FastAPI bu modellerle gelen JSON'u otomatik doğrular: geçersiz e-posta, kısa
 from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
+from uuid import UUID
 
 
 # ---- İstekler --------------------------------------------------------------
@@ -71,3 +72,24 @@ class DeleteAccountRequest(BaseModel):
     """#18 — hesap silme. Access token'a EK OLARAK şifre istenir: geri dönüşü olmayan
     işlem, ele geçirilmiş bir oturumla yapılamamalı."""
     password: str = Field(min_length=1, max_length=200)
+
+
+# --- #13: push bildirimi icin cihaz jetonu -----------------------------------
+
+
+class DeviceTokenRequest(BaseModel):
+    """Mobil, FCM jetonunu her açılışta gönderir (jeton kendiliğinden yenilenebilir).
+
+    Kimlik gövdede DEĞİL — JWT'den (`sub`) okunur. Aksi hâlde bir kullanıcı
+    başkasının hesabına cihaz kaydedip onun bildirimlerini kendi telefonuna
+    yönlendirebilirdi."""
+
+    token: str = Field(min_length=10, max_length=512)
+    platform: str = Field(default="android", pattern="^(android|ios|web)$")
+
+
+class DeviceTokensOut(BaseModel):
+    """İÇ UÇ — Push Worker'ın gördüğü liste."""
+
+    subject_id: UUID
+    tokens: list[str]

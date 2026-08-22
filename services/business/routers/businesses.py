@@ -119,6 +119,17 @@ def _profili_duzenle(d: dict) -> dict:
     return d
 
 
+def _bildirim_ozeti(metin: str, uzunluk: int = 80) -> str:
+    """Bildirim gövdesi için kısa özet.
+
+    NEDEN KIRPILIYOR: bildirim gölgesinde zaten ~2 satır görünüyor; 2000 karakterlik
+    bir yorumu olduğu gibi göndermek hem FCM yükünü büyütür hem de kullanıcıya
+    hiçbir şey kazandırmaz. Sonunda "…" olması, devamının uygulamada olduğunu söyler.
+    """
+    tek_satir = " ".join(metin.split())
+    return tek_satir if len(tek_satir) <= uzunluk else tek_satir[: uzunluk - 1] + "…"
+
+
 def _guven_bindir(d: dict) -> dict:
     """#48 — HANGİ puanın gösterileceğine karar verir. Karar TEK YERDE, router'da.
 
@@ -671,6 +682,25 @@ async def add_business_comment(
     except Exception as e:
         logger.warning("stream:comment yayınlanamadı (yorum yine de kaydedildi): %s", e)
 
+    # #13 — İşletmeye "yeni yorum" bildirimi. AYRI stream: bir FCM kesintisi
+    # yorum akışını da NLP akışını da durdurmasın.
+    #
+    # Alıcı = business_id: bu projede işletmenin hesap kimliği ile business_id AYNI
+    # (kişiselleştirmede `sub`'tan yazılıyor), o yüzden ayrıca çözmeye gerek yok.
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_PUSH,
+            {
+                "type": event_bus.EVENT_PUSH_NEW_COMMENT,
+                "recipient_id": str(business_id),
+                "body": _bildirim_ozeti(body.comment),
+                "business_id": str(business_id),
+                "comment_id": str(row["comment_id"]),
+            },
+        )
+    except Exception as e:
+        logger.warning("stream:push yayınlanamadı (yorum yine de kaydedildi): %s", e)
+
     yanit = dict(row)
     await idem.kaydet(yanit)
     return yanit
@@ -755,6 +785,25 @@ async def reply_business_comment(
         raise HTTPException(status_code=403, detail="Yalnızca kendi işletmene gelen yoruma cevap verebilirsin.")
 
     guncel = await br.set_reply(pool, comment_id, body.reply)
+
+    # #13 — Yorum SAHİBİNE "işletme cevap verdi" bildirimi.
+    # Yalnızca cevap YAZILDIĞINDA (reply=null cevabı KALDIRIR; "cevabınız silindi"
+    # diye bildirim göndermek kullanıcıya hiçbir şey kazandırmaz, rahatsız eder).
+    if body.reply:
+        try:
+            await event_bus.publish(
+                event_bus.STREAM_PUSH,
+                {
+                    "type": event_bus.EVENT_PUSH_COMMENT_REPLY,
+                    "recipient_id": str(row["sender_id"]),   # yorumu YAZAN kişi
+                    "body": _bildirim_ozeti(body.reply),
+                    "business_id": str(row["business_id"]),
+                    "comment_id": str(comment_id),
+                },
+            )
+        except Exception as e:
+            logger.warning("stream:push yayınlanamadı (cevap yine de kaydedildi): %s", e)
+
     return dict(guncel)
 
 

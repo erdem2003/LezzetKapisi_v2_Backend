@@ -374,6 +374,110 @@
         }
       }
     },
+    "/auth/device-token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register Device Token",
+        "description": "Cihazı bildirimlere kaydeder. Mobil bunu HER AÇILIŞTA çağırır — FCM jetonu\nkendiliğinden yenilenebiliyor ve eski jetona gönderilen bildirim sessizce kaybolur.",
+        "operationId": "register_device_token_auth_device_token_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_DeviceTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Unregister Device Token",
+        "description": "Çıkışta cihazı bildirimlerden düşürür.\n\nSilinmezse: telefonu devreden ya da çıkış yapan kullanıcının cihazına, hesabıyla\nilgili bildirimler düşmeye devam ederdi.",
+        "operationId": "unregister_device_token_auth_device_token_delete",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth_DeviceTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user-api/users": {
       "post": {
         "tags": [
@@ -4448,6 +4552,51 @@
         ],
         "title": "DeleteAccountRequest",
         "description": "#18 — hesap silme. Access token'a EK OLARAK şifre istenir: geri dönüşü olmayan\nişlem, ele geçirilmiş bir oturumla yapılamamalı."
+      },
+      "auth_DeviceTokenRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 10,
+            "title": "Token"
+          },
+          "platform": {
+            "type": "string",
+            "pattern": "^(android|ios|web)$",
+            "title": "Platform",
+            "default": "android"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "DeviceTokenRequest",
+        "description": "Mobil, FCM jetonunu her açılışta gönderir (jeton kendiliğinden yenilenebilir).\n\nKimlik gövdede DEĞİL — JWT'den (`sub`) okunur. Aksi hâlde bir kullanıcı\nbaşkasının hesabına cihaz kaydedip onun bildirimlerini kendi telefonuna\nyönlendirebilirdi."
+      },
+      "auth_DeviceTokensOut": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "tokens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "tokens"
+        ],
+        "title": "DeviceTokensOut",
+        "description": "İÇ UÇ — Push Worker'ın gördüğü liste."
       },
       "auth_HTTPValidationError": {
         "properties": {

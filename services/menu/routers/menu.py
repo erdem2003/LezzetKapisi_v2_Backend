@@ -96,6 +96,12 @@ _STAT_FIELDS = (
 )
 
 
+def _bildirim_ozeti(metin: str, uzunluk: int = 80) -> str:
+    """Bildirim gövdesi için kısa özet (business tarafındaki ikizinin aynısı)."""
+    tek_satir = " ".join(metin.split())
+    return tek_satir if len(tek_satir) <= uzunluk else tek_satir[: uzunluk - 1] + "…"
+
+
 def _guven_bindir(d: dict) -> dict:
     """#49 — Yemek için HANGİ puanın gösterileceği. business tarafındaki ikizinin aynısı;
     eşik de aynı env'den (TRUST_MIN_VERIFIED) okunur ki iki ekran farklı kural uygulamasın."""
@@ -840,6 +846,23 @@ async def add_menu_comment(
         )
     except Exception as e:
         logger.warning("stream:comment yayınlanamadı (yorum yine de kaydedildi): %s", e)
+
+    # #13 — Yemeğin SAHİBİ işletmeye bildirim. Alıcı menu_items.business_id:
+    # menü öğesi bir işletmeye ait ve bildirimi alacak olan o.
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_PUSH,
+            {
+                "type": event_bus.EVENT_PUSH_NEW_COMMENT,
+                "recipient_id": str(item["business_id"]),
+                "title": "Yemeğinize yorum",
+                "body": _bildirim_ozeti(body.comment),
+                "menu_id": str(menu_id),
+                "comment_id": str(row["comment_id"]),
+            },
+        )
+    except Exception as e:
+        logger.warning("stream:push yayınlanamadı (yorum yine de kaydedildi): %s", e)
 
     yanit = dict(row)
     await idem.kaydet(yanit)

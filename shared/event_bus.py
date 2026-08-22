@@ -32,6 +32,12 @@ STREAM_COMMENT = "stream:comment" # yeni yorum → NLP Worker BERT ile labels'ı
 # HTTP ile çağırır (worker başka servisin DB'sine DOKUNMAZ). Ayrı stream olmasının sebebi
 # §5.1'deki izolasyon kuralı: Rating/NLP/Mail worker'ları bu işi hiç görmez.
 STREAM_ACCOUNT_DELETED = "stream:account_deleted"
+# #13 — Push bildirimi. Push Worker (cg-push) tüketir, FCM'e iletir.
+# AYRI STREAM olmasının sebebi yine §5.1: bildirim gönderimi yavaş ve dış servise
+# bağlı (FCM). Aynı stream'de olsaydı bir FCM kesintisi, yıldız hesaplamasını da
+# durdururdu. Bu stream, "iş türü başına ayrı stream" kuralının EN GÖRÜNÜR kanıtı:
+# yeni bir iş türü eklemek yalnızca yeni bir stream + ~5 satırlık worker demek.
+STREAM_PUSH = "stream:push"
 
 # --- Mail iş türleri (job type) ---
 # İKİ tür de kuyruğa girer; ikisini de Mail Worker gönderir. Auth servisi SMTP'ye
@@ -54,6 +60,15 @@ EVENT_MAIL_WELCOME = "mail.welcome"
 # worker sahibinden tüm oyları okuyup yeniden hesaplar (senkron AVG değil; idempotent).
 SOURCE_MENU = "menu"
 SOURCE_BUSINESS = "business"
+
+# --- #13 Push bildirim türleri ---
+# ⚠️ Rating event'lerinin aksine push event'i İÇERİĞİ TAŞIR (başlık + metin).
+# Çelişki değil: rating'de değeri taşımamak İDEMPOTENTLİK içindi (worker sıfırdan
+# hesaplıyor). Bildirimde yeniden hesaplanacak bir şey yok — mesajın kendisi VERİ.
+# Yayınlayan servis bağlamı bilir ("Ahmet işletmenize yorum yazdı"); worker yalnız iletir.
+EVENT_PUSH_NEW_COMMENT = "push.new_comment"        # işletmeye: yeni yorum geldi
+EVENT_PUSH_COMMENT_REPLY = "push.comment_reply"    # yorum sahibine: işletme cevap verdi
+EVENT_PUSH_LABELS_READY = "push.labels_ready"      # işletmeye: yorum etiketleri hazır
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

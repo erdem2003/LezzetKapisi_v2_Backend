@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
 from shared import event_bus
+from shared.internal_auth import require_internal_token
 from shared.auth_dep import CurrentUser, get_current_user
 from shared.jwt_utils import create_access_token, create_refresh_token, decode_refresh_token
 
@@ -36,6 +37,8 @@ from services.auth.schemas import (
     ResendRequest,
     TokenResponse,
     VerifyRequest,
+    DeviceTokenRequest,
+    DeviceTokensOut,
 )
 from services.auth.security import (
     generate_activation_code,
@@ -44,6 +47,7 @@ from services.auth.security import (
     verify_password,
 )
 from services.auth.repository import credentials_repo as cr
+from services.auth.repository import device_tokens_repo as dt_repo
 from services.auth.repository import email_verification_repo as ev
 from services.auth.repository import refresh_token_repo as rt
 
@@ -401,3 +405,55 @@ async def delete_account(
     await cr.delete_credential(pool, UUID(user.user_id))
     log.info("Hesap silindi: subject=%s role=%s", user.user_id, cred["role"])
     return MessageResponse(message="Hesabın silindi. Verilerin kaldırılıyor.")
+
+
+# ---------------------------------------------------------------------------
+# #13 — Cihaz jetonu (push bildirimi)
+#
+# Jeton auth_db'de tutuluyor çünkü bir HESABA ait ve `credentials` her iki rolü de
+# (user + business) tutan tek tablo. Push Worker bu tabloyu doğrudan okumaz;
+# aşağıdaki internal uçtan sorar (worker başka servisin DB'sine dokunmaz).
+# ---------------------------------------------------------------------------
+@router.post("/device-token", status_code=204)
+async def register_device_token(
+    body: DeviceTokenRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Cihazı bildirimlere kaydeder. Mobil bunu HER AÇILIŞTA çağırır — FCM jetonu
+    kendiliğinden yenilenebiliyor ve eski jetona gönderilen bildirim sessizce kaybolur."""
+    await dt_repo.upsert_token(get_pool(), body.token, UUID(user.user_id), body.platform)
+
+
+@router.delete("/device-token", status_code=204)
+async def unregister_device_token(
+    body: DeviceTokenRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Çıkışta cihazı bildirimlerden düşürür.
+
+    Silinmezse: telefonu devreden ya da çıkış yapan kullanıcının cihazına, hesabıyla
+    ilgili bildirimler düşmeye devam ederdi."""
+    await dt_repo.delete_token(get_pool(), body.token, UUID(user.user_id))
+
+
+@router.get(
+    "/internal/device-tokens/{subject_id}",
+    response_model=DeviceTokensOut,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_device_tokens(subject_id: UUID):
+    """İÇ UÇ — Push Worker çağırır: "bu hesabın hangi cihazları var?" """
+    tokens = await dt_repo.tokens_for(get_pool(), subject_id)
+    return {"subject_id": subject_id, "tokens": tokens}
+
+
+@router.post(
+    "/internal/device-tokens/prune",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_prune_tokens(body: list[str]):
+    """İÇ UÇ — Push Worker, FCM'in "geçersiz" dediği jetonları buraya bildirir.
+
+    Temizlenmezse ölü jetonlar her bildirimde boşuna denenir ve tablo şişer."""
+    await dt_repo.delete_dead_tokens(get_pool(), body)

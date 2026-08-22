@@ -66,6 +66,7 @@ import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 
 from tests import _migrations  # noqa: E402
+from uuid import uuid4
 
 ADMIN_DSN = f"{PG}/postgres"
 
@@ -77,7 +78,8 @@ ADMIN_DSN = f"{PG}/postgres"
 SERVICES = {
     "auth": (
         "auth_test_db",
-        ["credentials", "email_verifications", "refresh_tokens"],
+        # device_tokens credentials'tan ONCE: FK ona bakiyor
+        ["device_tokens", "email_verifications", "refresh_tokens", "credentials"],
     ),
     "user": (
         "user_test_db",
@@ -387,3 +389,30 @@ def auth_header():
         return {"Authorization": f"Bearer {token}"}
 
     return _header
+
+
+# ---------------------------------------------------------------------------
+# #13 — Cihaz jetonu testleri icin GERCEK credentials satiri
+#
+# device_tokens.subject_id -> credentials(id) FK'si var; uydurma bir UUID ile
+# ekleme yapilamaz. auth_client fixture'i zaten havuzu aciyor, dogrudan yaziyoruz
+# (kayit ucundan gecmek dogrulama kodu/mail akisini da surukleyecekti).
+# ---------------------------------------------------------------------------
+async def _hesap_ac(email: str):
+    from services.auth import db
+
+    return await db.get_pool().fetchval(
+        """INSERT INTO credentials (email, password_hash, role, email_verified)
+           VALUES ($1, 'test-hash', 'user', true) RETURNING id""",
+        email,
+    )
+
+
+@pytest_asyncio.fixture
+async def kayitli_hesap(auth_client):
+    return await _hesap_ac(f"push-{uuid4()}@test.local")
+
+
+@pytest_asyncio.fixture
+async def ikinci_hesap(auth_client):
+    return await _hesap_ac(f"push2-{uuid4()}@test.local")
