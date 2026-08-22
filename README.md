@@ -512,7 +512,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**174 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
+**246 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
 geliştirme verisine dokunmaz (DSN'in `_test_db` ile bittiğini doğrulayan bir
 güvenlik kilidi vardır).
 
@@ -556,7 +556,7 @@ güvenlik kilidi vardır).
 ├── scripts/
 │   ├── dlq.py          DLQ inceleme aracı
 │   └── openapi.py      OpenAPI şemalarını dosyaya döker (#F5)
-└── tests/              174 test
+└── tests/              246 test
 ```
 
 Her servisin kendi `requirements.txt` ve `Dockerfile`'ı vardır — NLP'nin torch'u
