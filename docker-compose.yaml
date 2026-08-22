@@ -322,6 +322,14 @@ services:
       # Sırlar .env'den gelir; buraya YAZILMAZ. Tanımlı değilse kuru mod.
       FCM_PROJECT_ID: "${FCM_PROJECT_ID:-}"
       FCM_CREDENTIALS_FILE: "${FCM_CREDENTIALS_FILE:-}"
+    volumes:
+      # Servis hesabi anahtari SALT OKUNUR baglanir. Imaja GOMULMEZ: imaj bir kayit
+      # defterine gonderilirse sir onunla birlikte gider. K8s'te ayni dosya Secret
+      # olarak baglanacak — yol (/secrets/fcm.json) ayni kaldigi icin kod degismez.
+      #
+      # Dosya yoksa docker bos bir DIZIN olusturur, worker acamaz ve KURU MOD'a duser
+      # (bildirim gitmez ama servis calisir) — sessiz bir hata degil, log'da uyari var.
+      - ./lezzetkapisiv2-firebase-adminsdk-fbsvc-ae99bda4b8.json:/secrets/fcm.json:ro
     depends_on:
       redis-queue: {condition: service_healthy}
 
