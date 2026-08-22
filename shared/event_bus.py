@@ -84,7 +84,19 @@ async def init_queue(url: str) -> "redis.Redis":
     global _client
     if _client is not None:
         return _client
-    _client = redis.from_url(url, decode_responses=True)
+    _client = redis.from_url(
+        url,
+        decode_responses=True,
+        # ⚠️ TIMEOUT'LAR ŞART — #40 yük testi bunu ORTAYA ÇIKARDI.
+        # Timeout'suz kurulunca, Redis düştüğünde bağlantı denemesi TCP zaman aşımına
+        # kadar (30+ sn) asılıyordu. Modülün "best-effort, hata yutulur" sözü kâğıt
+        # üzerinde doğru ama İŞE YARAMIYORDU: hata gelmiyordu ki yutulsun — istek
+        # 30 saniye bekleyip düşüyordu. Ölçümde /geo/cities'in tamamen kilitlendiği
+        # (p95 30.086 ms, %100 hata) böyle görüldü.
+        socket_connect_timeout=1,     # bağlanamıyorsa 1 sn'de vazgeç
+        socket_timeout=2,             # komut yanıtı 2 sn'yi geçmesin
+        retry_on_timeout=False,       # tekrar deneme: gecikmeyi katlar, faydası yok
+    )
     return _client
 
 

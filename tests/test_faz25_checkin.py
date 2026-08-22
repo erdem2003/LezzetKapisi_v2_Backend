@@ -247,11 +247,19 @@ async def test_suresi_dolmus_check_in_dogrulamaz(business_client, auth_header):
 async def test_bekleme_suresi_dolmadan_dogrulamaz(business_client, auth_header):
     """#49 — "önünden geçerken dokunma" freni: usable_from gelmeden doğrulama yok.
 
-    Varsayılan bekleme 5 dk olduğu için check-in TAM DA bu durumda doğar; ayrıca
-    oynamaya gerek yok."""
+    ⚠️ Bekleme süresini ORTAMA BIRAKMIYORUZ: `.env`'de geliştirme kolaylığı için
+    CHECKIN_DWELL_MINUTES=0 olabilir (telefonda test ederken 5 dk beklenmesin diye).
+    Test o değere bağlı kalsaydı ayar değişince sessizce anlamsızlaşırdı — burada
+    durumu doğrudan kuruyoruz."""
+    from services.business import db
+
     bid, uid = uuid4(), uuid4()
     await isletme_olustur(business_client, auth_header, bid)
     await check_in_yap(business_client, auth_header, bid, uid)
+    await db.get_pool().execute(
+        "UPDATE check_ins SET usable_from = now() + interval '10 minutes' WHERE user_id = $1",
+        uid,
+    )
 
     resp = await business_client.post(
         f"/business-api/businesses/{bid}/comment",

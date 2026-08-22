@@ -1,0 +1,142 @@
+# #39 — CI/CD.
+#
+# NEDEN VAR: 174 test var ama kimse çalıştığını görmüyordu. Ayrıca #F1'in
+# doğrulanmamış kısmını (imajlar gerçekten derleniyor mu) CI otomatik kapatır:
+# derlenmiyorsa her push'ta kırmızı yanar.
+#
+# İKİ İŞ, BİLEREK AYRI:
+#   test   → hızlı (dakikalar), her push'ta koşar, PR'ı bloklar
+#   images → yavaş (torch indiriyor), yalnız master'a push'ta ve testler yeşilse
+#
+# Ayırmanın sebebi: bir PR'ın "testler geçiyor mu" cevabını 20 dakika bekletmek,
+# CI'ın işe yaramaz hâle gelmesinin en hızlı yolu.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    name: Testler (pytest)
+    runs-on: ubuntu-latest
+
+    services:
+      # PostGIS ŞART: business servisi konum sorgularında ST_DWithin/ST_MakePoint
+      # kullanıyor; düz postgres imajıyla migration'lar bile geçmez.
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: lezzet
+          POSTGRES_PASSWORD: lezzet
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432          # conftest.py 5433 bekliyor (yereldeki compose ile aynı)
+        options: >-
+          --health-cmd "pg_isready -U lezzet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+      # Cache Redis: hız sınırı (#4) ve idempotency (#44) testleri buna bakıyor.
+      # Erişilemezse o testler ATLANIR (fail-open) — yani CI yeşil kalır ama
+      # özellik ÖLÇÜLMEMİŞ olur. Bu yüzden ayağa kaldırıyoruz.
+      redis-cache:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      # Queue Redis: event yayını best-effort olduğu için testler onsuz da geçer,
+      # ama DLQ testleri (C3) gerçek stream'e ihtiyaç duyuyor.
+      redis-queue:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Bağımlılıklar
+        run: |
+          python -m pip install --upgrade pip
+          # AI servisleri (torch) test edilmiyor → requirements'ları KURULMUYOR.
+          # Testler ASGITransport ile çalışıyor, modele hiç dokunmuyor.
+          pip install -r requirements.txt
+          pip install -r services/auth/requirements.txt \
+                      -r services/user/requirements.txt \
+                      -r services/business/requirements.txt \
+                      -r services/menu/requirements.txt \
+                      -r services/media/requirements.txt \
+                      -r services/chatbot/requirements.txt
+          pip install pytest pytest-asyncio httpx
+
+      - name: Testler
+        env:
+          # conftest.py bunları zaten set ediyor; burada yalnız Redis adresleri
+          # CI'daki port eşlemesine göre doğrulanıyor.
+          REDIS_CACHE_URL: redis://localhost:6379/1
+          REDIS_QUEUE_URL: redis://localhost:6380/1
+          QR_SIGNING_SECRET: ci-test-qr-sirri
+        run: python -m pytest -q
+
+      - name: Birleşik OpenAPI üretilebiliyor mu (#43)
+        # Şema koddan üretiliyor; üretilemiyorsa bir router bozulmuş demektir.
+        # Ucuz bir duman testi.
+        run: python -m scripts.openapi --birlesik --ozet
+
+  images:
+    name: İmajlar (10 servis + worker)
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+
+    strategy:
+      fail-fast: false     # bir imaj patlarsa diğerlerinin sonucunu da görelim
+      matrix:
+        include:
+          - { ad: auth,    dockerfile: services/auth/Dockerfile }
+          - { ad: user,    dockerfile: services/user/Dockerfile }
+          - { ad: business, dockerfile: services/business/Dockerfile }
+          - { ad: menu,    dockerfile: services/menu/Dockerfile }
+          - { ad: media,   dockerfile: services/media/Dockerfile }
+          - { ad: chatbot, dockerfile: services/chatbot/Dockerfile }
+          - { ad: nlp,     dockerfile: services/nlp/Dockerfile }
+          - { ad: yolo,    dockerfile: services/yolo_food_classification/Dockerfile }
+          - { ad: rating-worker,  dockerfile: workers/rating_worker/Dockerfile }
+          - { ad: nlp-worker,     dockerfile: workers/nlp_worker/Dockerfile }
+          - { ad: mail-worker,    dockerfile: workers/mail_worker/Dockerfile }
+          - { ad: account-worker, dockerfile: workers/account_worker/Dockerfile }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: ${{ matrix.ad }} imajını derle
+        uses: docker/build-push-action@v5
+        with:
+          # Bağlam proje KÖKÜ: her Dockerfile shared/'ı imaja kopyalıyor.
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false                    # kayıt defteri yok; amaç DERLENİYOR MU
+          tags: lezzet-${{ matrix.ad }}:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

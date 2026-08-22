@@ -19,6 +19,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus, qr_sign
+from shared.idempotency import Idem, idempotent
 from shared.internal_auth import require_internal_token
 from shared.kvkk import ANONIM_KULLANICI
 from shared.ratelimit import rate_limit
@@ -634,14 +635,22 @@ async def add_business_comment(
     business_id: UUID,
     body: CommentCreate,
     user: CurrentUser = Depends(YORUM_LIMITI),   # #4: hesap bazlı hız sınırı (kimlik de buradan gelir)
+    idem: Idem = Depends(idempotent("business_comment")),   # #44
 ):
     """İşletmeye yorum yazar. count_comments artırılır + stream:comment'e event bırakılır
     (NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ.
 
     #23 + #46: yorum İKİ yoldan doğrulanabilir — (a) aktif check-in varsa (evden yazma),
     (b) yazarken zaten yakınsa. İkisi de aynı şeyi kanıtlar: kişi oradaydı."""
+    # #44 — Aynı Idempotency-Key ile ikinci kez gelindiyse İLK YANIT dönülür.
+    # Kötü ağda kullanıcı düğmeye iki kez basınca iki yorum yazılmasın.
+    if (onceki := await idem.onceki_yanit()) is not None:
+        return onceki
+
     pool = get_pool()
     if await br.get_business_by_id(pool, business_id) is None:
+        # Damgayı bırak: işletme sonradan düzelirse aynı anahtarla tekrar denenebilsin.
+        await idem.birak()
         raise HTTPException(status_code=404, detail="İşletme bulunamadı.")
 
     row = await br.add_comment(
@@ -662,7 +671,9 @@ async def add_business_comment(
     except Exception as e:
         logger.warning("stream:comment yayınlanamadı (yorum yine de kaydedildi): %s", e)
 
-    return dict(row)
+    yanit = dict(row)
+    await idem.kaydet(yanit)
+    return yanit
 
 
 @router.get("/businesses/{business_id}/comments", response_model=list[CommentOut])

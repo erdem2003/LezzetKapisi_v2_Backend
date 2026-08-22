@@ -287,7 +287,6 @@ services:
     <<: *servis
     build: {context: ., dockerfile: workers/rating_worker/Dockerfile}
     image: lezzet-rating-worker
-    container_name: lezzet-rating-worker
     environment: {<<: *adresler}
     depends_on:
       redis-queue: {condition: service_healthy}
@@ -299,7 +298,6 @@ services:
     profiles: [ai]
     build: {context: ., dockerfile: workers/nlp_worker/Dockerfile}
     image: lezzet-nlp-worker
-    container_name: lezzet-nlp-worker
     environment: {<<: *adresler}
     depends_on:
       redis-queue: {condition: service_healthy}
@@ -308,7 +306,6 @@ services:
     <<: *servis
     build: {context: ., dockerfile: workers/mail_worker/Dockerfile}
     image: lezzet-mail-worker
-    container_name: lezzet-mail-worker
     environment: {<<: *adresler}
     depends_on:
       redis-queue: {condition: service_healthy}
@@ -317,7 +314,6 @@ services:
     <<: *servis
     build: {context: ., dockerfile: workers/account_worker/Dockerfile}
     image: lezzet-account-worker
-    container_name: lezzet-account-worker
     environment: {<<: *adresler}
     depends_on:
       redis-queue: {condition: service_healthy}
@@ -335,6 +331,8 @@ services:
       - "8080:80"                    # host 8080 → konteyner 80 (TEK açık kapı)
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # #43 — birleşik API dokümanı (Swagger UI + şema). Salt okunur.
+      - ./gateway/docs:/usr/share/nginx/docs:ro
     # extra_hosts (host.docker.internal) SİLİNDİ: servisler artık compose ağında,
     # upstream'ler `server auth:8000;` biçiminde servis adıyla çözülüyor (#F1).
     # ⚠️ chatbot ve food-classification BURADA YOK: profilli oldukları için kapalıyken

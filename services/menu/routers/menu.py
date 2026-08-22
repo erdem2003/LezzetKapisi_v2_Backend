@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus
 from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.idempotency import Idem, idempotent
 from shared.internal_auth import internal_headers, require_internal_token
 from shared.kvkk import ANONIM_KULLANICI
 from shared.ratelimit import rate_limit
@@ -806,13 +807,19 @@ async def add_menu_comment(
     menu_id: UUID,
     body: CommentCreate,
     user: CurrentUser = Depends(YORUM_LIMITI),   # #4: hız sınırı + rol kısıtı (yalnız müşteri)
+    idem: Idem = Depends(idempotent("menu_comment")),   # #44
 ):
     """Yemeğe yorum yazar — YALNIZCA müşteri (rol: user); işletme yorum atamaz (403). Yıldız/fiyat-
     performansla aynı yetki. count_command (menu_stats) ANINDA +1 + stream:comment'e event bırakılır
     (NLP Worker sonra labels'ı doldurur; best-effort). Etiket/duygu burada HESAPLANMAZ."""
+    # #44 — tekrar gönderimde İLK YANIT (bkz. business tarafındaki ikizi).
+    if (onceki := await idem.onceki_yanit()) is not None:
+        return onceki
+
     pool = get_pool()
     item = await menu_repo.get_menu_item(pool, menu_id)
     if item is None:
+        await idem.birak()
         raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
 
     kademe, check_in_id = await _kademe_coz(user.user_id, menu_id, item)
@@ -834,7 +841,9 @@ async def add_menu_comment(
     except Exception as e:
         logger.warning("stream:comment yayınlanamadı (yorum yine de kaydedildi): %s", e)
 
-    return dict(row)
+    yanit = dict(row)
+    await idem.kaydet(yanit)
+    return yanit
 
 
 @router.get("/menu/{menu_id}/comments", response_model=list[CommentOut])

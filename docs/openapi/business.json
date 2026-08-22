@@ -901,6 +901,254 @@
         }
       }
     },
+    "/business-api/businesses/me/qr": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "My Business Qr",
+        "description": "İşletmenin masaya yapıştıracağı QR'ın içeriği. Görseli mobil çizer (ZXing).\n\nQR SABİTTİR — bir kez basılır, bir daha değişmez. Dönen/TOTP QR reddedildi:\nekran ya da tablet gerektirir, bir esnaf lokantasının masasında öyle bir cihaz yok.\n\n\"Fotoğrafı çekilip paylaşılırsa?\" — zararsız: QR tek başına yetmez, check-in\nayrıca KONUM da ister. Evdeki kişi metne sahip olsa da mesafe testini geçemez.\nSabit sırrı, değişken konum korur.",
+        "operationId": "my_business_qr_business_api_businesses_me_qr_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/check-in": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Create Check In",
+        "description": "\"Buradayım\". Mesafeyi SUNUCU ölçer; istemcinin \"yakınım\" iddiasına güvenilmez.\n\n409 → uzaktasın / sahte konum / hassasiyet düşük. Neden 409: 422 FastAPI'nin kendi\ndoğrulama gövdesiyle karışırdı, 403 bir yetki sorunu değil — bu bir DURUM ÇAKIŞMASI:\n\"iddia ettiğin yerde değilsin\".",
+        "operationId": "create_check_in_business_api_businesses__business_id__check_in_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/my-check-in": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "My Check In",
+        "description": "Mobilin \"Buradayım\" kartı için: aktif mi, ne kadar kaldı, bekleme bitti mi.",
+        "operationId": "my_check_in_business_api_businesses__business_id__my_check_in_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/active-check-in": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal Active Check In",
+        "description": "İÇ UÇ — Menu servisi çağırır (menu_db'de ne check-in ne konum var).\n\nBoolean DEĞİL KİMLİK döner: menü kotası (#49) check_in_id üzerinden sayılıyor ve\n\"bu yorumu hangi ziyaret yetkilendirdi\" denetim izi ancak id ile mümkün.\n\nÇağıran bu uca ulaşamazsa oyu YİNE KAYDEDER ama kademe 0 yazar — fail-open\nyazmada, fail-closed rozette (gerekçe: services/menu/routers/menu.py).",
+        "operationId": "internal_active_check_in_business_api_internal_active_check_in_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "business_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/business-api/businesses/{business_id}/star": {
       "post": {
         "tags": [
@@ -948,8 +1196,13 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1030,7 +1283,7 @@
           "business"
         ],
         "summary": "Add Business Comment",
-        "description": "İşletmeye yorum yazar. count_comments artırılır + stream:comment'e event bırakılır\n(NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ.\n\n#23: body'de lat/lng varsa \"yerinde yazıldı\" rozeti VERİTABANINDA hesaplanır.",
+        "description": "İşletmeye yorum yazar. count_comments artırılır + stream:comment'e event bırakılır\n(NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ.\n\n#23 + #46: yorum İKİ yoldan doğrulanabilir — (a) aktif check-in varsa (evden yazma),\n(b) yazarken zaten yakınsa. İkisi de aynı şeyi kanıtlar: kişi oradaydı.",
         "operationId": "add_business_comment_business_api_businesses__business_id__comment_post",
         "parameters": [
           {
@@ -1057,6 +1310,22 @@
                 }
               ],
               "title": "Authorization"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -2443,6 +2712,47 @@
             ],
             "title": "Open Now"
           },
+          "average_star_verified": {
+            "type": "number",
+            "title": "Average Star Verified",
+            "default": 0
+          },
+          "total_star_verified": {
+            "type": "number",
+            "title": "Total Star Verified",
+            "default": 0
+          },
+          "count_star_verified": {
+            "type": "integer",
+            "title": "Count Star Verified",
+            "default": 0
+          },
+          "count_comments_verified": {
+            "type": "integer",
+            "title": "Count Comments Verified",
+            "default": 0
+          },
+          "display_star": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Star"
+          },
+          "display_star_count": {
+            "type": "integer",
+            "title": "Display Star Count",
+            "default": 0
+          },
+          "display_star_source": {
+            "type": "string",
+            "title": "Display Star Source",
+            "default": "none"
+          },
           "mesafe_m": {
             "type": "number",
             "title": "Mesafe M"
@@ -2647,6 +2957,47 @@
               }
             ],
             "title": "Open Now"
+          },
+          "average_star_verified": {
+            "type": "number",
+            "title": "Average Star Verified",
+            "default": 0
+          },
+          "total_star_verified": {
+            "type": "number",
+            "title": "Total Star Verified",
+            "default": 0
+          },
+          "count_star_verified": {
+            "type": "integer",
+            "title": "Count Star Verified",
+            "default": 0
+          },
+          "count_comments_verified": {
+            "type": "integer",
+            "title": "Count Comments Verified",
+            "default": 0
+          },
+          "display_star": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Star"
+          },
+          "display_star_count": {
+            "type": "integer",
+            "title": "Display Star Count",
+            "default": 0
+          },
+          "display_star_source": {
+            "type": "string",
+            "title": "Display Star Source",
+            "default": "none"
           }
         },
         "type": "object",
@@ -2842,6 +3193,181 @@
         "title": "BusinessUpdate",
         "description": "Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."
       },
+      "CheckInCreate": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "is_mock": {
+            "type": "boolean",
+            "title": "Is Mock",
+            "default": false
+          },
+          "qr_payload": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "CheckInCreate",
+        "description": "\"Buradayım\" isteği. Kimlik gövdede DEĞİL — JWT'den (sub) okunur.\n\nqr_payload: masadaki QR'dan okunan HAM metin (lezzetkapisi://checkin?b=..&sig=..).\nAyrıştırma ve imza doğrulaması SUNUCUDA yapılır — istemcinin \"imza geçerli\"\ndemesine güvenmek, doğrulamayı istemciye devretmek olurdu.\nYoksa check-in yine açılır ama kademe 1'de (yalnız konum) kalır."
+      },
+      "CheckInOut": {
+        "properties": {
+          "check_in_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Check In Id"
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "usable_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Usable From"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "seconds_left": {
+            "type": "integer",
+            "title": "Seconds Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_in_id",
+          "business_id",
+          "level",
+          "created",
+          "created_at",
+          "usable_from",
+          "expires_at",
+          "distance_m",
+          "seconds_left"
+        ],
+        "title": "CheckInOut"
+      },
+      "CheckInStatusOut": {
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "check_in_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Id"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level",
+            "default": 0
+          },
+          "usable_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable From"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "seconds_left": {
+            "type": "integer",
+            "title": "Seconds Left",
+            "default": 0
+          },
+          "seconds_until_usable": {
+            "type": "integer",
+            "title": "Seconds Until Usable",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "active"
+        ],
+        "title": "CheckInStatusOut",
+        "description": "Mobilin \"Buradayım\" kartını çizmek için ihtiyaç duyduğu her şey."
+      },
       "CityOut": {
         "properties": {
           "plate": {
@@ -2968,6 +3494,23 @@
             "type": "boolean",
             "title": "Verified At Location",
             "default": false
+          },
+          "verification_level": {
+            "type": "integer",
+            "title": "Verification Level",
+            "default": 0
+          },
+          "check_in_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Id"
           },
           "helpful_up": {
             "type": "integer",
@@ -3134,6 +3677,31 @@
         ],
         "title": "MyStarOut",
         "description": "Kullanıcının BU işletmeye verdiği yıldız — GET .../{id}/my-star.\nstar_value None → kullanıcı henüz oy vermemiş (mobil boş yıldız gösterir)."
+      },
+      "QrOut": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "payload": {
+            "type": "string",
+            "title": "Payload"
+          },
+          "signature": {
+            "type": "string",
+            "title": "Signature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "payload",
+          "signature"
+        ],
+        "title": "QrOut",
+        "description": "İşletmenin masaya yapıştıracağı QR'ın İÇERİĞİ (görsel değil, metin).\n\nGörseli mobil çizer (ZXing). Backend'e QR görseli üretme yükü bindirilmedi:\nyeni bir bağımlılık + şablon işi demekti, karşılığında hiçbir şey kazandırmıyordu."
       },
       "ReplyRequest": {
         "properties": {

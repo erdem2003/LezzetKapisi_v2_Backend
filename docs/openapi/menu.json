@@ -1375,8 +1375,13 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1498,8 +1503,13 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1608,6 +1618,22 @@
               ],
               "title": "Authorization"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -1692,7 +1718,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(new|helpful)$",
+              "pattern": "^(new|helpful|trusted)$",
               "description": "new = en yeni · helpful = faydalı bulunan (#2)",
               "default": "new",
               "title": "Sort"
@@ -2010,6 +2036,28 @@
               }
             ],
             "title": "My Vote"
+          },
+          "verification_level": {
+            "type": "integer",
+            "title": "Verification Level",
+            "default": 0
+          },
+          "verified_at_location": {
+            "type": "boolean",
+            "title": "Verified At Location",
+            "default": false
+          },
+          "check_in_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Id"
           }
         },
         "type": "object",
@@ -2222,6 +2270,52 @@
               0,
               0
             ]
+          },
+          "average_star_verified": {
+            "type": "number",
+            "title": "Average Star Verified",
+            "default": 0
+          },
+          "count_star_verified": {
+            "type": "integer",
+            "title": "Count Star Verified",
+            "default": 0
+          },
+          "average_price_performance_verified": {
+            "type": "number",
+            "title": "Average Price Performance Verified",
+            "default": 0
+          },
+          "count_price_performance_verified": {
+            "type": "integer",
+            "title": "Count Price Performance Verified",
+            "default": 0
+          },
+          "count_command_verified": {
+            "type": "integer",
+            "title": "Count Command Verified",
+            "default": 0
+          },
+          "display_star": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Star"
+          },
+          "display_star_count": {
+            "type": "integer",
+            "title": "Display Star Count",
+            "default": 0
+          },
+          "display_star_source": {
+            "type": "string",
+            "title": "Display Star Source",
+            "default": "none"
           }
         },
         "type": "object",

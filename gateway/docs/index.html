@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lezzet Kapısı v2 — API</title>
+  <!--
+    #43 — Birleşik API dokümanı.
+
+    ŞEMA STATİKTİR: `python -m scripts.openapi --birlesik` ile üretilir ve gateway
+    imajına kopyalanır. Gateway (nginx) bir Python uygulaması değil; şemaları çalışma
+    zamanında toplayıp birleştirmesi için araya yeni bir servis koymak gerekirdi.
+
+    Swagger UI CDN'den geliyor: internet yoksa sayfa boş kalır ama JSON yine
+    /openapi.json adresinden indirilebilir (asıl teslim edilebilir odur).
+  -->
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    .not { padding: 10px 16px; background: #f4f6f8; border-bottom: 1px solid #e1e4e8;
+           font-size: 13px; color: #444; }
+  </style>
+</head>
+<body>
+  <div class="not">
+    Bu belgede yalnızca <strong>dışa açık</strong> uçlar vardır.
+    Servisler-arası (<code>internal</code>) uçlar ve K8s probe'ları
+    (<code>/health</code>, <code>/ready</code>) gateway tarafından kapatıldığı için
+    burada da yer almaz. Ham şema: <a href="/openapi.json">/openapi.json</a>
+  </div>
+  <div id="swagger"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "/openapi.json",
+      dom_id: "#swagger",
+      deepLinking: true,
+      docExpansion: "none",
+      tagsSorter: "alpha",
+    });
+  </script>
+</body>
+</html>
