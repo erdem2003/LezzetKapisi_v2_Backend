@@ -23,12 +23,12 @@ Bu dosyaların değeri kararların kendisinde değil, **gerekçelerinde**. Bir k
 
 | Dosya | Konum | Ne zaman dokunulur |
 |-------|-------|--------------------|
-| `RAKIP_ANALIZI.md` | `../LezzetKapisiv2Hafiza/` | **Her tamamlanan işte.** §2 durum panosu · §4 rakip matrisi · yeni fikir (yeni madde numarası) |
-| `fazN.md` | `../LezzetKapisiv2Hafiza/` | **Her tamamlanan işte.** Maddenin kendi bölümüne sonuç notu; faz bitince "Faz bitişi" adımları |
-| `DURUM.md` | `../LezzetKapisiv2Hafiza/` | Tamamlanan parça · ölçülen sayı · yeni mimari karar · ortam notu |
-| `veri_modeli.md` | `../LezzetKapisiv2Hafiza/` | Yeni tablo/sütun/indeks, tekillik kuralı, alan kararı |
+| `RAKIP_ANALIZI.md` | `hafiza/` | **Her tamamlanan işte.** §2 durum panosu · §4 rakip matrisi · yeni fikir (yeni madde numarası) |
+| `fazN.md` | `hafiza/` | **Her tamamlanan işte.** Maddenin kendi bölümüne sonuç notu; faz bitince "Faz bitişi" adımları |
+| `DURUM.md` | `hafiza/` | Tamamlanan parça · ölçülen sayı · yeni mimari karar · ortam notu |
+| `veri_modeli.md` | `hafiza/` | Yeni tablo/sütun/indeks, tekillik kuralı, alan kararı |
 | `README.md` | depo kökü | Uç sayısı, kurulum adımı, mimari şema, ölçüm sayısı değiştiğinde |
-| `backend.md` / `mobil.md` / `mimari.md` | `../LezzetKapisiv2Hafiza/` | **Mimari** değiştiğinde (nadiren; bunlar tek doğruluk kaynağı) |
+| `backend.md` / `mobil.md` / `mimari.md` | `hafiza/` | **Mimari** değiştiğinde (nadiren; bunlar tek doğruluk kaynağı) |
 | `CLAUDE.md` | depo kökü | Klasör yapısı ya da zorunlu kural değiştiğinde |
 
 ⚠️ **Hafıza dosyaları koddan daha eski olabilir.** Bir dosya kodla çelişiyorsa **kod doğrudur**;

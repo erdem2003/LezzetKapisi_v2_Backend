@@ -1,0 +1,256 @@
+# Faz 4 — Mühendislik vitrini (jüri tarafı)
+
+> **Merkez pano:** `RAKIP_ANALIZI.md` · **Önceki faz:** `faz3.md`
+> **Durum ve mimari kararlar:** `DURUM.md`
+>
+> Bunlar kullanıcı görmez ama **jüri sorar**. Sunumda mimari kararların **ölçülmüş** olması,
+> anlatılmış olmasından çok daha ağır basar.
+>
+> **Devir:** `dagitim-devops` + `k8s-dagitim` (#39, #41) · `yapay-zeka` + `model-olcum` (#38) ·
+> `yuk-testi` skill'i (#40) · `backend-mikroservis` + `backend-dilim` (#42, #43, #44, #45).
+> **Durum:** 0/8 · **Tahmini süre:** ~4–5 gün · **Son güncelleme:** 2026-08-21
+
+---
+
+## Bu faz neden diğerlerinden farklı
+
+Faz 1–3 **ürün** üretir; bu faz **kanıt** üretir. Üç ayrı sebeple:
+
+| Neden | Hangi maddeler |
+|-------|----------------|
+| **Rapor zorunluluğu** — yazılmazsa rapor eksik kalır | **#38** (model başarısı) |
+| **Verilmiş kararın gereği** — karar verilmiş ama uygulanmamış | **#42** (outbox yerine tarama, `DURUM.md` §2.1) |
+| **Var olanı görünür kılmak** — iş zaten yapılmış, kimse görmüyor | **#39** (94 test), **#40** (cache/worker kazancı), **#41** (kuyruk derinliği), **#43** (51 uç) |
+
+**Zamanlama uyarısı — üç madde Faz 0 ile birlikte yapılırsa iki iş tek seferde biter:**
+
+- **#43** (birleşik OpenAPI) ↔ **#F5** (README + doküman)
+- **#41** (kuyruk derinliği metriği) ↔ **#F6** (HPA'nın ölçeklenme sinyali bu metrik)
+- **#39** (CI) ↔ **#F6**'daki doğrulanmamış risk: **NLP ve YOLO imajları hiç derlenmedi**;
+  CI bunu her push'ta otomatik yakalar.
+
+---
+
+## Fazın maddeleri
+
+| Sıra | # | Madde | Eski ad | Maliyet | Durum | Bağlantı |
+|------|---|-------|---------|---------|-------|----------|
+| 1 | **#38** | BERT modelinin ölçümü | C5 | 🟢⭐ | ⬜ | **rapor için zorunlu** |
+| 2 | **#42** | Mutabakat taraması | D5 | 🟢 (1 saat) | ⏸ | `DURUM.md` §2.1 kararı |
+| 3 | **#39** | CI/CD — GitHub Actions | D1 | 🟢⭐ | ⏸ | #F6 riskini kapatır |
+| 4 | **#43** | Birleşik OpenAPI (gateway) | D7 | 🟢 | ⏸ | #F5 ile birlikte |
+| 5 | **#40** | Yük testi | D2 | 🟢⭐ | ⏸ | `DURUM.md` §2.2 |
+| 6 | **#41** | Prometheus + Grafana | D3 | 🟡 | ⏸ | #F6 HPA sinyali |
+| 7 | **#44** | Idempotency-Key (yazma yolu) | D8 | 🟢 | ⏸ | — |
+| 8 | **#45** | Yedekleme / geri yükleme | D9 | 🟢 | ⏸ | — |
+
+```
+#38  (tek başına, rapor bloklayıcı — en erken alınacak madde)
+#F5 ──→ #43        #F6 ──→ #41 ──→ HPA        #39 ──→ NLP/YOLO imaj riski kapanır
+```
+
+**Sadece ikisi yapılabilecekse:** **#38 → #39.** Biri raporun eksik kalmasını engeller, diğeri
+var olan 94 testi ve derlenmemiş iki imajı tek hamlede görünür kılar.
+
+---
+
+## #38 — BERT modelinin ölçümü 🟢⭐ ⬜ *(eski C5)*
+
+Kod değil **rapor** işi ama etkisi büyük. Şu an modelin ne kadar iyi olduğuna dair **tek bir sayı
+yok**. Test kümesinde **etiket bazında precision / recall / F1** + karışıklık matrisi çıkar.
+Jüri "modelin başarısı ne?" diye **kesin soracak** — "0.5 eşik kullandım" cevabı yeterli değil.
+Eşiği (0.5) **F1'e göre optimize etmek** ayrı bir katkı olur.
+
+**Devir:** `yapay-zeka` ajanı + `model-olcum` skill'i. *Bu skill sayı üretmeden bitmez.*
+
+**Bitti sayılma ölçütü.** 8 etiketin her biri için precision/recall/F1 tablosu + karışıklık matrisi
+var; eşiğin 0.5'te kalması ya da değişmesi **ölçüme dayandırılmış**; sayılar rapora ve
+`ozetler/faz4-ozet.html`'e girdi.
+
+---
+
+## #42 — Mutabakat taraması 🟢 ✅ *(eski D5)*
+
+`DURUM.md` §2.1'de **kararı verilmiş ama yazılmamış**: `classified = false` kalmış ve 10 dakikadan
+eski yorumları bulup event'lerini yeniden bırakan script. Outbox'a alternatif olarak seçilen çözüm —
+**seçtiğin çözümü yazmamış olmak** zayıf nokta. Yarım gün değil, bir saat.
+
+```sql
+SELECT id, text FROM menu_comments
+WHERE classified = false AND created_at < now() - interval '10 minutes';
+```
+
+⚠️ **Cronjob'a dönmez:** olay yolu hâlâ event-driven; bu yalnızca bir güvenlik ağı. Yazma idempotent
+(`classified = false` koşulu) olduğu için çift saymaz.
+
+**Bitti sayılma ölçütü.** Elle `classified=false` bırakılmış bir yorum, tarama çalıştıktan sonra
+sınıflandırılmış oluyor; tarama iki kez çalıştığında etiket sayaçları bozulmuyor.
+
+---
+
+## #39 — CI/CD (GitHub Actions) 🟢⭐ ✅ *(eski D1)*
+
+Push'ta `pytest` çalışsın, yeşilse imajlar derlensin. **94 testin var ama kimse çalıştığını
+görmüyor** — README'ye yeşil rozet o testleri görünür kılar. Ayrıca F1'in doğrulanmamış kısmını
+(**NLP/YOLO imajları hiç derlenmedi**) CI otomatik kapatır: derlenmiyorsa her push'ta kırmızı yanar.
+
+**Devir:** `dagitim-devops` + `k8s-dagitim`.
+
+**Bitti sayılma ölçütü.** Bir push'ta testler koşuyor, 10 imajın tamamı (7 servis + 3 worker)
+derleniyor; README'de yeşil rozet var; bilerek kırılan bir test CI'ı kırmızıya çeviriyor.
+
+---
+
+## #43 — Birleşik OpenAPI 🟢 ✅ *(eski D7)*
+
+Her servisin `/docs`'u ayrı. Gateway'in bunları toplayıp tek Swagger sunması hem teslim dokümanı
+olur hem mobil tarafın işini kolaylaştırır. **#F5 ile birlikte yapılırsa iki iş tek seferde biter.**
+
+**Bitti sayılma ölçütü.** Gateway üzerinden tek adreste 8 servisin uçları görünüyor; internal uçlar
+bu dokümanda **görünmüyor** (gateway zaten 404 veriyor, doküman da sızdırmamalı).
+
+---
+
+## #40 — Yük testi 🟢⭐ ✅ *(eski D2)*
+
+k6 ya da Locust: "200 eşzamanlı kullanıcı, `/businesses/curated`, p95 = ? ms". Sonra **cache'i
+kapatıp aynı testi tekrarla** → Redis'in ne kazandırdığını sayıyla göster. Aynısını worker'lar için
+de yap: 1000 event bırak, kuyruk ne kadar sürede boşalıyor, replika iki katına çıkınca ne oluyor.
+
+**Devir:** `yuk-testi` skill'i. `DURUM.md` §2.2'deki C2 ölçümünde beklentin yanlış çıkmıştı —
+tam da bu yüzden değerli.
+
+**Bitti sayılma ölçütü.** En az bir okuma ucu için p50/p95/p99 + hata oranı tablosu; aynı ucun
+**cache açık / kapalı** karşılaştırması; 1000 event'lik kuyruk boşalma süresi 1 ve 2 replikayla
+ölçülmüş.
+
+---
+
+## #41 — Prometheus + Grafana 🟡 ⏸ *(eski D3)*
+
+`prometheus-fastapi-instrumentator` ile uçlar bir satırda enstrümante edilir. Asıl değerli metrik
+**kuyruk derinliği** (`XLEN stream:*`) — hem Grafana panosu olur hem **#F6**'daki HPA'nın
+ölçeklenme sinyali. Canlı bir pano demoda çok iyi durur.
+
+**Devir:** `dagitim-devops` + `k8s-dagitim`.
+
+**Bitti sayılma ölçütü.** Grafana'da istek gecikmesi + kuyruk derinliği paneli var; #F6'daki HPA
+bu metriği okuyor; 1000 event bırakıldığında panoda tepe ve düşüş görülüyor.
+
+---
+
+## #44 — Idempotency-Key 🟢 ✅ *(eski D8)*
+
+Mobil aynı yorumu iki kez göndermesin (kötü ağ + kullanıcının iki kez basması). İstemci bir anahtar
+üretir, sunucu Redis'te tutar, tekrar gelirse ilk yanıtı döner. "Idempotent recompute" fikri projede
+zaten var; bunu **yazma yoluna** da taşımak tutarlı olur.
+
+**Bitti sayılma ölçütü.** Aynı `Idempotency-Key` ile iki kez gönderilen yorum tek satır yaratıyor ve
+ikinci istek **ilk yanıtı** dönüyor (test ile doğrulanmış).
+
+---
+
+## #45 — Yedekleme / geri yükleme 🟢 ✅ *(eski D9)*
+
+`pg_dump` + geri yükleme adımı. Yazmak yarım saat ama *"veri kaybında ne yapıyorsun?"* sorusuna
+cevabın olur.
+
+**Bitti sayılma ölçütü.** Dört DB'nin yedeği tek komutla alınıyor; boş bir ortama geri yüklenip
+uygulama ayağa kalkıyor — **geri yükleme denenmiş** olmalı, yedek almak tek başına sayılmaz.
+
+---
+
+## Faz bitişi
+
+Maddeler ✅ olduğunda `hafiza-senkron` skill'i ile:
+
+1. `RAKIP_ANALIZI.md` §2 panosunda Faz 4 satırları ✅ yapılır.
+2. Ölçülen sayılar `DURUM.md` §1'deki snapshot'a işlenir (test sayısı, p95, BERT F1) —
+   **"94 test yeşil" gibi sayılar tek yerde tutulur, dağıtılmaz.**
+3. `README.md`'ye CI rozeti ve ölçüm özeti eklenir.
+4. **`ozetler/faz4-ozet.html` üretilir** — içerik şartnamesi: `RAKIP_ANALIZI.md` §6.
+   Faz 4 için özellikle: etiket bazında F1 tablosu + karışıklık matrisi · p95 grafiği
+   (cache açık/kapalı) · kuyruk boşalma eğrisi (1 vs 2 replika) · CI akış şeması ·
+   *"outbox yerine mutabakat taraması"* kararının ölçülmüş gerekçesi.
+
+> Bu faz bittiğinde sunumda söylenecek cümle şu olmalı: *"Kararlarımı anlatmıyorum, ölçtüm."*
+
+---
+
+## Bu turda ne yapıldı (2026-08-22) — Faz 4: 6/8
+
+**#42 Mutabakat · #44 Idempotency · #43 OpenAPI · #39 CI · #40 Yük testi · #45 Yedekleme** ✅
+**#38 BERT ölçümü · #41 Prometheus+Grafana** — kullanıcı bilerek erteledi.
+
+### #42 — Mutabakat taraması
+
+`DURUM.md` §2.1'de "outbox gerekmiyor, yerine mutabakat" denmişti; **seçtiğin çözümü
+yazmamış olmak** zayıf noktaydı, artık `scripts/mutabakat.py` var. Cronjob DEĞİL: elle ya
+da CI'da çalışan bir güvenlik ağı, ve yalnız **yarım kalmışları** okuyor (kısmi indeks),
+v1'in "her şeyi tara" cronjob'una dönmüyor.
+
+### #44 — Idempotency-Key
+
+Kötü ağda kullanıcı düğmeye iki kez basınca iki yorum yazılıyordu. Anahtarı **istemci**
+üretir (sunucu üretseydi "aynı istek" diye bir kavram olmazdı). Anahtar `sub` ile birlikte
+saklanıyor: iki kullanıcı aynı UUID'yi üretse bile birbirinin yanıtını göremez.
+
+### #40 — Yük testi ÜÇ GERÇEK HATA ortaya çıkardı
+
+Ölçümün asıl getirisi bunlar; hiçbiri fonksiyonel testlerle görünmüyordu (`docs/olcumler.md`).
+
+**(a) Cache Redis düşünce tüm site kilitleniyordu.** `redis.from_url` timeout'suzdu:
+`/geo/cities` p95 **30.086 ms**, %100 hata. Modülün "best-effort, hata yutulur" sözü kâğıt
+üzerinde doğruydu ama işlemiyordu — *hata gelmiyordu ki yutulsun.* Timeout + **devre
+kesici** ile p50 30.061 ms → **69 ms**, 0 hata. Bir CACHE kesintisinin TAM kesintiye
+dönüşmesi, `shared/ratelimit.py`'nin fail-open gerekçesinde uyardığı şeyin ta kendisiydi.
+
+**(b) Worker'lar hiç ölçeklenemiyordu.** `container_name` sabitti; Docker sabit adlı
+servisten ikinci kopya açamıyor. İlk "replika ×2" ölçümü **sessizce tek worker'la** koştu
+ve `0.96x` verdi — ölçüm değil kurulum yanlıştı. Kaldırıldıktan sonra gerçek **2.5x**
+(iki bağımsız koşum: 2.50x, 2.51x). **#41 (HPA) bu düzeltme olmadan çalışmazdı.**
+
+**(c) Ölçümün kendisi yanlıştı.** Kuyruk yalnız `XPENDING` ile izleniyordu; `pending` =
+"okundu ama ACK'lenmedi", XADD'den hemen sonra 0 döner ve ölçüm "boşaldı" sanıp anında
+biterdi (1000 event 2.2 sn'de "işlendi" göründü). Doğrusu **`lag + pending`**.
+
+### #40 — Cache hipotezi ÇÜRÜDÜ (dürüstçe yazıldı)
+
+> Hipotez: "Cache açıkken p95 en az 3 kat düşüktür."
+
+| Uç | p95 açık | p95 kapalı | Kazanç |
+|---|---:|---:|---:|
+| curated | 277 ms | 297 ms | %7 |
+| nearby | 296 ms | 282 ms | **−%5** |
+| cities | 235 ms | 208 ms | **−%11** |
+
+Sebep tasarımdan çıkıyor: `*_stats` sayaçları **bilerek** cache'lenmiyor, yani cache açıkken
+de DB'ye gidiliyor — bir sorgu kalkıyor, bir Redis turu ekleniyor. Doğru cümle: *"Cache
+okuma yolunu DB'den yalıtıyor; bu ölçekte gecikme kazancı yok, dayanıklılık kazancı var."*
+"Redis koyduk, hızlandı" demek bu ölçümden sonra dürüst olmaz.
+
+**Worker hipotezi DOĞRULANDI:** 1 replika 99-110 event/sn, 2 replika 247-275 (2.5x).
+**Stream izolasyonu sayısal kanıtla**: 1000 event `stream:star`'a bırakıldı, `stream:mail`
+ve `stream:comment` uzunlukları hiç değişmedi.
+
+### #45 — Yedekleme: GERİ YÜKLEME DENENDİ
+
+Ölçüt "yedek almak tek başına sayılmaz" diyordu. `--dogrula` döngüyü kapatıyor: yedek al →
+boş DB'ye geri yükle → **satır sayılarını karşılaştır**. Sonuç: **15 tablonun satır
+sayıları aynı.**
+
+İlk deneme yanlış alarm verdi (`cities` kaynakta 0, kopyada 81): `pg_stat_user_tables.n_live_tup`
+**tahmini** bir değer, `ANALYZE` çalışmadan güncellenmiyor. Gerçek `count(*)`'a geçildi.
+
+### #39 — CI
+
+İki iş bilerek ayrı: `test` (dakikalar, her push) ve `images` (torch indiriyor, yalnız
+master'a push'ta). Bir PR'ın "testler geçiyor mu" cevabını 20 dakika bekletmek, CI'ın işe
+yaramaz hâle gelmesinin en hızlı yolu.
+
+### #43 — Birleşik OpenAPI
+
+Şema **statik** üretiliyor, gateway sunuyor: nginx bir Python uygulaması değil, çalışma
+zamanında şema toplaması için araya yeni bir servis koymak gerekirdi. Internal uçlar ve
+K8s probe'ları (`/health`, `/ready`) dokümandan **eleniyor** — gateway onları zaten
+404'lüyor, doküman da sızdırmamalı.

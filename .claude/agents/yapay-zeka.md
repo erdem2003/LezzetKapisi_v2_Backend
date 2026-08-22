@@ -104,9 +104,9 @@ genişletilebiliyor mu diye bak.
 
 ## Referanslar
 
-- `../LezzetKapisiv2Hafiza/backend.md` §13 — AI servisleri detayı
-- `../LezzetKapisiv2Hafiza/DURUM.md` — CHATBOT durumu (§1.1) ve verilmiş kararlar
-- `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — merkez pano (durum §2, faz haritası §3)
+- `hafiza/backend.md` §13 — AI servisleri detayı
+- `hafiza/DURUM.md` — CHATBOT durumu (§1.1) ve verilmiş kararlar
+- `hafiza/RAKIP_ANALIZI.md` — merkez pano (durum §2, faz haritası §3)
 - AI maddelerinin ayrıntıları: `faz2.md` (#15 yorum özeti · #17 görsel arama · #26 sesli yorum ·
   #28 aksiyon kartı) · `faz3.md` (#14 chatbot bağlamı · #25 menü OCR) · `faz4.md` (#38 BERT ölçümü)
 - `services/yolo_food_classification/CLASSES.md` — YOLO sınıf listesi

@@ -10,7 +10,7 @@ Bu depoda dağıtım bir "son adım" değil, **kritik yolun kendisi**:
 ```
 #F1 (compose) → #F2 (dbmate) → #F4 (log/request-id) → #F5 (doküman) → #F6 (GKE)
 
-(eski adlarıyla: F2 → F3 → G1 → G2 → Faz 6. Tam liste: ../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md Faz 0)
+(eski adlarıyla: F2 → F3 → G1 → G2 → Faz 6. Tam liste: hafiza/RAKIP_ANALIZI.md Faz 0)
 ```
 
 Sıra atlanmaz. F2 bitmeden manifest yazmak, çalıştığı hiç görülmemiş bir şeyi

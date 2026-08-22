@@ -33,7 +33,7 @@ tek seferde yapmak yarım kalmış özellik.** Şüphedeysen bir üst kademeyi s
 `ozellik-planlayici` ajanını çağır. O ajan kod yazmaz; nereye dokunulacağını bulur ve faz
 planı döndürür. **Keşfi ana konuşmada yapma** — onlarca dosya okuması context'i doldurur.
 
-Zaten bildiğin bir şeyi keşfettirme: `../LezzetKapisiv2Hafiza/DURUM.md` ve `veri_modeli.md`
+Zaten bildiğin bir şeyi keşfettirme: `hafiza/DURUM.md` ve `veri_modeli.md`
 mimariyi anlatıyor.
 
 ---
@@ -107,7 +107,7 @@ Bu proje iki depoda yaşıyor:
 
 - `C:\Users\user\Desktop\LezzetKapisiv2Backend` — FastAPI mikroservisler
 - `C:\Users\user\Desktop\LezzetKapisiv2` — Android / Jetpack Compose
-- `C:\Users\user\Desktop\LezzetKapisiv2Hafiza` — ortak hafıza dosyaları (her ikisinin dışında)
+- `C:\Users\user\Desktop\LezzetKapisiv2Backend\hafiza` — ortak hafıza dosyaları (her ikisinin dışında)
 
 Bir özellik yalnız backend'de bitmiş olmaz; **kullanıcı ekranda görmediyse özellik yoktur.**
 Bu skill o teslimin sırasını ve "bitti"nin tanımını tutuyor.
@@ -187,12 +187,12 @@ Kullanıcıya test edilecekleri **madde madde** ver — tıklanacak yer, beklene
 
 `rule.md` KURAL 5. Özellik bittiğinde:
 
-- `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — §2 durum panosunda maddenin durumunu ✅ yap,
+- `hafiza/RAKIP_ANALIZI.md` — §2 durum panosunda maddenin durumunu ✅ yap,
   "son güncelleme" tarihini değiştir.
-- `../LezzetKapisiv2Hafiza/fazN.md` — maddenin kendi bölümüne sonuç notu ekle (bitti sayılma
+- `hafiza/fazN.md` — maddenin kendi bölümüne sonuç notu ekle (bitti sayılma
   ölçütü karşılanmadıysa madde ✅ olmaz).
-- `../LezzetKapisiv2Hafiza/DURUM.md` — yeni mimari karar ya da ölçülen sayı varsa.
-- `../LezzetKapisiv2Hafiza/veri_modeli.md` — yeni tablo/sütun eklendiyse.
+- `hafiza/DURUM.md` — yeni mimari karar ya da ölçülen sayı varsa.
+- `hafiza/veri_modeli.md` — yeni tablo/sütun eklendiyse.
 
 Bir mimari karar verildiyse (özellikle "şunu bilerek yapmadık" türü), **gerekçesiyle** yaz.
 Bu dosyaların değeri kararların kendisinde değil, gerekçelerinde.

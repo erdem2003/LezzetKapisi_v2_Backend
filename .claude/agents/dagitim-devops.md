@@ -119,10 +119,10 @@ Bu en yakın adım; ezberle:
 
 ## Referanslar
 
-- `../LezzetKapisiv2Hafiza/faz0.md` — **Faz 0 kritik yolu (#F1–#F6)**: madde ayrıntıları ve bitti sayılma ölçütleri
-- `../LezzetKapisiv2Hafiza/faz4.md` — #39 CI/CD · #41 Prometheus/Grafana (HPA sinyali)
-- `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — merkez pano (durum §2, faz haritası §3)
-- `../LezzetKapisiv2Hafiza/DURUM.md` — F1'in doğrulanmamış kısmı, ortam notları (port çakışması)
-- `../LezzetKapisiv2Hafiza/backend.md` §11 — GKE dağıtım notları
+- `hafiza/faz0.md` — **Faz 0 kritik yolu (#F1–#F6)**: madde ayrıntıları ve bitti sayılma ölçütleri
+- `hafiza/faz4.md` — #39 CI/CD · #41 Prometheus/Grafana (HPA sinyali)
+- `hafiza/RAKIP_ANALIZI.md` — merkez pano (durum §2, faz haritası §3)
+- `hafiza/DURUM.md` — F1'in doğrulanmamış kısmı, ortam notları (port çakışması)
+- `hafiza/backend.md` §11 — GKE dağıtım notları
 - `README.md` — kurulum adımları, mermaid mimari şemaları
 - `docker-compose.yaml` · `gateway/nginx.conf` · `deploy/docker/postgres/`

@@ -27,7 +27,7 @@ ile değerlendirdiği bir platformdur. Bu repo, platformun **mikroservis backend
 - **Hardcoded IP YASAK** — K8s Service DNS + env/ConfigMap. (v1 hatası tekrarlanmaz.)
 - **Sırlar repoya konmaz** — K8s Secret / env; `.venv`, `.env`, credential `.gitignore`'da.
 - İş mantığı (ortalama, etiket) **event-driven worker** ile; polling/cronjob değil.
-- Detaylı kurallar: `../LezzetKapisiv2Hafiza/rule.md`.
+- Detaylı kurallar: `hafiza/rule.md`.
 
 ## Özellik İş Akışı (otomatik)
 
@@ -50,12 +50,12 @@ ilgili aralık · büyük araştırmayı subagent'a yaptır · ana konuşmaya ko
 
 ## Referans Dokümanlar (Hafıza)
 
-- Mimari şema: `../LezzetKapisiv2Hafiza/mimari.md`
-- Veri modeli (PostgreSQL): `../LezzetKapisiv2Hafiza/veri_modeli.md`
-- Eski proje analizi: `../LezzetKapisiv2Hafiza/legacy_analiz.md`
-- **Merkez pano:** `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — durum panosu, faz haritası, rakip matrisi, kapsam dışı kararlar
-- **Durum ve mimari kararlar:** `../LezzetKapisiv2Hafiza/DURUM.md` — şu an neredeyiz, tamamlananlar, verilmiş kararlar
-- **Madde ayrıntıları:** `../LezzetKapisiv2Hafiza/faz0.md` – `faz4.md` — ne, neden, nasıl, bitti sayılma ölçütü
+- Mimari şema: `hafiza/mimari.md`
+- Veri modeli (PostgreSQL): `hafiza/veri_modeli.md`
+- Eski proje analizi: `hafiza/legacy_analiz.md`
+- **Merkez pano:** `hafiza/RAKIP_ANALIZI.md` — durum panosu, faz haritası, rakip matrisi, kapsam dışı kararlar
+- **Durum ve mimari kararlar:** `hafiza/DURUM.md` — şu an neredeyiz, tamamlananlar, verilmiş kararlar
+- **Madde ayrıntıları:** `hafiza/faz0.md` – `faz4.md` — ne, neden, nasıl, bitti sayılma ölçütü
   (`faz0` teslim edilebilirlik · `faz1` pazarlıksız çekirdek · `faz2` farklılaşma · `faz3` parite · `faz4` mühendislik vitrini)
 
 ## Önerilen Repo Yapısı
@@ -69,8 +69,8 @@ Her serviste `repository/` **ham SQL** (asyncpg pool) tutar; `models/`/`alembic/
 
 # Backend Referansı (hafızadan içe aktarıldı)
 
-@../LezzetKapisiv2Hafiza/backend.md
+@hafiza/backend.md
 
 # Mobil Referansı (hafızadan içe aktarıldı)
 
-@../LezzetKapisiv2Hafiza/mobil.md
+@hafiza/mobil.md

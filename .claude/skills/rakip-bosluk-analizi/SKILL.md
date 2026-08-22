@@ -14,8 +14,8 @@ hangisinin bu mimariye oturduğunu, hangisinin ürünün kimliğini bozduğunu a
 
 | Dosya | Rolü | Nerede |
 |-------|------|--------|
-| `RAKIP_ANALIZI.md` | **Merkez pano** — §2 durum panosu, §3 faz haritası, §4 rakip matrisi, §5 yapılmayacaklar | `../LezzetKapisiv2Hafiza/` |
-| `faz0.md`–`faz4.md` | **Madde ayrıntıları** (`#1`–`#45`, `#F1`–`#F6`): ne, neden, nasıl, bitti sayılma ölçütü | `../LezzetKapisiv2Hafiza/` |
+| `RAKIP_ANALIZI.md` | **Merkez pano** — §2 durum panosu, §3 faz haritası, §4 rakip matrisi, §5 yapılmayacaklar | `hafiza/` |
+| `faz0.md`–`faz4.md` | **Madde ayrıntıları** (`#1`–`#45`, `#F1`–`#F6`): ne, neden, nasıl, bitti sayılma ölçütü | `hafiza/` |
 
 > **2026-08-21:** eski üç dosya (`KESINLIKLE_EKLENECEKLER.md`, `YAPILABILECEKLER.md`,
 > masaüstündeki `RAKIP_ANALIZI.md`) birleştirilip silindi. Artık tek dosya var; eski kimlikler

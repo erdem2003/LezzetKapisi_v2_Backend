@@ -27,7 +27,7 @@ koşullarını, timing attack'i, fail-closed kararını, XADD/XACK sırasını a
 
 ## Değişmez kurallar
 
-Bunlar `../LezzetKapisiv2Hafiza/rule.md` ve `CLAUDE.md`'den gelir; ihlali kabul edilmez:
+Bunlar `hafiza/rule.md` ve `CLAUDE.md`'den gelir; ihlali kabul edilmez:
 
 | # | Kural | Pratikte |
 |---|-------|----------|
@@ -110,12 +110,12 @@ Event **değer taşımaz**, yalnız `{source, target_id}` — worker sıfırdan 
 
 ## Referanslar
 
-- `../LezzetKapisiv2Hafiza/backend.md` — mimari tek doğruluk kaynağı
-- `../LezzetKapisiv2Hafiza/veri_modeli.md` — şema
-- `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — **merkez pano**: durum panosu (§2), faz haritası
+- `hafiza/backend.md` — mimari tek doğruluk kaynağı
+- `hafiza/veri_modeli.md` — şema
+- `hafiza/RAKIP_ANALIZI.md` — **merkez pano**: durum panosu (§2), faz haritası
   ve bağımlılıklar (§3), rakip matrisi (§4), yapılmayacaklar (§5)
-- `../LezzetKapisiv2Hafiza/DURUM.md` — nerede kaldık, tamamlananlar, verilmiş mimari kararlar
-- `../LezzetKapisiv2Hafiza/faz0.md` – `faz4.md` — **madde ayrıntıları**: ne, neden, nasıl, bitti
+- `hafiza/DURUM.md` — nerede kaldık, tamamlananlar, verilmiş mimari kararlar
+- `hafiza/faz0.md` – `faz4.md` — **madde ayrıntıları**: ne, neden, nasıl, bitti
   sayılma ölçütü. Faz 1 pazarlıksız maddeler (#8 #5 #2 #3 #4 #1 #12 #18) → `faz1.md`
 - İş bitince `hafiza-senkron` skill'i — doküman güncelleme ritüeli (rule.md KURAL 5)
 - `README.md` — çalıştırma talimatı + mermaid şemalar

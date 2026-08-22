@@ -45,7 +45,7 @@ menu_db     menu_items · menu_stats · menu_stars · menu_comments
 **Sayaçlar ayrı tabloda:** `business_stats` ve `menu_stats`, hedefin PK'sını paylaşır.
 Bu ayrım bilinçli — sayaç sık yazılır, profil sık okunur; ayrılınca profil cache'lenebiliyor,
 sayaç her zaman taze kalıyor.
-⚠️ `../LezzetKapisiv2Hafiza/veri_modeli.md` bu ayrımı **yansıtmıyor** (kolonları hâlâ
+⚠️ `hafiza/veri_modeli.md` bu ayrımı **yansıtmıyor** (kolonları hâlâ
 `businesses` içinde gösteriyor). Şemaya dair karar verirken koda bak, o dosyaya değil;
 düzeltirsen `hafiza-senkron` skill'i ile dosyayı da güncelle.
 
@@ -98,7 +98,7 @@ düzeltirsen `hafiza-senkron` skill'i ile dosyayı da güncelle.
 
 ## Referanslar
 
-- `../LezzetKapisiv2Hafiza/veri_modeli.md` — şema (⚠️ `*_stats` konusunda eski)
-- `../LezzetKapisiv2Hafiza/backend.md` §3, §7.2 — PostgreSQL/PostGIS kararları
+- `hafiza/veri_modeli.md` — şema (⚠️ `*_stats` konusunda eski)
+- `hafiza/backend.md` §3, §7.2 — PostgreSQL/PostGIS kararları
 - `.claude/skills/backend-dilim/SKILL.md` §1–§2 — migration ve repository deseni
 - `services/business/repository/businesses_repo.py` — `list_nearby`, `curated`, `recompute_stats` referans sorgular

@@ -25,7 +25,7 @@ yapıp geriye **yalnızca sonucu** dönersin.
 - Büyük dosyalarda **yalnız ilgili aralığı** oku (`Read` + `offset`/`limit`, ya da `sed -n`).
 - Aynı dosyayı iki kez okuma.
 - Geriye **kod dökme.** Dosya yolu + satır numarası + tek cümle açıklama yeter.
-- Zaten bilinen şeyi tekrar keşfetme: `../LezzetKapisiv2Hafiza/DURUM.md` ve
+- Zaten bilinen şeyi tekrar keşfetme: `hafiza/DURUM.md` ve
   `veri_modeli.md` mimariyi zaten anlatıyor — önce onlara bak.
 
 ---

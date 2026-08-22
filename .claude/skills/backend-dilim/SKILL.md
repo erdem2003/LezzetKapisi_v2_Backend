@@ -184,7 +184,7 @@ async def test_baskasinin_isletmesini_duzenleyemez(business_client, auth_header)
 - [ ] Cache'lenen bir alan değiştiyse invalidasyon satırı var.
 - [ ] Log/print satırlarında **Türkçe karakter yok** (Windows cp1254).
 - [ ] Sır eklenmedi; yeni env anahtarı `.env.example`'a yazıldı.
-- [ ] Mimari veya kapsam değiştiyse `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` güncellendi
+- [ ] Mimari veya kapsam değiştiyse `hafiza/RAKIP_ANALIZI.md` güncellendi
       (rule.md KURAL 5).
 
 ---

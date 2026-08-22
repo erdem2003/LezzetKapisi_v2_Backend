@@ -69,9 +69,9 @@ Cross-DB için varsayılan tercih **mobilin iki ucu ayrı çağırıp birleştir
 
 | Dosya | Rolü |
 |-------|------|
-| `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` | **Merkez pano** — §2 durum panosu · §3 faz haritası · §4 rakip matrisi · §5 yapılmayacaklar · §6 faz özeti şartnamesi |
-| `../LezzetKapisiv2Hafiza/faz0.md` – `faz4.md` | **Madde ayrıntıları** (`#1`–`#45`, `#F1`–`#F6`): ne, neden, nasıl, bitti sayılma ölçütü |
-| `../LezzetKapisiv2Hafiza/DURUM.md` | Nerede kaldık · tamamlananlar · verilmiş mimari kararlar |
+| `hafiza/RAKIP_ANALIZI.md` | **Merkez pano** — §2 durum panosu · §3 faz haritası · §4 rakip matrisi · §5 yapılmayacaklar · §6 faz özeti şartnamesi |
+| `hafiza/faz0.md` – `faz4.md` | **Madde ayrıntıları** (`#1`–`#45`, `#F1`–`#F6`): ne, neden, nasıl, bitti sayılma ölçütü |
+| `hafiza/DURUM.md` | Nerede kaldık · tamamlananlar · verilmiş mimari kararlar |
 
 > **2026-08-21:** eski üç dosya (`KESINLIKLE_EKLENECEKLER.md`, `YAPILABILECEKLER.md`,
 > masaüstündeki `RAKIP_ANALIZI.md`) birleştirilip silindi. Eski kimlikler (M1–M6, G-numaraları,
