@@ -160,6 +160,19 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
 
 ## 3. Açık kalan kararlar
 
+- **Faz 3 mobil tasarım dili: B — BİLGİ YOĞUN** *(2026-08-22, kullanıcı seçimi)*
+  Kampanya akışında üç alternatif sunuldu, **B seçildi**: filtre çipleri, kompakt kartlar,
+  meta satırı (puan · mesafe), ilerleme çubuğu, aciliyette kırmızı.
+  Bu artık Faz 3'ün TÜM ekranları için tasarım dilidir — her ekranda yeniden 3 alternatif
+  sunulmuyor; yalnızca düzen kararı gerçekten ayrışan yerlerde seçenek çıkarılır.
+  Figma: `4Xgb6kXcquwIrhgyHZtjUB` sayfa `0:1` · Uygulama: `mobil-compose`
+
+  **Faz 3'ün 8 ekranı B dilinde TASARLANDI** (12 çerçeve, hepsi Auto Layout'lu ve
+  düzenlenebilir): kampanya akışı (A/B/C + boş durum) · koleksiyon liste + sıralı detay ·
+  profil istatistik/rozet · diyet filtresi alt sayfası · soru-cevap · popüler saatler ·
+  sıralama şeffaflığı · OCR menü kaplaması.
+  Sıradaki: Compose uygulaması (`mobil-compose` + `ekran-dilimi`), ekran ekran.
+
 - **SMTP sağlayıcı:** geliştirmede Gmail app-password, prod'da kurumsal relay?
 - **`menu_statistic[3]` mantığı** netleştirilecek (v1 Menu_Cronjob mantığı gözden geçirilerek).
 - **Chatbot read-model:** şu an `chatbot_ro` ile DOĞRUDAN okuma. Ölçek sorun olursa read replica'ya
