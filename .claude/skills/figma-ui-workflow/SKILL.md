@@ -44,6 +44,11 @@ mcp__figma__get_metadata    → fileKey ile dosya açılıyor mu?
 - Sayfa: `0:1` (Page 1)
 - URL: `https://www.figma.com/design/4Xgb6kXcquwIrhgyHZtjUB/Lezzet-Kapısı`
 
+**Dosyanın düzeni (2026-08-22 sonrası):** `y=0` Faz 3 özellik ekranları ·
+`y=1600` kimlik akışı · `y=2900` kullanıcı tarafı · `y=4600` işletme tarafı ·
+`y=6100` boş/yükleniyor/hata durumları. Yeni bir ekran eklerken **ilgili satırın sonuna**
+(x = son çerçeve + 450) koy; satır etiketleri canvas'ta `ETIKET · …` adlı metinlerdir.
+
 ⚠️ **Write yetkisi yoksa ya da MCP bağlı değilse: bunu AÇIKÇA SÖYLE ve
 `ekran-tasarim-3-secenek`'e (ASCII) düş.** Yapmış gibi davranma — kullanıcı Figma'yı
 açıp boş sayfa gördüğünde kaybedilen şey bir tasarım değil, güven olur.
@@ -236,3 +241,5 @@ için kalıcı kayıt tutmak, hafıza dosyalarını gereksiz şişirir.
 | Auto Layout yerine elle konumlandırma | Çerçeve düzenlenemez, Compose'a çevrilmez | Dikey yığın + iç boşluk |
 | Tasarımı "iyileştirerek" uygulamak | Seçilen şey teslim edilmemiş olur | Çerçeve tek doğruluk kaynağı |
 | Var olan bileşeni yeniden yazmak | İki `SeksiyonKarti` | Adım 3 listesine bak |
+| `createAutoLayout` beyaz dolgu getirir | Zümrüt kartın içinde beyaz dikdörtgen | Yerleşim kapsayıcılarında `f.fills = []` |
+| Inter'de emoji glifi yok | 🍽️ yerine kutu görünür | İkon yerine renkli kare/rozet kullan |

@@ -171,6 +171,14 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
   düzenlenebilir): kampanya akışı (A/B/C + boş durum) · koleksiyon liste + sıralı detay ·
   profil istatistik/rozet · diyet filtresi alt sayfası · soru-cevap · popüler saatler ·
   sıralama şeffaflığı · OCR menü kaplaması.
+
+  **UYGULAMANIN TÜM EKRANLARI B dilinde TASARLANDI** *(2026-08-22)* — aynı Figma
+  dosyasında **34 yeni çerçeve**, dosya toplamı **46**. Satırlar (canvas y):
+  `1600` kimlik akışı 8 · `2900` kullanıcı tarafı 8 · `4600` işletme tarafı 10 ·
+  `6100` boş/yükleniyor/hata durumları 8. Her satırın üstünde ETIKET metni var.
+  Ekranlar `navigation/Routes.kt`'deki **24 rotanın tamamını** karşılar (işletme
+  kişiselleştirme sihirbazı 3 çerçeveye, chatbot kullanıcı/işletme görünümüne ayrıldı).
+  Metinler ekran kodundaki gerçek Türkçe dizelerden alındı, uydurulmadı.
   Sıradaki: Compose uygulaması (`mobil-compose` + `ekran-dilimi`), ekran ekran.
 
 - **SMTP sağlayıcı:** geliştirmede Gmail app-password, prod'da kurumsal relay?
