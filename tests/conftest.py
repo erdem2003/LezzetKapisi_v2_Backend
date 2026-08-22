@@ -81,15 +81,19 @@ SERVICES = {
     ),
     "user": (
         "user_test_db",
-        ["users"],
+        ["favorites", "users"],
     ),
     "business": (
         "business_test_db",
-        ["business_comments", "business_stars", "business_stats", "businesses"],
+        # check_ins businesses'tan ONCE: business_comments.check_in_id ona bakiyor
+        ["business_comment_votes", "business_comment_reports",
+         "business_comments", "business_stars", "check_ins",
+         "business_stats", "businesses"],
     ),
     "menu": (
         "menu_test_db",
-        ["menu_comments", "menu_stars", "price_performance", "menu_stats", "menu_items"],
+        ["menu_comment_votes", "menu_comment_reports", "price_history",
+         "menu_comments", "menu_stars", "price_performance", "menu_stats", "menu_items"],
     ),
 }
 
@@ -198,6 +202,22 @@ async def business_client():
 
     await db.init_pool()
     await _truncate(db.get_pool(), settings.business_db_url, SERVICES["business"][1])
+    client = await _client(app)
+    try:
+        yield client
+    finally:
+        await client.aclose()
+        await db.close_pool()
+
+
+@pytest_asyncio.fixture
+async def menu_client():
+    from services.menu import db
+    from services.menu.config import settings
+    from services.menu.main import app
+
+    await db.init_pool()
+    await _truncate(db.get_pool(), settings.menu_db_url, SERVICES["menu"][1])
     client = await _client(app)
     try:
         yield client

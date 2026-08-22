@@ -63,12 +63,13 @@ async def get_json(key: str):
     except Exception as e:  # cache erişilemez → miss gibi davran, isteği bozma
         log.warning("cache get başarısız (key=%s): %s", key, e)
         return None
-    # NOT: print cache okuma mantığının DIŞINDA + saf ASCII → konsol encoding'i (cp1254)
-    # bir daha cache'i bozmaz (bkz. → karakterinin sebep olduğu hata).
+    # F4: gözlem çıktısı artık print DEĞİL, yapılandırılmış log (JSON + request_id).
+    # print konteynerde toplanabilir ama seviyesi/alanı olmadığı için filtrelenemiyordu;
+    # ayrıca Windows konsolunda cp1254 kodlama hatasına açıktı.
     if raw is not None:
-        print(f"[CACHE HIT ] {key}  -> cache okundu")   # basit gözlem çıktısı (konsol)
+        log.debug("cache hit", extra={"cache_key": key, "cache": "hit"})
         return json.loads(raw)
-    print(f"[CACHE MISS] {key}  -> DB'ye dusulecek")
+    log.debug("cache miss", extra={"cache_key": key, "cache": "miss"})
     return None
 
 

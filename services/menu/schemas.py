@@ -44,6 +44,21 @@ class ClassifyRequest(BaseModel):
     labels: list[int]
 
 
+class CommentVoteRequest(BaseModel):
+    """#2 — yorum faydalılık oyu. +1 faydalı, -1 faydasız, 0 = oyu geri çek."""
+    vote: int = Field(ge=-1, le=1)
+
+
+class ReportCreate(BaseModel):
+    """#3 — yorumu bildir."""
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class ResolveReportRequest(BaseModel):
+    """#3 — moderasyon kararı (internal)."""
+    status: str = Field(pattern="^(reviewed|removed)$")
+
+
 class MenuItemUpdate(BaseModel):
     """Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."""
     food_name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -81,6 +96,15 @@ class MenuItemOut(BaseModel):
     # NLP duygu dağılımı: [kötü, iyi, belirsiz] (menu_statistic; sınıflandırılmamışsa [0,0,0]).
     menu_statistic: list[int] = [0, 0, 0]
 
+    # --- #49: kademeli güven ---
+    average_star_verified: float = 0
+    count_star_verified: int = 0
+    average_price_performance_verified: float = 0
+    count_price_performance_verified: int = 0
+    count_command_verified: int = 0
+    display_star: float | None = None
+    display_star_count: int = 0
+    display_star_source: str = "none"
 
 class FoodCategoryOut(BaseModel):
     """Yemek kategorisi (YOLO sözlüğü). food_id = YOLO cls + 1."""
@@ -107,3 +131,43 @@ class CommentOut(BaseModel):
     sender_id: UUID
     comment: str
     created_at: datetime
+    # --- #2: faydalılık oyu (liste ucunda dolar; yeni yazılan yorumda 0) ---
+    helpful_up: int = 0
+    helpful_down: int = 0
+    helpful_score: int = 0
+    my_vote: int | None = None
+
+    # --- #49: kademeli güven (business tarafıyla aynı sözleşme) ---
+    # 0 doğrulanmamış · 1 konum · 2 QR+konum. Karar business servisinde verilir.
+    verification_level: int = 0
+    verified_at_location: bool = False   # işletme tarafıyla aynı ad (mobil tek bileşen kullansın)
+    check_in_id: UUID | None = None
+
+class PriceChangeOut(BaseModel):
+    """#24 — bir öğenin fiyat değişimi.
+
+    change_pct None → o pencerede kayıt yok. "Zam yok" DEĞİL, "bilinmiyor" demektir;
+    mobil bu durumda hiçbir şey göstermez (uydurmaz)."""
+    menu_id: UUID
+    days: int
+    old_price: float | None = None
+    current_price: float | None = None
+    change_pct: float | None = None
+    change_count: int = 0
+
+
+class PriceIndexOut(BaseModel):
+    """#24 — bölgesel fiyat endeksi. count=0 → o bölge/kategori için yeterli veri yok.
+
+    item_diff_pct: sorulan öğenin bölge ortalamasına göre farkı
+    ("bu işletme %14 üstünde")."""
+    category_id: int
+    city: str | None = None
+    district: str | None = None
+    count: int
+    average_price: float | None = None
+    median_price: float | None = None
+    min_price: float | None = None
+    max_price: float | None = None
+    item_price: float | None = None
+    item_diff_pct: float | None = None

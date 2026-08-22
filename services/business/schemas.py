@@ -9,7 +9,7 @@ NOT: business_id İSTEKTE ALINMAZ — kimin profili olduğu token'daki sub'dan g
 tek kaynağı auth_db.credentials.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -33,6 +33,12 @@ class BusinessCreate(BaseModel):
     latitude: float = Field(ge=-90, le=90)                           # haritadan pin — ZORUNLU (lng ile birlikte)
     longitude: float = Field(ge=-180, le=180)                        # haritadan pin — ZORUNLU (lat ile birlikte)
     profile_photo: str = Field(min_length=1, max_length=500)         # Media Service (GCS) URL'i — ZORUNLU
+    # --- #1: zengin profil (hepsi OPSİYONEL; kayıt sırasında sorulmaz, sonradan doldurulur) ---
+    phone: str | None = Field(default=None, max_length=30)
+    website: str | None = Field(default=None, max_length=300)
+    price_level: int | None = Field(default=None, ge=1, le=4)        # ₺ … ₺₺₺₺
+    opening_hours: dict | None = None                                # {"1":[["09:00","22:00"]], ...}
+    amenities: list[str] | None = Field(default=None, max_length=30) # ["wifi","otopark",...]
 
 
 class StarRequest(BaseModel):
@@ -41,8 +47,35 @@ class StarRequest(BaseModel):
 
 
 class CommentCreate(BaseModel):
-    """İşletmeye yorum yaz — POST /business-api/businesses/{id}/comment."""
+    """İşletmeye yorum yaz — POST /business-api/businesses/{id}/comment.
+
+    #23 — lat/lng OPSİYONELDİR. Gönderilirse sunucu, yorumun işletmenin 150 m yakınından
+    yazılıp yazılmadığını kendisi hesaplar ("yerinde yazıldı" rozeti). İstemci rozeti
+    kendisi İDDİA EDEMEZ; yalnızca ham konumu bildirir."""
     comment: str = Field(min_length=1, max_length=2000)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class CommentVoteRequest(BaseModel):
+    """#2 — yorum faydalılık oyu. +1 faydalı, -1 faydasız."""
+    vote: int = Field(ge=-1, le=1)
+
+
+class ReportCreate(BaseModel):
+    """#3 — yorumu bildir. reason serbest metin (mobil hazır sebep listesi sunar)."""
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class ReplyRequest(BaseModel):
+    """#12 — işletmenin yoruma cevabı. reply=null → cevabı kaldırır."""
+    reply: str | None = Field(default=None, max_length=1000)
+
+
+class ResolveReportRequest(BaseModel):
+    """#3 — moderasyon kararı (internal). 'reviewed' = incelendi, yorum kalsın;
+    'removed' = yorum gizlensin."""
+    status: str = Field(pattern="^(reviewed|removed)$")
 
 
 class ClassifyRequest(BaseModel):
@@ -60,6 +93,12 @@ class BusinessUpdate(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     profile_photo: str | None = Field(default=None, max_length=500)
+    # --- #1 ---
+    phone: str | None = Field(default=None, max_length=30)
+    website: str | None = Field(default=None, max_length=300)
+    price_level: int | None = Field(default=None, ge=1, le=4)
+    opening_hours: dict | None = None
+    amenities: list[str] | None = Field(default=None, max_length=30)
 
 
 # ---- Yanıtlar --------------------------------------------------------------
@@ -95,7 +134,27 @@ class BusinessOut(BaseModel):
     count_clicks: int
     labels: list[int]
     created_at: datetime
+    # --- #1: zengin profil ---
+    phone: str | None = None
+    website: str | None = None
+    price_level: int | None = None
+    opening_hours: dict | None = None
+    amenities: list[str] = []
+    # open_now BACKEND'de hesaplanır (services/business/saatler.py), veritabanında TUTULMAZ.
+    # None = işletme saatini hiç girmemiş ("kapalı" DEĞİL — mobil rozeti hiç göstermez).
+    open_now: bool | None = None
 
+    # --- #48: kademeli güven ---
+    # İki takım sayaç birlikte döner. average_star'ın ANLAMI DEĞİŞMEDİ (tüm oylar);
+    # display_* alanları hangisinin GÖSTERİLECEĞİNİ söyler (eşik kuralı, _guven_bindir).
+    average_star_verified: float = 0
+    total_star_verified: float = 0
+    count_star_verified: int = 0
+    count_comments_verified: int = 0
+    display_star: float | None = None
+    display_star_count: int = 0
+    # "verified" (yeşil ✓) · "unverified" (GRİ — kırmızı değil) · "none"
+    display_star_source: str = "none"
 
 class BusinessNearbyOut(BusinessOut):
     """Yakınımdaki (nearby) yanıtı — BusinessOut + kullanıcıya UZAKLIK (metre).
@@ -116,3 +175,134 @@ class CommentOut(BaseModel):
     sender_id: UUID
     comment: str
     created_at: datetime
+    # --- #12: işletmenin cevabı (yorumla BİRLİKTE döner — ayrı istek gerekmez) ---
+    reply: str | None = None
+    replied_at: datetime | None = None
+    # --- #23: "yerinde yazıldı" rozeti ---
+    verified_at_location: bool = False
+    # #48 — 0 doğrulanmamış · 1 konum · 2 QR+konum. verified_at_location geriye uyum için
+    # duruyor (eski istemciler onu okuyor); yeni istemci kademeyi kullanır.
+    verification_level: int = 0
+    check_in_id: UUID | None = None
+    # --- #2: faydalılık oyu (liste ucunda dolar; tekil yanıtlarda 0) ---
+    helpful_up: int = 0
+    helpful_down: int = 0
+    helpful_score: int = 0
+    my_vote: int | None = None          # isteği yapanın oyu (yoksa null)
+
+
+class LabelTrendPoint(BaseModel):
+    """#27 — bir haftanın etiket sayıları. Anahtarlar labels[8] adlarıyla birebir aynı."""
+    hafta: date
+    yorum_adet: int
+    hijyen: int
+    kurye: int
+    kotu_lezzet: int
+    porsiyon: int
+    eksik_urun: int
+    fiyat_problemi: int
+    genel_olumlu: int
+    belirsiz: int
+
+
+class StarBucket(BaseModel):
+    """#12 — yıldız histogramının bir kovası (1–5)."""
+    yildiz: int
+    adet: int
+
+
+class ActivityPoint(BaseModel):
+    """#12 — günlük aktivite (yıldız + yorum)."""
+    gun: date
+    yildiz_adet: int
+    yildiz_ortalama: float
+    yorum_adet: int
+
+
+class StatisticsOut(BaseModel):
+    """#12 — işletme panelinin TEK yanıtı. Yeni tablo yok; hepsi mevcut verilerden türetilir.
+
+    ⚠️ YEMEK istatistikleri BURADA YOK: onlar menu_db'de ve Business servisi oraya join
+    atamaz (database-per-service). Mobil, Menu servisinin ucunu ayrıca çağırıp birleştirir."""
+    business_id: UUID
+    days: int
+    average_star: float
+    count_star: int
+    count_comments: int
+    count_clicks: int
+    labels: list[int]
+    unanswered_comments: int
+    # count_clicks ↔ count_comments dönüşümü: "100 kişi baktı, 4'ü yorum yazdı"
+    conversion_pct: float
+    star_histogram: list[StarBucket]
+    timeseries: list[ActivityPoint]
+    label_trend: list[LabelTrendPoint]
+
+
+class SummaryOut(BaseModel):
+    """#15 — yorumların LLM özeti. İstek yolunda LLM ÇAĞRISI YOKTUR: özet cache'ten gelir,
+    yorum sınıflandırıldıktan sonra arka planda tazelenir.
+
+    summary None → henüz üretilmemiş (yeterli yorum yok ya da anahtar tanımsız);
+    mobil bu durumda bölümü hiç göstermez."""
+    business_id: UUID
+    summary: str | None
+    based_on_comments: int = 0
+
+
+# --- #46-#47 Check-in (ziyaret doğrulaması) ---------------------------------
+
+
+class CheckInCreate(BaseModel):
+    """"Buradayım" isteği. Kimlik gövdede DEĞİL — JWT'den (sub) okunur.
+
+    qr_payload: masadaki QR'dan okunan HAM metin (lezzetkapisi://checkin?b=..&sig=..).
+    Ayrıştırma ve imza doğrulaması SUNUCUDA yapılır — istemcinin "imza geçerli"
+    demesine güvenmek, doğrulamayı istemciye devretmek olurdu.
+    Yoksa check-in yine açılır ama kademe 1'de (yalnız konum) kalır."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    # accuracy_m: cihazın bildirdiği hata payı. "2 km yanılabilirim" diyen bir konum,
+    # 150 m'lik bir iddiayı taşıyamaz (#49).
+    accuracy_m: float | None = Field(default=None, ge=0)
+    # is_mock: Android Location.isMock. Root'suz cihazda "Fake GPS" uygulamalarını keser.
+    # Root'lu cihazı kesmez — dürüstlük notu: maliyeti artırır, imkânsız kılmaz.
+    is_mock: bool = False
+    qr_payload: str | None = Field(default=None, max_length=512)
+
+
+class CheckInOut(BaseModel):
+    check_in_id: UUID
+    business_id: UUID
+    level: int                 # 1 = konum, 2 = QR + konum
+    created: bool              # false = zaten aktif bir ziyaret vardı (yeni satır açılmadı)
+    created_at: datetime
+    usable_from: datetime      # bekleme süresi bitince doğrulama başlar
+    expires_at: datetime
+    distance_m: float
+    seconds_left: int
+
+
+class CheckInStatusOut(BaseModel):
+    """Mobilin "Buradayım" kartını çizmek için ihtiyaç duyduğu her şey."""
+
+    active: bool
+    check_in_id: UUID | None = None
+    level: int = 0
+    usable_from: datetime | None = None
+    expires_at: datetime | None = None
+    seconds_left: int = 0
+    # usable_from henüz gelmediyse: kaç saniye sonra doğrulama açılacak
+    seconds_until_usable: int = 0
+
+
+class QrOut(BaseModel):
+    """İşletmenin masaya yapıştıracağı QR'ın İÇERİĞİ (görsel değil, metin).
+
+    Görseli mobil çizer (ZXing). Backend'e QR görseli üretme yükü bindirilmedi:
+    yeni bir bağımlılık + şablon işi demekti, karşılığında hiçbir şey kazandırmıyordu."""
+
+    business_id: UUID
+    payload: str               # lezzetkapisi://checkin?b=..&sig=..
+    signature: str

@@ -1,0 +1,101 @@
+# =============================================================================
+# #F6 — 4 worker: Rating · NLP · Mail · Account
+# =============================================================================
+# SERVİSLERDEN FARKI: bunların Service'i YOKTUR. HTTP sunmazlar; kuyruktan iş
+# çekerler. Bu yüzden probe'ları da HTTP değildir — canlılık, sürecin ayakta
+# olmasıyla ölçülür (process çökerse konteyner ölür, K8s yeniden başlatır).
+#
+# İZOLASYON (§5.1): her worker YALNIZCA kendi stream'ini okur.
+#   rating  → stream:star, stream:price      (cg-rating)
+#   nlp     → stream:comment                 (cg-nlp)
+#   mail    → stream:mail                    (cg-mail)
+#   account → stream:account_deleted         (cg-account)
+# Consumer Group sayesinde replika sayısı artınca aynı türden iş PAYLAŞILIR;
+# başka türden iş asla alınmaz.
+#
+# ÖLÇEKLENME: replikayı artırmak güvenlidir — işler idempotent (yeniden hesap /
+# `classified=false` koşulu) ve teslim at-least-once. Kuyruk derinliğine göre
+# otomatik ölçekleme için bkz. 70-hpa.yaml.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: rating-worker, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: rating-worker}}
+  template:
+    metadata: {labels: {app: rating-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: rating-worker
+          image: lezzet-rating-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nlp-worker, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: nlp-worker}}
+  template:
+    metadata: {labels: {app: nlp-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: nlp-worker
+          image: lezzet-nlp-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          resources:
+            # Model burada DEĞİL (nlp servisinde) → worker hafif kalır.
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mail-worker, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mail-worker}}
+  template:
+    metadata: {labels: {app: mail-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: mail-worker
+          image: lezzet-mail-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: account-worker, namespace: lezzet}
+spec:
+  # KVKK silme işi seyrek ama ATLANAMAZ. Tek replika yeter; başarısız iş
+  # DLQ'ya gider ve `python -m scripts.dlq` ile görülür — sessizce kaybolmaz.
+  replicas: 1
+  selector: {matchLabels: {app: account-worker}}
+  template:
+    metadata: {labels: {app: account-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: account-worker
+          image: lezzet-account-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}

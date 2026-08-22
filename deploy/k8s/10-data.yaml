@@ -1,0 +1,144 @@
+# =============================================================================
+# #F6 — Veri katmanı: PostgreSQL (PostGIS) + iki Redis
+# =============================================================================
+# ÜRETİMDE TERCİH: Cloud SQL (PostgreSQL) + Memorystore (Redis).
+#   Sebep: yedekleme, yükseltme, HA ve failover bizim işimiz olmaktan çıkar.
+#   O yolda bu dosya UYGULANMAZ; yalnızca Secret'taki DSN'ler yönetilen örneği
+#   gösterir ve Cloud SQL Auth Proxy sidecar eklenir.
+#
+# BU DOSYA NEDEN VAR: küme içi (in-cluster) kurulum, bütçesiz bir demo/jüri
+# ortamında tek komutla ayağa kalkmayı sağlıyor. İkisi arasındaki tek fark
+# DSN — uygulama kodunda hiçbir değişiklik yok (database-per-service korunur).
+#
+# ⚠️ Tek Postgres, DÖRT veritabanı. Bu "database-per-service"i bozmaz: servisler
+# birbirinin ŞEMASINA erişmez, cross-DB join yoktur ve her servisin kendi DSN'i
+# vardır. Ayrı sunucuya taşımak yalnızca DSN değiştirmektir.
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: lezzet}
+spec:
+  clusterIP: None            # headless: StatefulSet'in sabit ağ kimliği için
+  selector: {app: postgres}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres, namespace: lezzet}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgis/postgis:16-3.4     # PostGIS: "yakınımdaki" sorguları (ST_DWithin)
+          env:
+            - {name: POSTGRES_USER, value: lezzet}
+            - {name: POSTGRES_DB, value: lezzet}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: lezzet-secret, key: POSTGRES_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          volumeMounts:
+            - {name: pgdata, mountPath: /var/lib/postgresql/data}
+            # Konteyner İLK kez açılırken 4 veritabanı + chatbot_ro rolü oluşur.
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "lezzet"]}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {memory: "2Gi"}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init, defaultMode: 0o755}
+  volumeClaimTemplates:
+    - metadata: {name: pgdata}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 10Gi}}
+---
+# init script'leri ConfigMap'ten gelir:
+#   kubectl -n lezzet create configmap postgres-init \
+#     --from-file=deploy/docker/postgres/init/
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: postgres-init, namespace: lezzet}
+data:
+  README: |
+    Bu ConfigMap dağıtımda deploy/docker/postgres/init/ klasöründen üretilir:
+      kubectl -n lezzet create configmap postgres-init --from-file=deploy/docker/postgres/init/
+    İçindekiler: 01-init-databases.sh (4 veritabanı + PostGIS),
+                 02-chatbot-readonly-user.sh (chatbot_ro SALT OKUNUR rolü).
+---
+# --- Redis (cache) — dolunca eskiyi atar, veri kaybı sorun değil ---
+apiVersion: v1
+kind: Service
+metadata: {name: redis-cache, namespace: lezzet}
+spec:
+  selector: {app: redis-cache}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis-cache, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: redis-cache}}
+  template:
+    metadata: {labels: {app: redis-cache}}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+          ports: [{containerPort: 6379}]
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "384Mi"}
+      # Volume YOK: cache kaybolursa kaynaktan yeniden üretilir (cache-aside).
+---
+# --- Redis (queue) — iş kuyruğu; ASLA veri atmaz, kalıcı ---
+apiVersion: v1
+kind: Service
+metadata: {name: redis-queue, namespace: lezzet}
+spec:
+  selector: {app: redis-queue}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis-queue, namespace: lezzet}
+spec:
+  serviceName: redis-queue
+  replicas: 1
+  selector: {matchLabels: {app: redis-queue}}
+  template:
+    metadata: {labels: {app: redis-queue}}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          # noeviction: bellek dolarsa YENİ YAZMAYI REDDEDER, mevcut işi ATMAZ.
+          # appendonly: yeniden başlatmada kuyruk kaybolmaz.
+          args: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+          ports: [{containerPort: 6379}]
+          volumeMounts: [{name: queuedata, mountPath: /data}]
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "512Mi"}
+  volumeClaimTemplates:
+    - metadata: {name: queuedata}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 2Gi}}

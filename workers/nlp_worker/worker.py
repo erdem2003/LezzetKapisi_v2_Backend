@@ -18,12 +18,13 @@ import logging
 import socket
 
 from shared.consumer import StreamConsumer
+from shared.logging_setup import setup_logging
 from shared.event_bus import STREAM_COMMENT
 from workers.nlp_worker import service_client
 from workers.nlp_worker.config import settings
 from workers.nlp_worker.service_client import UnknownSource
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging("nlp-worker")   # F4: JSON log; is'in request_id'si consumer tarafindan set edilir
 log = logging.getLogger("nlp-worker")
 
 GROUP = "cg-nlp"
@@ -43,6 +44,15 @@ def handle(fields: dict) -> None:
         log.warning("Atlaniyor (kalici): %s", e)
         return  # kalıcı → ACK
     log.info("Yorum siniflandirildi: source=%s comment=%s labels=%s", source, comment_id, labels)
+
+    # #15 — Etiketler yazıldıktan SONRA yorum özetini tazele. BEST-EFFORT (exception
+    # YUTULUR) çünkü asıl iş (sınıflandırma) bitti: burada hata fırlatmak, tüm işi
+    # yeniden denetip BERT'i boşuna bir kez daha çalıştırırdı. Özet bir sonraki
+    # yorumda zaten yeniden tetiklenir.
+    try:
+        service_client.refresh_summary(source, target_id)
+    except Exception as e:
+        log.warning("Ozet tazelenemedi (siniflandirma yine de basarili): %s", e)
 
 
 def main() -> None:

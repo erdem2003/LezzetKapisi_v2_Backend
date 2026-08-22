@@ -1,0 +1,392 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Chatbot Service",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe: süreç ayakta mı?",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "Readiness probe: iki veritabanına da bağlanabiliyor muyuz?\n\n`openai_key` bilgisi teşhis içindir; eksikse servis 'not ready' SAYILMAZ —\nveri uçları çalışmaya devam eder, yalnızca sohbet 503 döner.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chatbot/send_prompt": {
+      "post": {
+        "tags": [
+          "chatbot"
+        ],
+        "summary": "Send Prompt",
+        "description": "Kullanıcının sorusunu LangGraph akışına verir ve yapısal cevabı döner.",
+        "operationId": "send_prompt_chatbot_send_prompt_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chatbot/transcribe": {
+      "post": {
+        "tags": [
+          "chatbot"
+        ],
+        "summary": "Transcribe",
+        "description": "Ses kaydını metne çevirir.\n\n#26 (SESLİ YORUM) — bu uç artık yalnız sohbet için değil: mobil, kullanıcı yorumu\nKONUŞARAK bıraktığında da burayı çağırır, dönen metni normal yorum ucuna gönderir\n(→ stream:comment → BERT → labels). Yani üç mevcut parça (Whisper + kuyruk + BERT)\ntek satır yeni altyapı olmadan birleşir. SES DOSYASI HİÇBİR YERDE SAKLANMAZ:\nbellekte işlenir, yanıtta yalnızca metin döner — hem KVKK hem depolama açısından temiz.\n\nv1'de dosya GEÇİCİ olarak diske yazılıyordu; burada bellekten gönderiliyor —\ndiskte iz kalmaz, eşzamanlı isteklerde dosya adı çakışması olmaz ve\nkonteynerde yazılabilir dizin gerekmez (imaj root olmayan kullanıcıyla çalışıyor).",
+        "operationId": "transcribe_chatbot_transcribe_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_chatbot_transcribe_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscribeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chatbot/internal/summary/business/{business_id}": {
+      "post": {
+        "tags": [
+          "chatbot"
+        ],
+        "summary": "Internal Refresh Summary",
+        "description": "İÇ UÇ — işletmenin yorum özetini üretip cache'e yazar (summary:business:{id}).\n\nİSTEK YOLUNDA DEĞİL: bu ucu kullanıcı değil NLP Worker çağırır. Business servisi\nözeti yalnızca cache'ten okur, hiçbir LLM çağrısı beklemez.\n\nEşik tutmuyorsa (az yorum / yeterince yeni yorum yok) sessizce hiçbir şey yapmaz —\n204 yine döner, çünkü \"üretilmedi\" bir hata değil normal bir sonuçtur.\nLLM/ağ hatasında 502 → worker ACK'lemez, sonra tekrar dener.",
+        "operationId": "internal_refresh_summary_chatbot_internal_summary_business__business_id__post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_transcribe_chatbot_transcribe_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_transcribe_chatbot_transcribe_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "PromptRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "PromptRequest"
+      },
+      "PromptResponse": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "category_list",
+              "food_list",
+              "business_list",
+              "city_list",
+              "comparison_food",
+              "comparison_business",
+              "error"
+            ],
+            "title": "Type"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "data": {
+            "items": {},
+            "type": "array",
+            "title": "Data",
+            "default": []
+          },
+          "used_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used Tools",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "PromptResponse",
+        "description": "Mobil bu yanıta göre ekran çizer.\n\n`type` hangi kartın çizileceğini söyler, `data` kartların içeriğidir,\n`text` ise kullanıcıya gösterilecek sohbet balonudur."
+      },
+      "TranscribeResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TranscribeResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -43,3 +43,22 @@ class UserOut(BaseModel):
     profile_photo: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class FavoriteRequest(BaseModel):
+    """#5 — favoriye ekle. target_type: 'business' | 'menu'."""
+    target_type: str = Field(pattern="^(business|menu)$")
+    target_id: UUID
+
+
+class FavoriteOut(BaseModel):
+    """Favori kaydı. Hedefin ADI/FOTOĞRAFI burada YOK — o veri başka servislerde
+    (database-per-service). Mobil id'leri ilgili servisin /batch ucundan çözer."""
+    target_type: str
+    target_id: UUID
+    created_at: datetime
+
+
+class IsFavoriteOut(BaseModel):
+    """Tek hedef favoride mi (detay ekranı açılışında kalbi doldurmak için)."""
+    is_favorite: bool

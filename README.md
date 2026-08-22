@@ -97,14 +97,14 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | Servis | Port* | Uç | Sorumluluk | DB |
 |---|---|---|---|---|
 | **Gateway** | 8080 | — | Tek giriş, routing, rate-limit, internal kapatma | — |
-| **Auth** | 8001 | 8 | Kayıt, e-posta doğrulama, JWT üret/yenile/iptal | `auth_db` |
-| **Business** | 8002 | 18 | İşletme CRUD, yıldız, yorum, **PostGIS yakınlık**, il/ilçe | `business_db` |
-| **Media** | 8003 | 1 | Foto yükleme → GCS, eski fotoyu silme | — |
+| **Auth** | 8001 | 9 | Kayıt, e-posta doğrulama, JWT üret/yenile/iptal, **hesap silme (KVKK)** | `auth_db` |
+| **Business** | 8002 | 28 | İşletme CRUD, yıldız, yorum, **PostGIS yakınlık**, il/ilçe, **zengin profil · yorum oyu · moderasyon · panel · yerinde-yazıldı rozeti** | `business_db` |
+| **Media** | 8003 | 2 | Foto yükleme → GCS, eski fotoyu silme, **sahibine göre toplu silme** | — |
 | **Food Classification** | 8004 | 1 | YOLO ile fotoğraftan yemek kategorisi | — |
-| **Menu** | 8005 | 16 | Yemek CRUD, yıldız, **fiyat/performans**, yorum | `menu_db` |
-| **User** | 8006 | 4 | Kullanıcı profili | `user_db` |
+| **Menu** | 8005 | 26 | Yemek CRUD, yıldız, **fiyat/performans**, yorum, **zam takibi · fiyat endeksi · haftalık F/P şampiyonları · fotoğrafla arama** | `menu_db` |
+| **User** | 8006 | 9 | Kullanıcı profili, **favoriler** | `user_db` |
 | **NLP** | 8007 | 1 | Türkçe BERT çok-etiketli yorum sınıflandırma | — |
-| **Chatbot** | 8008 | 2 | LangGraph agent + RAG + 30 tool | *(salt okunur)* |
+| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 30 tool, **yorum özeti üretimi** | *(salt okunur)* |
 
 <sub>* Geliştirme portları. Konteynerde hepsi **8000** dinler; dışarı açılan tek port gateway'inkidir.</sub>
 
@@ -115,6 +115,7 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | **Rating Worker** | `stream:star` · `stream:price` | Ortalama yıldız ve fiyat/performansı yeniden hesaplatır |
 | **NLP Worker** | `stream:comment` | BERT ile 8 etiket çıkarır, `labels` sayaçlarını güncelletir |
 | **Mail Worker** | `stream:mail` | Doğrulama kodu ve hoş geldin e-postasını gönderir |
+| **Account Worker** | `stream:account_deleted` | Hesap silinince her servisin internal silme ucunu çağırır (KVKK) |
 
 ---
 
@@ -395,41 +396,110 @@ Model ağırlıkları (473 MB) **repoda değildir**; imaj derlenirken eklenir.
 ## Kurulum
 
 ### Gereksinimler
-Docker Desktop · Python 3.12 · (opsiyonel) OpenAI anahtarı
+Docker Desktop · (host'ta geliştirme için) Python 3.12 · (opsiyonel) OpenAI anahtarı
 
 ### 1. Ortam değişkenleri
 ```bash
 cp .env.example .env
-# .env içindeki JWT_SECRET, SMTP_*, INTERNAL_TOKEN, OPENAI_API_KEY doldurulur
+# .env içindeki JWT_SECRET, INTERNAL_TOKEN, SMTP_*, OPENAI_API_KEY doldurulur.
+# INTERNAL_TOKEN üretmek için:
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+`.env` **repoya girmez** (`.gitignore`). Üretimde aynı değerler K8s Secret'tan gelir;
+kod farkı bilmez (`os.getenv`).
+
+### 2. Yığını ayağa kaldır
+```bash
+docker compose up -d --build          # ÇEKİRDEK — ~410 MB RAM
+```
+Bu komut sırasıyla:
+1. **postgres** (PostGIS) + **redis-cache** + **redis-queue** açar; ilk açılışta
+   `auth_db`, `user_db`, `business_db`, `menu_db` ve salt okunur `chatbot_ro` oluşur,
+2. **migrate** (dbmate) işini çalıştırıp dört veritabanının şemasını uygular ve çıkar,
+3. **çekirdek 5 servis + 3 worker**'ı başlatır,
+4. **gateway**'i açar → `http://localhost:8080`.
+
+#### Yapay zekâ servisleri — profille gelir
+Ağır servisler (torch taşıyanlar) `profiles:` ile işaretli; yukarıdaki komut onları
+**başlatmaz**. Günlük geliştirme ve mobil testin çoğu çekirdekle döner:
+
+```bash
+docker compose --profile ai up -d                        # nlp + nlp-worker + food-classification
+docker compose --profile chatbot up -d                   # chatbot
+docker compose --profile ai --profile chatbot up -d      # hepsi (16 konteyner, ~1,9 GB)
 ```
 
-### 2. Altyapı
-```bash
-docker compose up -d          # postgres + 2 redis + gateway
-```
-İlk açılışta `auth_db`, `user_db`, `business_db`, `menu_db` ve salt okunur
-`chatbot_ro` kullanıcısı otomatik oluşur.
+| Profil | Neyi çalıştırır | Hangi özellik buna bağlı |
+|--------|------------------|--------------------------|
+| *(yok)* | gateway · auth · user · business · menu · media · 3 worker | giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme |
+| `ai` | nlp · nlp-worker · food-classification | yorum etiketleri · etiket trendi · fotoğrafla arama · menü kategori önerisi |
+| `chatbot` | chatbot | Chef sekmesi · sesli yorum · yorum özeti |
 
-### 3. Servisler
+> **`nlp-worker` neden `ai` profilinde:** çekirdekte kalsaydı NLP servisi kapalıyken yorum
+> event'lerini işlemeye çalışır, 5 denemede DLQ'ya atardı — özellik "kapalı" değil **bozuk**
+> olurdu. Kapalı bir özellik dürüsttür; sessizce veri kaybeden bir özellik değildir.
+
+Her servisin bir `mem_limit`'i vardır (tavan, rezervasyon değil): kaçan bir süreç makineyi
+değil kendini öldürsün.
+
+> ⚠️ **Port çakışması:** `kavramla` projesi 5433 ve 6379 portlarını kullanıyor.
+> Önce onun konteynerlerini durdur: `docker stop kavramla_*`
+
+**Uygulama servislerinde `ports:` yoktur** — dışarıya açılan tek kapı gateway'dir.
+`curl http://localhost:8001/health` **çalışmaz**; bu kasıtlıdır (internal uçlar
+host'tan da erişilemez → gateway regex'i ve internal token'ın üstüne üçüncü katman).
+
+### 3. Doğrulama
 ```bash
-pip install -r requirements.txt -r services/auth/requirements.txt   # her servis için
-python -m uvicorn services.auth.main:app --port 8001 --reload
-# ... diğer servisler 8002–8008
-python -m workers.rating_worker.worker
+docker compose ps                              # hepsi Up / healthy
+curl http://localhost:8080/gateway/health      # {"status":"ok"}
+curl -i http://localhost:8080/business-api/internal/business-ids   # 404 (kapalı olmalı)
+curl -i http://localhost:8001/health           # bağlanamamalı (port yayınlanmıyor)
+python -m scripts.dlq                          # kuyruklarda birikmiş iş var mı
 ```
 
 ### 4. Chatbot vektör veritabanı (bir kez)
 ```bash
-python -m services.chatbot.rag.build
+python -m services.chatbot.rag.build           # ./services/chatbot/chroma üretir
+docker compose restart chatbot                 # klasör konteynere mount edilidir
 ```
 
-### 5. Doğrulama
+### Host'ta geliştirme (compose olmadan)
+Kodda değişiklik yaparken yeniden imaj derlemek yerine servisi doğrudan çalıştırmak
+daha hızlı. Altyapıyı konteynerde bırakıp servisi host'ta aç:
 ```bash
-curl http://localhost:8080/geo/cities        # 200 → 81 il
-python -m scripts.dlq                        # kuyruklarda birikmiş iş var mı
+docker compose up -d postgres redis-cache redis-queue
+pip install -r requirements.txt -r services/business/requirements.txt
+python -m uvicorn services.business.main:app --port 8002 --reload
+python -m workers.rating_worker.worker
 ```
+`.env` bu durum için `localhost` adreslerini taşır; compose çalışırken bu değerler
+`docker-compose.yaml`'daki `environment:` bloğuyla servis adlarına çevrilir
+(`postgres:5432`, `http://business:8000`). **Hardcoded IP hiçbir yerde yok.**
 
-Tüm istekler **`http://localhost:8080`** üzerinden gider.
+### Migration (dbmate)
+Şema, servis kodunun değil ayrı bir adımın işidir; `docker compose up` bunu otomatik
+çalıştırır. Elle:
+```bash
+docker compose run --rm migrate
+```
+İdempotenttir: uygulanmış migration'ları `schema_migrations` tablosundan görür ve atlar.
+Yeni migration eklemek = `services/<servis>/migrations/` altına
+`YYYYMMDDHHMMSS_ad.sql` dosyası koymak (`-- migrate:up` / `-- migrate:down` blokları).
+
+### API dokümanı (OpenAPI)
+Her servis kendi şemasını üretir. Tümünü dosyaya dökmek için:
+```bash
+python -m scripts.openapi           # docs/openapi/<servis>.json
+```
+Servis ayaktayken tarayıcıdan: `http://localhost:8080/...` üzerinden **açılmaz**
+(gateway `/docs` yollarını dışarı vermez). Geliştirmede host'ta çalışan servisin
+`/docs` adresi kullanılır. Gateway üzerinde tek birleşik Swagger **#43**'te
+(`faz4.md`) planlanıyor.
+
+### Dağıtım (GKE)
+Kubernetes manifest'leri `deploy/k8s/` altında; adım adım anlatım:
+[`deploy/k8s/README.md`](deploy/k8s/README.md).
 
 ---
 
@@ -440,7 +510,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**94 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
+**135 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
 geliştirme verisine dokunmaz (DSN'in `_test_db` ile bittiğini doğrulayan bir
 güvenlik kilidi vardır).
 
@@ -453,6 +523,8 @@ güvenlik kilidi vardır).
 | `test_rating_idempotency.py` | aynı event iki kez → değer bozulmuyor |
 | `test_dlq.py` | retry, DLQ'ya taşıma (gerçek Redis'e karşı) |
 | `test_chatbot_tools.py` · `test_chatbot_api.py` | 30 tool, uç sözleşmesi (OpenAI'siz) |
+| `test_faz1_guven.py` | zengin profil + `open_now`, yorum oyu, moderasyon, hesap bazlı hız sınırı (429), işletme paneli 403, yerinde-yazıldı rozeti |
+| `test_faz2_urun.py` | zam takibi ve fiyat endeksi, F/P şampiyon cache'inin olayla tazelenmesi, favoriler, KVKK silme (503 + idempotentlik + anonimleştirme) |
 
 ---
 
@@ -472,11 +544,17 @@ güvenlik kilidi vardır).
 │       ├── tools/      food · business · geo
 │       ├── rag/        belgeler + Chroma kurulumu
 │       └── repository/ salt okunur SQL
-├── workers/            rating · nlp · mail
+├── workers/            rating · nlp · mail · account
 ├── shared/             config · db · jwt · cache · event_bus · consumer
-├── deploy/docker/      postgres init betikleri
-├── scripts/dlq.py      DLQ inceleme aracı
-└── tests/              94 test
+│                       · ratelimit (#4) · logging_setup (#F4) · kvkk (#18)
+├── deploy/
+│   ├── docker/         postgres init betikleri
+│   └── k8s/            GKE manifest'leri (#F6) — namespace, config, secret şablonu,
+│                       veri katmanı, migrate Job, servisler, worker'lar, ingress, HPA
+├── scripts/
+│   ├── dlq.py          DLQ inceleme aracı
+│   └── openapi.py      OpenAPI şemalarını dosyaya döker (#F5)
+└── tests/              135 test
 ```
 
 Her servisin kendi `requirements.txt` ve `Dockerfile`'ı vardır — NLP'nin torch'u

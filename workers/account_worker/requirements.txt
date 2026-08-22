@@ -1,0 +1,5 @@
+# Account Worker bagimliliklari (#18) - stream:account_deleted'i tuketir.
+# Her servisin internal silme ucunu HTTP ile cagirir; veritabanina hic baglanmaz.
+
+redis==5.2.1       # Redis Streams tuketimi (XREADGROUP / XACK / XAUTOCLAIM)
+requests==2.32.2   # servislerin internal silme uclarina HTTP

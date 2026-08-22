@@ -23,12 +23,13 @@ import logging
 import socket
 
 from shared.consumer import StreamConsumer
+from shared.logging_setup import setup_logging
 from shared.event_bus import STREAM_PRICE, STREAM_STAR
 from workers.rating_worker import service_client
 from workers.rating_worker.config import settings
 from workers.rating_worker.service_client import UnknownSource
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging("rating-worker")   # F4: JSON log; is'in request_id'si consumer tarafindan set edilir
 log = logging.getLogger("rating-worker")
 
 GROUP = "cg-rating"

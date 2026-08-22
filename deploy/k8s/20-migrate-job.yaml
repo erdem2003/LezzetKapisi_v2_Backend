@@ -1,0 +1,63 @@
+# =============================================================================
+# #F2 · #F6 — Migration Job (dbmate). Şema, servis kodunun değil BU adımın işi.
+# =============================================================================
+# NEDEN JOB (initContainer değil):
+#   Migration bir kez çalışmalı, her pod açılışında değil. Dört servisin
+#   initContainer'ı olsaydı dört replika aynı anda migrate etmeye kalkardı;
+#   dbmate'in kilidi bunu tutar ama gereksiz yarış yaratır. Job tek sefer koşar,
+#   biter ve sonucu görünür kalır (kubectl logs job/lezzet-migrate).
+#
+# DAĞITIM SIRASI:
+#   1. kubectl apply -f 00,01,10   (namespace, config, veri katmanı)
+#   2. kubectl apply -f 20         (bu dosya)  → tamamlanmasını bekle:
+#      kubectl -n lezzet wait --for=condition=complete job/lezzet-migrate --timeout=180s
+#   3. kubectl apply -f 30,40,50,60 (servisler, worker'lar, gateway, ingress)
+#
+# İDEMPOTENT: uygulanmış migration'ları schema_migrations tablosundan görür, atlar.
+# Sürüm yükseltirken aynı Job (yeni imajla) tekrar çalıştırılır.
+#
+# ⚠️ migrations/*.sql dosyaları imajlarda YOK (Dockerfile'lar yalnızca kodu kopyalıyor).
+# Bu yüzden Job, dosyaları bir ConfigMap'ten okur:
+#   kubectl -n lezzet create configmap migrations-auth     --from-file=services/auth/migrations/
+#   kubectl -n lezzet create configmap migrations-user     --from-file=services/user/migrations/
+#   kubectl -n lezzet create configmap migrations-business --from-file=services/business/migrations/
+#   kubectl -n lezzet create configmap migrations-menu     --from-file=services/menu/migrations/
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lezzet-migrate
+  namespace: lezzet
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: dbmate
+          image: ghcr.io/amacneil/dbmate:2
+          command: ["/bin/sh", "-c"]
+          args:
+            # Dört satır elle yazıldı (döngü + değişken adı türetme yerine): kısa,
+            # okunur ve bir servisin DSN'i yanlış isimlendirilirse hata AÇIK olur.
+            # ⚠️ DSN'ler `?sslmode=disable` ile bitmeli (küme içi Postgres TLS'siz;
+            #    Cloud SQL Auth Proxy kullanılıyorsa TLS'i proxy üstlenir).
+            - |
+              set -e
+              dbmate --url "$AUTH_DB_URL"     --migrations-dir /migrations/auth     --no-dump-schema up
+              dbmate --url "$USER_DB_URL"     --migrations-dir /migrations/user     --no-dump-schema up
+              dbmate --url "$BUSINESS_DB_URL" --migrations-dir /migrations/business --no-dump-schema up
+              dbmate --url "$MENU_DB_URL"     --migrations-dir /migrations/menu     --no-dump-schema up
+              echo "tum migrationlar uygulandi"
+          envFrom:
+            - secretRef: {name: lezzet-secret}     # *_DB_URL değerleri burada
+          volumeMounts:
+            - {name: m-auth, mountPath: /migrations/auth, readOnly: true}
+            - {name: m-user, mountPath: /migrations/user, readOnly: true}
+            - {name: m-business, mountPath: /migrations/business, readOnly: true}
+            - {name: m-menu, mountPath: /migrations/menu, readOnly: true}
+      volumes:
+        - {name: m-auth, configMap: {name: migrations-auth}}
+        - {name: m-user, configMap: {name: migrations-user}}
+        - {name: m-business, configMap: {name: migrations-business}}
+        - {name: m-menu, configMap: {name: migrations-menu}}

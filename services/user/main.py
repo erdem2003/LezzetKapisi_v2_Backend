@@ -17,7 +17,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from shared import event_bus
+from shared.logging_setup import install_request_id, setup_logging
+from shared import cache, event_bus
 
 from services.user import db
 from services.user.config import settings
@@ -29,13 +30,23 @@ async def lifespan(app: FastAPI):
     # --- açılış: trafik gelmeden önce user_db havuzunu + kuyruk bağlantısını hazırla ---
     await db.init_pool()
     await event_bus.init_queue(settings.redis_queue_url)   # hoş geldin maili yayını (best-effort)
+    # #4 — hesap bazlı hız sınırı sayaçları Cache Redis'te tutulur (shared/ratelimit.py).
+    # Bağlantı kurulmazsa sınır FAIL-OPEN çalışır (istek geçer) — kalkan, kimlik değil.
+    await cache.init_cache(settings.redis_cache_url)
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
+    await cache.close_cache()
     await event_bus.close_queue()
     await db.close_pool()
 
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("user")
+
 app = FastAPI(title="User Service", lifespan=lifespan)
+install_request_id(app, "user")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 
 @app.get("/health")

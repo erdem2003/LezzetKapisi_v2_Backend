@@ -18,6 +18,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from shared.auth_dep import CurrentUser, get_current_user
+from shared.internal_auth import require_internal_token
 
 from services.media import gcs
 from services.media.config import settings
@@ -71,3 +72,29 @@ async def upload_image(
             log.warning("Eski foto silinemedi (yeni foto yüklendi): %s", e)
 
     return {"url": url}
+
+
+# ---------------------------------------------------------------------------
+# internal — #18: hesap silindiğinde kimliğin TÜM görsellerini sil (Account Worker çağırır)
+# ---------------------------------------------------------------------------
+@router.delete(
+    "/internal/objects/{sub_id}",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_delete_objects(sub_id: str):
+    """İÇ UÇ — KVKK silme akışının medya ayağı: `profile_photos/{sub_id}/` önekindeki
+    tüm objeler GCS'ten silinir.
+
+    Meta tablosu GEREKMİYOR: obje adı sahipliği zaten taşıyor (yükleme sırasında
+    kullanıcının klasörüne konuyor). İDEMPOTENT: ikinci çağrıda silinecek bir şey
+    kalmaz, yine 204 döner.
+
+    GCS erişilemezse 502 → Account Worker işi ACK'lemez, tekrar dener (silme kaybolmaz)."""
+    onek = f"profile_photos/{sub_id}/"
+    try:
+        silinen = await asyncio.to_thread(gcs.delete_prefix, onek)
+    except Exception as e:
+        log.error("GCS silme hatası (%s): %s", onek, e)
+        raise HTTPException(status_code=502, detail="Görseller şu an silinemedi.")
+    log.info("Hesap gorselleri silindi: onek=%s adet=%s", onek, silinen)

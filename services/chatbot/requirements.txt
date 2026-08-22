@@ -5,6 +5,8 @@ asyncpg==0.30.0            # menu_db + business_db salt okunur sorgular (reposit
 fastapi==0.115.5           # web framework (main.py, routers)
 uvicorn[standard]==0.32.1  # ASGI sunucu
 python-multipart==0.0.12   # /transcribe ses dosyası yüklemesi (UploadFile)
+redis==5.2.1               # cache Redis — shared/cache.py (RAG yanıtı ve tool sonuçları)
+
 
 # --- LangGraph / LangChain ---
 # Sürümler LangChain 1.x hattından; v1 projesi 0.2/0.3 hattındaydı, API'de

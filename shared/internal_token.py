@@ -15,16 +15,23 @@ DOĞRULAYAN TARAF `internal_auth.require_internal_token`'ı kullanır (FastAPI u
 """
 
 from shared.config import BaseConfig
+from shared.logging_setup import trace_headers
 
 HEADER_NAME = "X-Internal-Token"
 
 
 def internal_headers() -> dict[str, str]:
-    """Internal uçlara giden isteklere eklenecek başlık.
+    """Internal uçlara giden isteklere eklenecek başlıklar (token + iz sürme).
 
-    Token tanımlı değilse BOŞ sözlük döner — çağrı token'sız gider ve karşı taraf
+    Token tanımlı değilse token BAŞLIĞI konmaz — çağrı token'sız gider ve karşı taraf
     reddeder. Sessizce "token yokmuş gibi davranıp" geçmek yerine, isteğin açıkça
     başarısız olması istenir (fail-closed).
+
+    F4: X-Request-Id de buraya eklenir. Servisler-arası çağrıların TAMAMI bu fonksiyondan
+    geçtiği için, iz sürme başlığını tek yerde eklemek 5 çağrı yerini de kapsar — birini
+    unutma ihtimali kalmaz.
     """
     token = BaseConfig.internal_token
-    return {HEADER_NAME: token} if token else {}
+    basliklar = {HEADER_NAME: token} if token else {}
+    basliklar.update(trace_headers())
+    return basliklar

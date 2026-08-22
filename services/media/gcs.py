@@ -55,6 +55,36 @@ def delete_by_url(url: str) -> None:
         pass  # zaten yok → sorun değil
 
 
+def delete_prefix(prefix: str) -> int:
+    """Bir önekle başlayan TÜM objeleri siler; silinen sayısını döner (#18, KVKK).
+
+    Yüklemeler `profile_photos/{sub_id}/...` altında tutuluyor (bkz. routers/media.py),
+    yani bir kimliğin tüm görselleri tek önekte. Silme bu yüzden ayrı bir meta tablosu
+    GEREKTİRMEZ — obje adı zaten sahipliği taşıyor.
+
+    ⚠️ Güvenlik: önek boşsa hiçbir şey silinmez. Boş önek bucket'ın TAMAMINI silerdi;
+    bu kontrol, çağıran taraftaki bir hatanın felakete dönüşmesini engeller.
+    Bloklayıcı — to_thread ile çağrılır. İdempotent: ikinci çağrıda 0 döner."""
+    if not prefix or prefix.strip() in ("", "/"):
+        return 0
+    silinen = 0
+    for blob in _client_bucket_list(prefix):
+        try:
+            blob.delete()
+            silinen += 1
+        except NotFound:
+            pass
+    return silinen
+
+
+def _client_bucket_list(prefix: str):
+    """Öneke uyan objeler (tembel liste)."""
+    global _client
+    if _client is None:
+        _client = storage.Client()
+    return _client.list_blobs(settings.gcs_bucket, prefix=prefix)
+
+
 def ping() -> bool:
     """Kimlik/istemci kurulabiliyor mu? /ready için (bucket izni GEREKTİRMEZ)."""
     try:

@@ -17,12 +17,27 @@ from uuid import UUID
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException
 
+from fastapi import Query
+
 from shared import event_bus
 from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.internal_auth import require_internal_token
+from shared.ratelimit import rate_limit
 
 from services.user.db import get_pool
+from services.user.repository import favorites_repo as fr
 from services.user.repository import users_repo as ur
-from services.user.schemas import UserCreate, UserOut, UserUpdate
+from services.user.schemas import (
+    FavoriteOut,
+    FavoriteRequest,
+    IsFavoriteOut,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
+
+# #4 — favori ekleme de bir yazma yolu: hesap bazlı sınır (rol kısıtı aynı dependency'de).
+FAVORI_LIMITI = rate_limit("favorite", limit=60, window_s=300, role="user")
 
 router = APIRouter(prefix="/user-api", tags=["user"])
 logger = logging.getLogger("user")
@@ -115,3 +130,74 @@ async def update_user(
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten alınmış.")
     return dict(row)
+
+
+# ---------------------------------------------------------------------------
+# #5 — Favoriler (yalnız role=user). Hedefin DETAYI burada yok, yalnız id'ler:
+#      mobil id listesini ilgili servisin /batch ucuna verip tek istekte çözer.
+# ---------------------------------------------------------------------------
+@router.post("/favorites", status_code=204)
+async def add_favorite(
+    body: FavoriteRequest,
+    user: CurrentUser = Depends(FAVORI_LIMITI),
+):
+    """Favoriye ekler. Aynı kayıt ikinci kez eklenirse yine 204 (idempotent) —
+    mobil kalbi iyimser güncellediği için tekrar isteği hata vermemeli."""
+    await fr.add(get_pool(), UUID(user.user_id), body.target_type, body.target_id)
+
+
+@router.delete("/favorites/{target_type}/{target_id}", status_code=204)
+async def remove_favorite(
+    target_type: str,
+    target_id: UUID,
+    user: CurrentUser = Depends(require_role("user")),
+):
+    """Favoriden çıkarır. Kayıt yoksa da 204 (idempotent)."""
+    if target_type not in fr.GECERLI_TIPLER:
+        raise HTTPException(status_code=422, detail="target_type 'business' veya 'menu' olmalı.")
+    await fr.remove(get_pool(), UUID(user.user_id), target_type, target_id)
+
+
+@router.get("/favorites", response_model=list[FavoriteOut])
+async def list_favorites(
+    type: str | None = Query(None, pattern="^(business|menu)$", description="Tür filtresi"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user: CurrentUser = Depends(require_role("user")),
+):
+    """Favorilerim (en yeni önce).
+
+    Yalnızca (target_type, target_id) döner — hedefin adı/fotoğrafı BAŞKA servislerin
+    verisi ve buradan okunamaz (database-per-service). Mobil, dönen id'leri
+    `/business-api/businesses/batch?ids=...` ve `/menu-api/menu/batch?ids=...` uçlarına
+    tek istekte sorar (N+1 tuzağının çözümü)."""
+    rows = await fr.list_for(get_pool(), UUID(user.user_id), type, limit, offset)
+    return [dict(r) for r in rows]
+
+
+@router.get("/favorites/{target_type}/{target_id}", response_model=IsFavoriteOut)
+async def is_favorite(
+    target_type: str,
+    target_id: UUID,
+    user: CurrentUser = Depends(require_role("user")),
+):
+    """Bu hedef favorimde mi? Detay sayfası açılırken kalbi dolu göstermek için
+    (my-star deseninin aynısı: kullanıcıya özel durum ayrı uçtan sorulur)."""
+    if target_type not in fr.GECERLI_TIPLER:
+        raise HTTPException(status_code=422, detail="target_type 'business' veya 'menu' olmalı.")
+    var = await fr.is_favorite(get_pool(), UUID(user.user_id), target_type, target_id)
+    return IsFavoriteOut(is_favorite=var)
+
+
+# ---------------------------------------------------------------------------
+# internal — #18: hesap silindiğinde kullanıcı tarafını temizle (Account Worker çağırır)
+# ---------------------------------------------------------------------------
+@router.delete(
+    "/internal/users/{user_id}",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_delete_user(user_id: UUID):
+    """İÇ UÇ — KVKK silme akışının user_db ayağı: profil + favoriler silinir.
+    İDEMPOTENT: kayıt yoksa da 204 (aynı event iki kez işlenirse hata çıkmaz)."""
+    await fr.delete_user_data(get_pool(), user_id)

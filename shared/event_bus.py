@@ -21,11 +21,17 @@ bile servis AYAĞA KALKAR. Yayın best-effort olduğu için birincil işi (CRUD)
 
 import redis.asyncio as redis
 
+from shared.logging_setup import get_request_id
+
 # --- Stream adları (iş türü başına ayrı stream) ---
 STREAM_MAIL = "stream:mail"
 STREAM_STAR = "stream:star"       # yıldız değişti → Rating Worker ortalamayı hesaplar
 STREAM_PRICE = "stream:price"     # fiyat/performans değişti → Rating Worker hesaplar
 STREAM_COMMENT = "stream:comment" # yeni yorum → NLP Worker BERT ile labels'ı doldurur (Faz 4)
+# #18 (KVKK) — hesap silindi. Account Worker tüketir ve her servisin internal silme ucunu
+# HTTP ile çağırır (worker başka servisin DB'sine DOKUNMAZ). Ayrı stream olmasının sebebi
+# §5.1'deki izolasyon kuralı: Rating/NLP/Mail worker'ları bu işi hiç görmez.
+STREAM_ACCOUNT_DELETED = "stream:account_deleted"
 
 # --- Mail iş türleri (job type) ---
 # İKİ tür de kuyruğa girer; ikisini de Mail Worker gönderir. Auth servisi SMTP'ye
@@ -109,5 +115,13 @@ async def publish(stream: str, fields: dict, maxlen: int = STREAM_MAXLEN) -> str
     dolu makro-node'ları — ~100'lük blokları — atar). Bu yüzden uzunluk kısa süreliğine
     maxlen'i biraz aşabilir; karşılığında budama neredeyse bedavadır. Sınırsız büyüme
     (RAM şişmesi + noeviction Redis'in XADD'i reddetmesi) böylece önlenir.
+
+    F4 — İZ SÜRME: isteğin request_id'si event'e alan olarak eklenir. HTTP tarafında
+    başlık taşıyordu; kuyruk sınırında başlık yok, o yüzden alan olur. Worker bu alanı
+    okuyup kendi loglarına basar → bir istek gateway'den worker'a kadar tek kimlikle izlenir.
     """
+    if "request_id" not in fields:
+        rid = get_request_id()
+        if rid and rid != "-":
+            fields = {**fields, "request_id": rid}
     return await get_queue().xadd(stream, fields, maxlen=maxlen, approximate=True)

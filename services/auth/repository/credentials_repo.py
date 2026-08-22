@@ -79,3 +79,24 @@ async def claim_or_create_credential(db: DB, email: str, password_hash: str, rol
         """,
         email, password_hash, role,
     )
+
+
+async def get_credential_with_password(db: DB, credential_id: UUID) -> asyncpg.Record | None:
+    """id ile kimliği ŞİFRE HASH'İ DAHİL getirir — yalnızca #18 (hesap silme) kullanır.
+
+    Ayrı fonksiyon çünkü password_hash'i varsayılan okuma yoluna koymak, onu yanlışlıkla
+    bir yanıta sızdırma riskini her uca yayardı. Hash'e ihtiyacı olan tek yer burası."""
+    return await db.fetchrow(
+        """
+        SELECT id, email, password_hash, role, email_verified
+        FROM credentials
+        WHERE id = $1
+        """,
+        credential_id,
+    )
+
+
+async def delete_credential(db: DB, credential_id: UUID) -> None:
+    """#18 — kimliği siler. refresh_tokens ve email_verifications CASCADE ile gider
+    (tüm oturumlar böylece yanar). İDEMPOTENT: kayıt yoksa da hata yok."""
+    await db.execute("DELETE FROM credentials WHERE id = $1", credential_id)

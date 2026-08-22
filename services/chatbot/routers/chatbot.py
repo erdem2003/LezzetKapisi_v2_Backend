@@ -13,10 +13,19 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from shared.auth_dep import CurrentUser, get_current_user
+from shared.internal_auth import require_internal_token
+from shared.ratelimit import rate_limit
 
 from services.chatbot import graph as agent
+from services.chatbot import summary as ozetleyici
 from services.chatbot.config import settings
 from services.chatbot.schemas import PromptRequest, PromptResponse, TranscribeResponse
+
+# --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
+# NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
+# faturayı şişirmesini engeller.
+SOHBET_LIMITI = rate_limit("chatbot", limit=30, window_s=3600)      # 30 soru / saat
+SES_LIMITI = rate_limit("transcribe", limit=20, window_s=3600)      # 20 ses kaydı / saat
 
 router = APIRouter(prefix="/chatbot", tags=["chatbot"])
 log = logging.getLogger("chatbot")
@@ -32,7 +41,7 @@ IZINLI_SES_TIPLERI = {
 @router.post("/send_prompt", response_model=PromptResponse)
 async def send_prompt(
     body: PromptRequest,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(SOHBET_LIMITI),   # #4: hesap bazlı sınır (her istek = maliyet)
 ) -> PromptResponse:
     """Kullanıcının sorusunu LangGraph akışına verir ve yapısal cevabı döner."""
     konum = None
@@ -61,9 +70,15 @@ async def send_prompt(
 @router.post("/transcribe", response_model=TranscribeResponse)
 async def transcribe(
     file: UploadFile = File(...),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(SES_LIMITI),   # #4: hesap bazlı sınır (her istek = maliyet)
 ) -> TranscribeResponse:
-    """Ses kaydını metne çevirir (kullanıcı mikrofonla soru sorabilsin diye).
+    """Ses kaydını metne çevirir.
+
+    #26 (SESLİ YORUM) — bu uç artık yalnız sohbet için değil: mobil, kullanıcı yorumu
+    KONUŞARAK bıraktığında da burayı çağırır, dönen metni normal yorum ucuna gönderir
+    (→ stream:comment → BERT → labels). Yani üç mevcut parça (Whisper + kuyruk + BERT)
+    tek satır yeni altyapı olmadan birleşir. SES DOSYASI HİÇBİR YERDE SAKLANMAZ:
+    bellekte işlenir, yanıtta yalnızca metin döner — hem KVKK hem depolama açısından temiz.
 
     v1'de dosya GEÇİCİ olarak diske yazılıyordu; burada bellekten gönderiliyor —
     diskte iz kalmaz, eşzamanlı isteklerde dosya adı çakışması olmaz ve
@@ -94,3 +109,27 @@ async def transcribe(
         raise HTTPException(status_code=502, detail="Ses metne çevrilemedi.") from e
 
     return TranscribeResponse(text=sonuc.text)
+
+
+# ---------------------------------------------------------------------------
+# internal — #15: yorum özetini üret (NLP Worker, yorumu sınıflandırdıktan SONRA çağırır)
+# ---------------------------------------------------------------------------
+@router.post(
+    "/internal/summary/business/{business_id}",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_refresh_summary(business_id: str, force: bool = False):
+    """İÇ UÇ — işletmenin yorum özetini üretip cache'e yazar (summary:business:{id}).
+
+    İSTEK YOLUNDA DEĞİL: bu ucu kullanıcı değil NLP Worker çağırır. Business servisi
+    özeti yalnızca cache'ten okur, hiçbir LLM çağrısı beklemez.
+
+    Eşik tutmuyorsa (az yorum / yeterince yeni yorum yok) sessizce hiçbir şey yapmaz —
+    204 yine döner, çünkü "üretilmedi" bir hata değil normal bir sonuçtur.
+    LLM/ağ hatasında 502 → worker ACK'lemez, sonra tekrar dener."""
+    try:
+        await ozetleyici.ozet_uret(business_id, zorla=force)
+    except Exception as e:
+        log.error("Ozet uretimi basarisiz (business=%s): %s", business_id, e)
+        raise HTTPException(status_code=502, detail="Özet üretilemedi.") from e

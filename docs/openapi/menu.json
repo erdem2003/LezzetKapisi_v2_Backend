@@ -1,0 +1,2629 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Menu Service",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe: uygulama ayakta mı? (DB'ye bakmaz — süreç yaşıyor mu yeter.)",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "Readiness probe: menu_db'ye bağlanabiliyor muyuz? K8s trafik göndermeden önce sorar.\n\nDB cevap vermiyorsa 503 döner → K8s bu pod'a istek yollamaz.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/food-categories": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Food Categories",
+        "operationId": "food_categories_menu_api_food_categories_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoodCategoryOut"
+                  },
+                  "title": "Response Food Categories Menu Api Food Categories Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Create Menu Item",
+        "description": "Menü öğesi ekler. business_id İSTEKTEN DEĞİL token sub'dan gelir.",
+        "operationId": "create_menu_item_menu_api_menu_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "List Menu",
+        "description": "Bir işletmenin aktif menüsü. Önce cache; miss ise DB'den çek + cache'e yaz.",
+        "operationId": "list_menu_menu_api_menu_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "İşletme id'si",
+              "title": "Business Id"
+            },
+            "description": "İşletme id'si"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response List Menu Menu Api Menu Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/curated": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Curated Menu",
+        "description": "Ana sayfa menü rafı. city verilirse önce business'tan o ildeki işletme id'leri alınır\n(aggregator), menüler onlarla süzülür; verilmezse tüm iller ('Tümü'). SABİT menü döner,\noynak menu_stats TAZE bindirilir (menu_statistic dahil).",
+        "operationId": "curated_menu_menu_api_menu_curated_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(best_pp|top_rated)$",
+              "description": "best_pp | top_rated",
+              "title": "Kind"
+            },
+            "description": "best_pp | top_rated"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Plaka; boş=Tümü",
+              "title": "City"
+            },
+            "description": "Plaka; boş=Tümü"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response Curated Menu Menu Api Menu Curated Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/comments/{comment_id}/vote": {
+      "put": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Vote Menu Comment",
+        "description": "Yorumu faydalı (+1) / faydasız (-1) işaretler; vote=0 → oyu geri çeker.",
+        "operationId": "vote_menu_comment_menu_api_comments__comment_id__vote_put",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentVoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/comments/{comment_id}/report": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Report Menu Comment",
+        "description": "Yorumu bildirir. Aynı kullanıcı ikinci kez bildirirse yine 204 (idempotent), sayaç artmaz.",
+        "operationId": "report_menu_comment_menu_api_comments__comment_id__report_post",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/price-history": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Menu Price Change",
+        "description": "Bu ürün son `days` günde ne kadar zamlandı?\n\nchange_pct None → o pencerede kayıt yok; mobil \"zam bilgisi yok\" der, UYDURMAZ.\nFiyatın DÜŞTÜĞÜ de görünür (negatif yüzde) — endeks tek yönlü değil.",
+        "operationId": "menu_price_change_menu_api_menu__menu_id__price_history_get",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 730,
+              "minimum": 1,
+              "description": "Kaç günlük pencere (varsayılan 3 ay)",
+              "default": 90,
+              "title": "Days"
+            },
+            "description": "Kaç günlük pencere (varsayılan 3 ay)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceChangeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/price-index": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Price Index",
+        "description": "Bir kategorideki fiyatların bölgesel ortalaması + medyanı.\n\n⚠️ İlçe bilgisi business_db'de, fiyat menu_db'de → CROSS-DB JOIN YOK. Şehir/ilçe\nverilirse önce Business servisinin internal ucundan o bölgedeki işletme id'leri\nalınır (curated'daki aggregator deseninin aynısı), sorgu o kümeyle sınırlanır.",
+        "operationId": "price_index_menu_api_price_index_get",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "food_categories.food_id (YOLO kategorisi)",
+              "title": "Category Id"
+            },
+            "description": "food_categories.food_id (YOLO kategorisi)"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Plaka; boş=Tümü",
+              "title": "City"
+            },
+            "description": "Plaka; boş=Tümü"
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "İlçe adı (city ile birlikte)",
+              "title": "District"
+            },
+            "description": "İlçe adı (city ile birlikte)"
+          },
+          {
+            "name": "menu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Verilirse bu öğenin endekse göre farkı da döner",
+              "title": "Menu Id"
+            },
+            "description": "Verilirse bu öğenin endekse göre farkı da döner"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceIndexOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/champions": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Fp Champions",
+        "description": "Bu haftanın en iyi fiyat/performanslı yemekleri.\n\nListe CACHE'ten gelir; yeni bir F/P oyu geldiğinde Rating Worker menu_stats'ı\nyeniden hesaplatır ve o sırada bu cache DÜŞÜRÜLÜR (internal recompute ucunda).\nYani liste OLAY GÜDÜMLÜ tazelenir — listeyi üreten hiçbir zamanlayıcı yok.\n\nmax_price verilirse cache atlanır (kişiye özel süzgeç; ortak listeyi kirletmemeli).",
+        "operationId": "fp_champions_menu_api_menu_champions_get",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Plaka; boş=Tümü",
+              "title": "City"
+            },
+            "description": "Plaka; boş=Tümü"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Üst fiyat sınırı (ör. 80 ₺ altı öğle yemeği)",
+              "title": "Max Price"
+            },
+            "description": "Üst fiyat sınırı (ör. 80 ₺ altı öğle yemeği)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response Fp Champions Menu Api Menu Champions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/by-category": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Menu By Category",
+        "description": "\"Bu fotoğraftaki yemek nerede iyi yapılıyor?\" — YOLO çıktısını ürüne bağlayan uç.\n\nAkış: mobil fotoğrafı /food-classification'a gönderir → kategori id → burası.\nlat/lng verilirse önce Business servisinin `internal/business-ids-nearby` ucundan\nyakındaki işletmeler alınır (konum orada, kategori burada → cross-DB join YOK),\nsonuç o kümeyle sınırlanır ve PUANA göre sıralanır.\n\nKonum verilmezse ülke geneli sonuç döner (izin vermeyen kullanıcı boş ekran görmez).",
+        "operationId": "menu_by_category_menu_api_menu_by_category_get",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "YOLO'nun bulduğu kategori (food_categories.food_id)",
+              "title": "Category Id"
+            },
+            "description": "YOLO'nun bulduğu kategori (food_categories.food_id)"
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200000,
+              "minimum": 1,
+              "default": 5000,
+              "title": "Radius M"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Price"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response Menu By Category Menu Api Menu By Category Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/batch": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Menu Batch",
+        "description": "Verilen id'lerin menü öğelerini TEK sorguda döner (favori listesinin N+1 çözümü).",
+        "operationId": "menu_batch_menu_api_menu_batch_get",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Virgülle ayrılmış menü id'leri (en fazla 50)",
+              "title": "Ids"
+            },
+            "description": "Virgülle ayrılmış menü id'leri (en fazla 50)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response Menu Batch Menu Api Menu Batch Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/internal/reports": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Internal List Menu Reports",
+        "description": "İÇ UÇ — menü yorumu bildirim kuyruğu.",
+        "operationId": "internal_list_menu_reports_menu_api_internal_reports_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(pending|reviewed|removed)$",
+              "default": "pending",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/internal/reports/{report_id}/resolve": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Internal Resolve Menu Report",
+        "description": "İÇ UÇ — moderasyon kararı ('reviewed' | 'removed'). İdempotent.",
+        "operationId": "internal_resolve_menu_report_menu_api_internal_reports__report_id__resolve_post",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/internal/menu/by-owner/{sub_id}": {
+      "delete": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Internal Delete Menu By Owner",
+        "description": "İÇ UÇ — KVKK silme akışının menu_db ayağı. İDEMPOTENT: kayıt yoksa da 204.\n\nİşletmenin menüsü silinir; kullanıcının oyları silinir, yorumları anonimleştirilir.\nSilinen öğelerin ve işletmenin menü cache'i de düşürülür.",
+        "operationId": "internal_delete_menu_by_owner_menu_api_internal_menu_by_owner__sub_id__delete",
+        "parameters": [
+          {
+            "name": "sub_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sub Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Get Menu Item",
+        "operationId": "get_menu_item_menu_api_menu__menu_id__get",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Update Menu Item",
+        "description": "Kısmi düzenle. Sahiplik: menu.business_id == token sub (yoksa 403).",
+        "operationId": "update_menu_item_menu_api_menu__menu_id__patch",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Delete Menu Item",
+        "description": "Menüden kaldır (active=false). Sahiplik: menu.business_id == token sub.",
+        "operationId": "delete_menu_item_menu_api_menu__menu_id__delete",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/star": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Rate Menu Item",
+        "description": "Kullanıcı bir yemeğe yıldız verir (0–5). Kullanıcı başına TEK oy (upsert).\nOrtalama burada hesaplanmaz: menu_stars'a yazılır + stream:star'a event bırakılır →\nRating Worker menu_stats'ı yeniden hesaplar. menu_items cache'i ETKİLENMEZ (oynak veri ayrı).",
+        "operationId": "rate_menu_item_menu_api_menu__menu_id__star_post",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/my-star": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Get My Star",
+        "description": "Kullanıcının bu yemeğe verdiği yıldız (yoksa star_value=null). Mobil, sayfayı açınca önceki\noyu dolu göstermek için çağırır. Sahiplik: sender = token sub (başkasının oyu görülmez).",
+        "operationId": "get_my_star_menu_api_menu__menu_id__my_star_get",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStarOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/price-performance": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Rate Price Performance",
+        "description": "Kullanıcı bir yemeğe fiyat/performans verir (0–10). Kullanıcı başına TEK oy (upsert).\nOrtalama burada hesaplanmaz: price_performance'a yazılır + stream:price'a event bırakılır →\nRating Worker menu_stats'ı yeniden hesaplar (yıldız ile aynı akış).",
+        "operationId": "rate_price_performance_menu_api_menu__menu_id__price_performance_post",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricePerformanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/my-price-performance": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Get My Price Performance",
+        "description": "Kullanıcının bu yemeğe verdiği fiyat/performans (yoksa null). Sayfa açılışında önceki oyu\ngöstermek için. Sahiplik: sender = token sub.",
+        "operationId": "get_my_price_performance_menu_api_menu__menu_id__my_price_performance_get",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPricePerformanceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/comment": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Add Menu Comment",
+        "description": "Yemeğe yorum yazar — YALNIZCA müşteri (rol: user); işletme yorum atamaz (403). Yıldız/fiyat-\nperformansla aynı yetki. count_command (menu_stats) ANINDA +1 + stream:comment'e event bırakılır\n(NLP Worker sonra labels'ı doldurur; best-effort). Etiket/duygu burada HESAPLANMAZ.",
+        "operationId": "add_menu_comment_menu_api_menu__menu_id__comment_post",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/comments": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "List Menu Comments",
+        "description": "Yemeğin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları.\nYazar adı/avatarı MOBİLDE User servisinden sender_id ile çözülür (database-per-service).",
+        "operationId": "list_menu_comments_menu_api_menu__menu_id__comments_get",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(new|helpful)$",
+              "description": "new = en yeni · helpful = faydalı bulunan (#2)",
+              "default": "new",
+              "title": "Sort"
+            },
+            "description": "new = en yeni · helpful = faydalı bulunan (#2)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentOut"
+                  },
+                  "title": "Response List Menu Comments Menu Api Menu  Menu Id  Comments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/{menu_id}/comments/{comment_id}": {
+      "delete": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Delete Menu Comment",
+        "description": "Yorumu siler — yalnızca YAZARI (sender == token sub). count_command düşürülür.",
+        "operationId": "delete_menu_comment_menu_api_menu__menu_id__comments__comment_id__delete",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/internal/comments/{comment_id}/classify": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Classify Menu Comment Internal",
+        "description": "İÇ UÇ — NLP Worker çağırır. Yorumu (labels + classified=true) işaretler ve menu_statistic'i\n(8→3: kötü/iyi/belirsiz — eski Menu_Cronjob mantığı) toplar. İdempotent: zaten sınıflandırılmışsa no-op.",
+        "operationId": "classify_menu_comment_internal_menu_api_internal_comments__comment_id__classify_post",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/internal/menu/{menu_id}/recompute-stats": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Recompute Menu Stats",
+        "description": "İÇ UÇ — Rating/NLP Worker çağırır (Auth'un /auth/internal deseni gibi; gateway dışarı\naçmaz). menu_stats'ı kaynak tablolardan yeniden üretir. menu_stats cache'siz olduğu için\nmenu_items/menü listesi cache'i düşmez → business/menü cache'i oylardan etkilenmez.\n\n#32: yeni oy istatistiği değiştirdiği için haftalık F/P şampiyon listesi BAYATLAMIŞ\nolabilir → cache düşürülür. Liste böylece OLAY GÜDÜMLÜ tazelenir (bir sonraki isteyen\ntaze listeyi üretir); listeyi üreten hiçbir zamanlayıcı (cron) yok.",
+        "operationId": "recompute_menu_stats_menu_api_internal_menu__menu_id__recompute_stats_post",
+        "parameters": [
+          {
+            "name": "menu_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClassifyRequest": {
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Labels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labels"
+        ],
+        "title": "ClassifyRequest",
+        "description": "NLP Worker'ın internal yazma isteği — yorumun BERT etiket indeksleri (0–7)."
+      },
+      "CommentCreate": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "CommentCreate",
+        "description": "Yemeğe yorum yaz — POST /menu-api/menu/{id}/comment."
+      },
+      "CommentOut": {
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Comment Id"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sender Id"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "helpful_up": {
+            "type": "integer",
+            "title": "Helpful Up",
+            "default": 0
+          },
+          "helpful_down": {
+            "type": "integer",
+            "title": "Helpful Down",
+            "default": 0
+          },
+          "helpful_score": {
+            "type": "integer",
+            "title": "Helpful Score",
+            "default": 0
+          },
+          "my_vote": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Vote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment_id",
+          "sender_id",
+          "comment",
+          "created_at"
+        ],
+        "title": "CommentOut",
+        "description": "Yemek yorumu (herkese açık listede döner). labels/classified NLP'nin iç alanları —\ndışarı verilmez; UI metni + yazarı (sender_id) + tarihi gösterir."
+      },
+      "CommentVoteRequest": {
+        "properties": {
+          "vote": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Vote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vote"
+        ],
+        "title": "CommentVoteRequest",
+        "description": "#2 — yorum faydalılık oyu. +1 faydalı, -1 faydasız, 0 = oyu geri çek."
+      },
+      "FoodCategoryOut": {
+        "properties": {
+          "food_id": {
+            "type": "integer",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name"
+        ],
+        "title": "FoodCategoryOut",
+        "description": "Yemek kategorisi (YOLO sözlüğü). food_id = YOLO cls + 1."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "MenuItemCreate": {
+        "properties": {
+          "food_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Food Name"
+          },
+          "food_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Description"
+          },
+          "food_price": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Food Price"
+          },
+          "food_photo_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Photo Url"
+          },
+          "category_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Category Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food_name",
+          "food_price"
+        ],
+        "title": "MenuItemCreate",
+        "description": "Menü öğesi ekle — POST /menu-api/menu. category_ids client'ın YOLO'dan aldığı cls listesi."
+      },
+      "MenuItemOut": {
+        "properties": {
+          "menu_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Id"
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "food_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Description"
+          },
+          "food_price": {
+            "type": "number",
+            "title": "Food Price"
+          },
+          "food_photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Photo Url"
+          },
+          "category_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Category Ids"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "average_star": {
+            "type": "number",
+            "title": "Average Star",
+            "default": 0
+          },
+          "count_star": {
+            "type": "integer",
+            "title": "Count Star",
+            "default": 0
+          },
+          "average_price_performance": {
+            "type": "number",
+            "title": "Average Price Performance",
+            "default": 0
+          },
+          "count_price_performance": {
+            "type": "integer",
+            "title": "Count Price Performance",
+            "default": 0
+          },
+          "count_command": {
+            "type": "integer",
+            "title": "Count Command",
+            "default": 0
+          },
+          "menu_statistic": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Menu Statistic",
+            "default": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_id",
+          "business_id",
+          "food_name",
+          "food_description",
+          "food_price",
+          "food_photo_url",
+          "category_ids",
+          "active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MenuItemOut",
+        "description": "Menü öğesi. SABİT alanlar + menu_stats'tan gelen OYNAK istatistikler.\n\nİstatistikler menu_items ile aynı satırda tutulmaz (menu_stats, 1:1). Router bunları\nher istekte TAZE çekip ekler (cache'lenen sabit veriye bindirilir). Öğe hiç\ndeğerlendirilmediyse varsayılan 0'lar döner (count_star == 0 → 'henüz değerlendirilmedi')."
+      },
+      "MenuItemUpdate": {
+        "properties": {
+          "food_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Name"
+          },
+          "food_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Description"
+          },
+          "food_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Price"
+          },
+          "food_photo_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Photo Url"
+          },
+          "category_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Ids"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "title": "MenuItemUpdate",
+        "description": "Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."
+      },
+      "MyPricePerformanceOut": {
+        "properties": {
+          "price_performance_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Performance Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_performance_value"
+        ],
+        "title": "MyPricePerformanceOut",
+        "description": "Kullanıcının BU yemeğe verdiği fiyat/performans — GET .../{id}/my-price-performance.\nprice_performance_value None → henüz oy vermemiş (mobil slider'ı orta değerde başlatır)."
+      },
+      "MyStarOut": {
+        "properties": {
+          "star_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "star_value"
+        ],
+        "title": "MyStarOut",
+        "description": "Kullanıcının BU yemeğe verdiği yıldız — GET .../{id}/my-star.\nstar_value None → henüz oy vermemiş (mobil boş yıldız gösterir)."
+      },
+      "PriceChangeOut": {
+        "properties": {
+          "menu_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Id"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "old_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Price"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "change_count": {
+            "type": "integer",
+            "title": "Change Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_id",
+          "days"
+        ],
+        "title": "PriceChangeOut",
+        "description": "#24 — bir öğenin fiyat değişimi.\n\nchange_pct None → o pencerede kayıt yok. \"Zam yok\" DEĞİL, \"bilinmiyor\" demektir;\nmobil bu durumda hiçbir şey göstermez (uydurmaz)."
+      },
+      "PriceIndexOut": {
+        "properties": {
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "average_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Price"
+          },
+          "median_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price"
+          },
+          "min_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Price"
+          },
+          "max_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Price"
+          },
+          "item_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Price"
+          },
+          "item_diff_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Diff Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "count"
+        ],
+        "title": "PriceIndexOut",
+        "description": "#24 — bölgesel fiyat endeksi. count=0 → o bölge/kategori için yeterli veri yok.\n\nitem_diff_pct: sorulan öğenin bölge ortalamasına göre farkı\n(\"bu işletme %14 üstünde\")."
+      },
+      "PricePerformanceRequest": {
+        "properties": {
+          "price_performance_value": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Price Performance Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_performance_value"
+        ],
+        "title": "PricePerformanceRequest",
+        "description": "Yemeğe fiyat/performans ver — POST /menu-api/menu/{id}/price-performance.\n0–10 arası (price_performance CHECK ile aynı)."
+      },
+      "ReportCreate": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReportCreate",
+        "description": "#3 — yorumu bildir."
+      },
+      "ResolveReportRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(reviewed|removed)$",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ResolveReportRequest",
+        "description": "#3 — moderasyon kararı (internal)."
+      },
+      "StarRequest": {
+        "properties": {
+          "star_value": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Star Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "star_value"
+        ],
+        "title": "StarRequest",
+        "description": "Yemeğe yıldız ver — POST /menu-api/menu/{id}/star. 0–5 arası (menu_stars CHECK ile aynı)."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

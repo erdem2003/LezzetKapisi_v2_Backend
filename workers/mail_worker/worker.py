@@ -19,12 +19,13 @@ import logging
 import socket
 
 from shared.consumer import StreamConsumer
+from shared.logging_setup import setup_logging
 from shared.event_bus import STREAM_MAIL, EVENT_MAIL_VERIFICATION, EVENT_MAIL_WELCOME
 from workers.mail_worker import auth_client, mailer
 from workers.mail_worker.auth_client import CredentialNotFound
 from workers.mail_worker.config import settings
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging("mail-worker")   # F4: JSON log; is'in request_id'si consumer tarafindan set edilir
 log = logging.getLogger("mail-worker")
 
 GROUP = "cg-mail"

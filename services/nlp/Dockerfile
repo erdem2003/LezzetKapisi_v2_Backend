@@ -49,6 +49,7 @@ BertTokenizer.from_pretrained('dbmdz/bert-base-turkish-cased')"
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONIOENCODING=utf-8 \
     PYTHONPATH=/app \
     PATH="/opt/venv/bin:$PATH" \
     HF_HOME=/opt/hf \

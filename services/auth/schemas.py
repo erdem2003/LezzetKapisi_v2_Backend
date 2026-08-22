@@ -65,3 +65,9 @@ class InternalCredentialResponse(BaseModel):
     id: str
     email: EmailStr
     role: str
+
+
+class DeleteAccountRequest(BaseModel):
+    """#18 — hesap silme. Access token'a EK OLARAK şifre istenir: geri dönüşü olmayan
+    işlem, ele geçirilmiş bir oturumla yapılamamalı."""
+    password: str = Field(min_length=1, max_length=200)

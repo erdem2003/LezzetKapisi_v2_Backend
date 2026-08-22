@@ -1,0 +1,79 @@
+# =============================================================================
+# #F6 — Otomatik ölçekleme (HPA)
+# =============================================================================
+# İKİ FARKLI ÖLÇEK SORUSU, İKİ FARKLI SİNYAL:
+#
+#   Servisler (HTTP)  → CPU. İstek geldikçe CPU artar; klasik ve doğru sinyal.
+#   Worker'lar (kuyruk) → CPU YANLIŞ SİNYALDİR. Worker'ın işi çoğunlukla BEKLEMEK
+#     (HTTP yanıtı, BERT çıkarımı, SMTP). 10.000 iş birikmiş olabilir ama CPU %5
+#     görünür → HPA ölçeklemez, kuyruk büyümeye devam eder.
+#     Doğru sinyal KUYRUK DERİNLİĞİDİR: XLEN stream:*.
+#
+# KUYRUK DERİNLİĞİ NEREDEN GELİR: #41 (Prometheus + Grafana, faz4.md) bu metriği
+# dışa verir; prometheus-adapter onu Kubernetes'in "external metric" API'sine
+# taşır ve HPA aşağıdaki gibi okuyabilir. **#41 yapılmadan worker HPA'sı
+# çalışmaz** — bu yüzden aşağıda worker HPA'sı YORUM SATIRINDA duruyor:
+# çalışmayan bir manifest'i "yapıldı" diye bırakmak, olmayan bir yeteneği
+# varmış gibi göstermek olurdu.
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: business, namespace: lezzet}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: business}
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: menu, namespace: lezzet}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: menu}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: gateway, namespace: lezzet}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: gateway}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}
+---
+# --- Worker HPA — #41 (kuyruk derinliği metriği) yapıldığında AÇILACAK -------
+# apiVersion: autoscaling/v2
+# kind: HorizontalPodAutoscaler
+# metadata: {name: nlp-worker, namespace: lezzet}
+# spec:
+#   scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: nlp-worker}
+#   minReplicas: 1
+#   maxReplicas: 6
+#   metrics:
+#     - type: External
+#       external:
+#         metric:
+#           name: redis_stream_length          # #41'in dışa verdiği metrik
+#           selector: {matchLabels: {stream: "stream:comment"}}
+#         target:
+#           type: AverageValue
+#           averageValue: "50"                 # replika başına ~50 bekleyen iş
+#   behavior:
+#     scaleDown:
+#       # Kuyruk boşalır boşalmaz küçülmek, kısa bir sessizlikte replikayı öldürüp
+#       # sonraki dalgada soğuk başlangıç yaşatır. 5 dk sabır iyi bir denge.
+#       stabilizationWindowSeconds: 300

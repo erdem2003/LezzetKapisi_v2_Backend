@@ -17,7 +17,11 @@ DİĞER SERVİSLERDEN İKİ FARKI VAR:
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+
+from shared.logging_setup import install_request_id, setup_logging
 from fastapi.responses import JSONResponse
+
+from shared import cache
 
 from services.chatbot import db
 from services.chatbot.config import settings
@@ -28,12 +32,22 @@ from services.chatbot.routers.chatbot import router as chatbot_router
 async def lifespan(app: FastAPI):
     # --- açılış: iki salt okunur havuzu da trafik gelmeden hazırla ---
     await db.init_pools()
+    # #15 — üretilen yorum özeti Cache Redis'e yazılır; Business servisi AYNI anahtarı okur
+    # (summary:business:{id}). İki servis arasındaki tek bağ bu anahtar — senkron çağrı yok.
+    await cache.init_cache(settings.redis_cache_url)
     yield
     # --- kapanış ---
+    await cache.close_cache()
     await db.close_pools()
 
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("chatbot")
+
 app = FastAPI(title="Chatbot Service", lifespan=lifespan)
+install_request_id(app, "chatbot")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 
 @app.get("/health")

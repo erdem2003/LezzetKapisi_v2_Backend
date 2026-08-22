@@ -11,10 +11,18 @@ Google Cloud Storage'a yükleyip URL döner. DB YOK — durum bilgisi tutmaz (st
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from shared.logging_setup import install_request_id, setup_logging
+
 from services.media import gcs
 from services.media.routers.media import router as media_router
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("media")
+
 app = FastAPI(title="Media Service")
+install_request_id(app, "media")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 
 @app.get("/health")

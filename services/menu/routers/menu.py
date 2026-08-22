@@ -14,6 +14,7 @@ ilgili işletmenin menü cache'i SİLİNİR (invalidasyon). Oynak menu_stats CAC
 """
 
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
@@ -22,6 +23,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from shared import cache, event_bus
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.internal_auth import internal_headers, require_internal_token
+from shared.kvkk import ANONIM_KULLANICI
+from shared.ratelimit import rate_limit
 
 from services.menu.config import settings
 from services.menu.db import get_pool
@@ -30,15 +33,29 @@ from services.menu.schemas import (
     ClassifyRequest,
     CommentCreate,
     CommentOut,
+    CommentVoteRequest,
     FoodCategoryOut,
     MenuItemCreate,
     MenuItemOut,
     MenuItemUpdate,
     MyPricePerformanceOut,
     MyStarOut,
+    PriceChangeOut,
+    PriceIndexOut,
     PricePerformanceRequest,
+    ReportCreate,
+    ResolveReportRequest,
     StarRequest,
 )
+
+# --- #4 — hesap bazlı hız sınırları (business servisindekilerle aynı gerekçe) ---
+# Menü tarafındaki yazma uçlarında rol kısıtı da vardır: yıldız / fiyat-performans /
+# yorum YALNIZCA müşteri (role=user) tarafından verilir — işletme kendi menüsünü
+# puanlayamaz. Rol kontrolü limitle AYNI dependency'de: uçta tek kimlik parametresi
+# kalsın, biri unutulup yetki sessizce düşmesin.
+YORUM_LIMITI = rate_limit("comment", limit=5, window_s=300, role="user")
+OY_LIMITI = rate_limit("star", limit=30, window_s=300, role="user")
+BILDIRIM_LIMITI = rate_limit("report", limit=10, window_s=3600)   # bildirmek herkesin hakkı
 
 router = APIRouter(prefix="/menu-api", tags=["menu"])
 logger = logging.getLogger("menu")
@@ -48,6 +65,10 @@ _MENU_TTL = 24 * 60 * 60          # menü listesi: write'ta invalidate ediliyor,
 _ITEM_TTL = 24 * 60 * 60          # tek öğe detayı: menü ile aynı (statik veri)
 _FOODCAT_TTL = 7 * 24 * 60 * 60   # kategoriler: neredeyse hiç değişmez (statik)
 _FOODCAT_KEY = "menu:food-categories"
+# #32 — haftalık F/P şampiyonları. TTL bir emniyet supabı; asıl tazeleme OLAY GÜDÜMLÜ
+# (yeni F/P oyu → Rating Worker → internal recompute → _fp_cache_dusur()).
+_FP_TTL = 60 * 60
+_FP_KEYSET = "leaderboard:fp:keys"
 
 
 def _menu_key(business_id: str) -> str:
@@ -67,7 +88,29 @@ _STAT_FIELDS = (
     "average_star", "count_star",
     "average_price_performance", "count_price_performance", "count_command",
     "menu_statistic",
+    # #49 — doğrulanmış ikizler; _guven_bindir hangisinin gösterileceğine karar verir
+    "average_star_verified", "count_star_verified",
+    "average_price_performance_verified", "count_price_performance_verified",
+    "count_command_verified",
 )
+
+
+def _guven_bindir(d: dict) -> dict:
+    """#49 — Yemek için HANGİ puanın gösterileceği. business tarafındaki ikizinin aynısı;
+    eşik de aynı env'den (TRUST_MIN_VERIFIED) okunur ki iki ekran farklı kural uygulamasın."""
+    if d.get("count_star_verified", 0) >= settings.trust_min_verified:
+        d["display_star"] = d.get("average_star_verified", 0)
+        d["display_star_count"] = d.get("count_star_verified", 0)
+        d["display_star_source"] = "verified"
+    elif d.get("count_star", 0) > 0:
+        d["display_star"] = d.get("average_star", 0)
+        d["display_star_count"] = d.get("count_star", 0)
+        d["display_star_source"] = "unverified"
+    else:
+        d["display_star"] = None
+        d["display_star_count"] = 0
+        d["display_star_source"] = "none"
+    return d
 
 
 async def _attach_stats(pool, items: list[dict]) -> list[dict]:
@@ -82,6 +125,7 @@ async def _attach_stats(pool, items: list[dict]) -> list[dict]:
         if s is not None:
             for f in _STAT_FIELDS:
                 it[f] = s[f]
+        _guven_bindir(it)
     return items
 
 
@@ -143,15 +187,99 @@ async def list_menu(
 # ---------------------------------------------------------------------------
 # curated (ana sayfa menü rafları)   — /menu/{id}'DEN ÖNCE tanımlı olmalı
 # ---------------------------------------------------------------------------
-async def _business_ids_for_city(city: str) -> "list[UUID] | None":
-    """Şehir aggregator'ı: business servisine 'bu ildeki id'ler' diye sorar. Hata → None DEĞİL,
-    çağıran 'boş liste' anlamalı → burada [] dönüp router boş yanıt verir. İl işletmesizse [] döner."""
+async def _business_ids_for_city(city: str, district: "str | None" = None) -> "list[UUID] | None":
+    """Şehir aggregator'ı: business servisine 'bu ildeki (ve ilçedeki) id'ler' diye sorar.
+
+    Menü ile işletme AYRI veritabanlarında; menünün şehri/ilçesi işletmeden gelir.
+    Cross-DB join yerine id listesi taşınır — projedeki tek bölge birleştirme deseni budur
+    (#24 ve #32 de bunu kullanır)."""
     url = f"{settings.business_service_url}/business-api/internal/business-ids"
+    params = {"city": city}
+    if district:
+        params["district"] = district
     async with httpx.AsyncClient(timeout=5) as client:
         # internal uç → paylaşılan token başlığı zorunlu (shared/internal_auth.py)
-        resp = await client.get(url, params={"city": city}, headers=internal_headers())
+        resp = await client.get(url, params=params, headers=internal_headers())
         resp.raise_for_status()
         return [UUID(i) for i in resp.json()]
+
+
+async def _business_ids_nearby(lat: float, lng: float, radius_m: int) -> "list[UUID]":
+    """#17 — konum aggregator'ı: yakındaki işletme id'leri (konum business_db'de)."""
+    url = f"{settings.business_service_url}/business-api/internal/business-ids-nearby"
+    async with httpx.AsyncClient(timeout=5) as client:
+        resp = await client.get(
+            url, params={"lat": lat, "lng": lng, "radius_m": radius_m},
+            headers=internal_headers(),
+        )
+        resp.raise_for_status()
+        return [UUID(i) for i in resp.json()]
+
+
+# #49 — KADEME KÖPRÜSÜ. Menu servisi konuma erişemez (database-per-service);
+# "bu kullanıcının bu işletmede aktif ziyareti var mı" sorusunu business servisi yanıtlar.
+_CHECKIN_TTL = 60   # saniye — yalnız POZİTİF yanıt cache'lenir (aşağıdaki nota bak)
+
+
+async def _active_check_in(user_id: str, business_id: str) -> "dict | None":
+    """Kullanıcının bu işletmedeki aktif ziyareti (yoksa None).
+
+    Boolean değil KİMLİK döner: kota (#49) check_in_id üzerinden sayılıyor ve
+    "bu yorumu hangi ziyaret yetkilendirdi" denetim izi ancak id ile mümkün.
+
+    ⚠️ HATA DAVRANIŞI — bu fonksiyon EXCEPTION FIRLATIR, sessizce None dönmez.
+    Çağıran uç onu yakalar, oyu/yorumu YİNE KAYDEDER ama kademe 0 yazar. İkisi farklı
+    karar ve ayrımı bilerek yapıyoruz:
+      · yazma      → FAIL-OPEN  : bir servisin kesintisi, kullanıcının yazdığı içeriği
+                                   kaybetmeyi haklı çıkarmaz
+      · doğrulama  → FAIL-CLOSED: doğrulama bir AYRICALIK İDDİASIDIR. Fail-open olsaydı
+                                   saldırı tarifi hazırdı: "internal ucu tıka → her şey
+                                   otomatik doğrulanır". Kalkanı devre dışı bırakmanın
+                                   yolu, kalkanı zorlamak olamaz.
+
+    CACHE: pozitif yanıt 60 sn tutulur — bir ziyaretle 5 menü öğesi puanlanırken 5 değil
+    1 HTTP çağrısı olur. OLUMSUZ yanıt bilerek cache'lenmez: check-in yapıp hemen puan
+    veren kullanıcı 60 saniye boyunca "hayır" görmesin.
+    """
+    key = f"checkin:{user_id}:{business_id}"
+    hit = await cache.get_json(key)
+    if hit is not None:
+        return hit
+    url = f"{settings.business_service_url}/business-api/internal/active-check-in"
+    async with httpx.AsyncClient(timeout=3) as client:
+        resp = await client.get(
+            url, params={"user_id": user_id, "business_id": business_id},
+            headers=internal_headers(),
+        )
+        resp.raise_for_status()
+    data = resp.json()
+    if not data.get("active"):
+        return None
+    await cache.set_json(key, data, _CHECKIN_TTL)
+    return data
+
+
+async def _kademe_coz(user_id: str, menu_id, item: dict) -> "tuple[int, object]":
+    """Bir menü oyu/yorumu için (kademe, check_in_id) döndürür — kota kontrolüyle birlikte.
+
+    Üç aşama: (1) aktif ziyaret var mı, (2) kota dolu mu, (3) hata olursa kademe 0.
+    Hiçbir aşamada kullanıcının yazma hakkı elinden alınmaz."""
+    try:
+        ci = await _active_check_in(user_id, str(item["business_id"]))
+    except Exception as e:
+        logger.warning("check-in sorgulanamadi (oy dogrulanmadan kaydedilecek): %s", e)
+        return 0, None
+    if ci is None:
+        return 0, None
+
+    # #49 KOTA: tek ziyaretle tüm menüyü puanlamayı keser. Bir masada 5 çeşitten
+    # fazla yenmez. Kota dolsa bile oy KAYDEDİLİR, yalnızca doğrulanmaz.
+    kullanilan = await menu_repo.checkin_menu_slots(get_pool(), UUID(ci["check_in_id"]))
+    if str(menu_id) not in kullanilan and len(kullanilan) >= settings.checkin_menu_quota:
+        logger.info("check-in kotasi doldu (%d oge); oy dogrulanmadan kaydedilecek",
+                    len(kullanilan))
+        return 0, None
+    return int(ci.get("level", 1)), UUID(ci["check_in_id"])
 
 
 @router.get("/menu/curated", response_model=list[MenuItemOut])
@@ -176,6 +304,320 @@ async def curated_menu(
             return []                              # o ilde işletme yok → boş raf
     rows = await menu_repo.curated(pool, kind, business_ids, limit)
     return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
+# #2 — yorum faydalılık oyu (KENDİ yorumuna oy YASAK)
+# ---------------------------------------------------------------------------
+@router.put("/comments/{comment_id}/vote", status_code=204)
+async def vote_menu_comment(
+    comment_id: UUID,
+    body: CommentVoteRequest,
+    user: CurrentUser = Depends(OY_LIMITI),
+):
+    """Yorumu faydalı (+1) / faydasız (-1) işaretler; vote=0 → oyu geri çeker."""
+    pool = get_pool()
+    row = await menu_repo.get_comment(pool, comment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Yorum bulunamadı.")
+    if str(row["sender_id"]) == user.user_id:
+        raise HTTPException(status_code=403, detail="Kendi yorumuna oy veremezsin.")
+
+    if body.vote == 0:
+        await menu_repo.delete_comment_vote(pool, comment_id, UUID(user.user_id))
+    else:
+        await menu_repo.upsert_comment_vote(pool, comment_id, UUID(user.user_id), body.vote)
+
+
+# ---------------------------------------------------------------------------
+# #3 — yorumu bildir
+# ---------------------------------------------------------------------------
+@router.post("/comments/{comment_id}/report", status_code=204)
+async def report_menu_comment(
+    comment_id: UUID,
+    body: ReportCreate,
+    user: CurrentUser = Depends(BILDIRIM_LIMITI),
+):
+    """Yorumu bildirir. Aynı kullanıcı ikinci kez bildirirse yine 204 (idempotent), sayaç artmaz."""
+    pool = get_pool()
+    if await menu_repo.get_comment(pool, comment_id) is None:
+        raise HTTPException(status_code=404, detail="Yorum bulunamadı.")
+    await menu_repo.add_report(pool, comment_id, UUID(user.user_id), body.reason)
+
+
+# ---------------------------------------------------------------------------
+# #24 — zam takibi: bir öğenin fiyat değişimi
+# ---------------------------------------------------------------------------
+@router.get("/menu/{menu_id}/price-history", response_model=PriceChangeOut)
+async def menu_price_change(
+    menu_id: UUID,
+    days: int = Query(90, ge=1, le=730, description="Kaç günlük pencere (varsayılan 3 ay)"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Bu ürün son `days` günde ne kadar zamlandı?
+
+    change_pct None → o pencerede kayıt yok; mobil "zam bilgisi yok" der, UYDURMAZ.
+    Fiyatın DÜŞTÜĞÜ de görünür (negatif yüzde) — endeks tek yönlü değil."""
+    pool = get_pool()
+    if await menu_repo.get_menu_item(pool, menu_id) is None:
+        raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
+
+    row = await menu_repo.price_change(pool, menu_id, days)
+    eski = row["eski_fiyat"] if row else None
+    guncel = row["guncel_fiyat"] if row else None
+    yuzde = None
+    if eski and guncel is not None and eski > 0:
+        yuzde = round(((guncel - eski) / eski) * 100, 1)
+    return PriceChangeOut(
+        menu_id=menu_id, days=days, old_price=eski, current_price=guncel,
+        change_pct=yuzde, change_count=(row["degisim_adet"] if row else 0),
+    )
+
+
+# ---------------------------------------------------------------------------
+# #24 — bölgesel fiyat endeksi ("Çankaya'da Adana dürüm ortalaması 185 ₺")
+# ---------------------------------------------------------------------------
+@router.get("/price-index", response_model=PriceIndexOut)
+async def price_index(
+    category_id: int = Query(ge=1, description="food_categories.food_id (YOLO kategorisi)"),
+    city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
+    district: str | None = Query(None, max_length=80, description="İlçe adı (city ile birlikte)"),
+    menu_id: UUID | None = Query(None, description="Verilirse bu öğenin endekse göre farkı da döner"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Bir kategorideki fiyatların bölgesel ortalaması + medyanı.
+
+    ⚠️ İlçe bilgisi business_db'de, fiyat menu_db'de → CROSS-DB JOIN YOK. Şehir/ilçe
+    verilirse önce Business servisinin internal ucundan o bölgedeki işletme id'leri
+    alınır (curated'daki aggregator deseninin aynısı), sorgu o kümeyle sınırlanır."""
+    pool = get_pool()
+    business_ids: "list[UUID] | None" = None
+    if city:
+        try:
+            business_ids = await _business_ids_for_city(city, district)
+        except Exception as e:
+            logger.warning("business-ids alınamadı (city=%s district=%s): %s", city, district, e)
+            raise HTTPException(status_code=503, detail="Bölge bilgisi şu an alınamıyor.")
+        if not business_ids:
+            return PriceIndexOut(category_id=category_id, city=city, district=district, count=0)
+
+    row = await menu_repo.regional_price_index(pool, [category_id], business_ids)
+    adet = int(row["adet"]) if row else 0
+    if adet == 0:
+        return PriceIndexOut(category_id=category_id, city=city, district=district, count=0)
+
+    sonuc = PriceIndexOut(
+        category_id=category_id, city=city, district=district, count=adet,
+        average_price=round(row["ortalama"], 2),
+        median_price=round(row["medyan"], 2),
+        min_price=row["en_dusuk"], max_price=row["en_yuksek"],
+    )
+    if menu_id is not None:
+        item = await menu_repo.get_menu_item(pool, menu_id)
+        if item is not None and sonuc.average_price:
+            sonuc.item_price = item["food_price"]
+            sonuc.item_diff_pct = round(
+                ((item["food_price"] - sonuc.average_price) / sonuc.average_price) * 100, 1
+            )
+    return sonuc
+
+
+# ---------------------------------------------------------------------------
+# #32 — Haftalık fiyat/performans şampiyonları (CACHE'li; cronjob YOK)
+# ---------------------------------------------------------------------------
+def _fp_key(city: str | None) -> str:
+    """leaderboard:fp:{şehir}:{yıl-hafta} — hafta anahtarın PARÇASI.
+
+    Neden: liste "bu haftanın listesi"dir; hafta değişince eski anahtar kendiliğinden
+    kullanılmaz olur ve TTL ile düşer. Zamanlayıcıya (cron) gerek kalmaz."""
+    yil, hafta, _ = datetime.now(timezone.utc).isocalendar()
+    return f"leaderboard:fp:{city or 'all'}:{yil}-{hafta:02d}"
+
+
+@router.get("/menu/champions", response_model=list[MenuItemOut])
+async def fp_champions(
+    city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
+    limit: int = Query(10, ge=1, le=30),
+    max_price: float | None = Query(None, ge=0, description="Üst fiyat sınırı (ör. 80 ₺ altı öğle yemeği)"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Bu haftanın en iyi fiyat/performanslı yemekleri.
+
+    Liste CACHE'ten gelir; yeni bir F/P oyu geldiğinde Rating Worker menu_stats'ı
+    yeniden hesaplatır ve o sırada bu cache DÜŞÜRÜLÜR (internal recompute ucunda).
+    Yani liste OLAY GÜDÜMLÜ tazelenir — listeyi üreten hiçbir zamanlayıcı yok.
+
+    max_price verilirse cache atlanır (kişiye özel süzgeç; ortak listeyi kirletmemeli)."""
+    pool = get_pool()
+    if max_price is None:
+        cached = await cache.get_json(_fp_key(city))
+        if cached is not None:
+            return await _attach_stats(pool, cached)
+
+    business_ids: "list[UUID] | None" = None
+    if city:
+        try:
+            business_ids = await _business_ids_for_city(city)
+        except Exception as e:
+            logger.warning("business-ids alınamadı (city=%s): %s", city, e)
+            return []
+        if not business_ids:
+            return []
+
+    rows = await menu_repo.fp_champions(pool, business_ids, limit, max_price)
+    data = [_to_json(r) for r in rows]
+    if max_price is None:
+        await cache.set_json(_fp_key(city), data, _FP_TTL)
+        await _fp_key_kaydet(_fp_key(city))
+    return await _attach_stats(pool, data)
+
+
+async def _fp_key_kaydet(key: str) -> None:
+    """Üretilen şampiyon anahtarını bir Redis SET'inde tutar.
+
+    Neden: invalidasyon anında hangi şehirler için liste üretildiğini bilmiyoruz.
+    KEYS/SCAN ile desen taraması yerine üretilen anahtarları biriktiriyoruz —
+    silme anında tek SMEMBERS + DEL yetiyor (O(n), tarama yok)."""
+    client = cache.get_cache()
+    if client is None:
+        return
+    try:
+        await client.sadd(_FP_KEYSET, key)
+        await client.expire(_FP_KEYSET, _FP_TTL * 2)
+    except Exception as e:
+        logger.warning("şampiyon anahtar kümesi güncellenemedi: %s", e)
+
+
+async def _fp_cache_dusur() -> None:
+    """Şampiyon listelerinin cache'ini düşürür (yeni F/P oyu işlendiğinde çağrılır)."""
+    client = cache.get_cache()
+    if client is None:
+        return
+    try:
+        keys = await client.smembers(_FP_KEYSET)
+        if keys:
+            await client.delete(*keys)
+        await client.delete(_FP_KEYSET)
+    except Exception as e:
+        logger.warning("şampiyon cache düşürülemedi: %s", e)
+
+
+# ---------------------------------------------------------------------------
+# #17 — Fotoğrafla arama: YOLO kategorisi + yakındaki işletmeler
+# ---------------------------------------------------------------------------
+@router.get("/menu/by-category", response_model=list[MenuItemOut])
+async def menu_by_category(
+    category_id: int = Query(ge=1, description="YOLO'nun bulduğu kategori (food_categories.food_id)"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lng: float | None = Query(None, ge=-180, le=180),
+    radius_m: int = Query(5000, ge=1, le=200000),
+    limit: int = Query(20, ge=1, le=50),
+    max_price: float | None = Query(None, ge=0),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """"Bu fotoğraftaki yemek nerede iyi yapılıyor?" — YOLO çıktısını ürüne bağlayan uç.
+
+    Akış: mobil fotoğrafı /food-classification'a gönderir → kategori id → burası.
+    lat/lng verilirse önce Business servisinin `internal/business-ids-nearby` ucundan
+    yakındaki işletmeler alınır (konum orada, kategori burada → cross-DB join YOK),
+    sonuç o kümeyle sınırlanır ve PUANA göre sıralanır.
+
+    Konum verilmezse ülke geneli sonuç döner (izin vermeyen kullanıcı boş ekran görmez)."""
+    pool = get_pool()
+    business_ids: "list[UUID] | None" = None
+    if lat is not None and lng is not None:
+        try:
+            business_ids = await _business_ids_nearby(lat, lng, radius_m)
+        except Exception as e:
+            logger.warning("nearby business-ids alınamadı: %s", e)
+            business_ids = None            # konum çözülemedi → ülke geneline düş (boş ekran değil)
+        if business_ids is not None and not business_ids:
+            return []
+
+    rows = await menu_repo.by_category(pool, category_id, business_ids, limit, max_price)
+    return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
+# #5 — Toplu okuma (favori listesi için)
+# ---------------------------------------------------------------------------
+@router.get("/menu/batch", response_model=list[MenuItemOut])
+async def menu_batch(
+    ids: str = Query(description="Virgülle ayrılmış menü id'leri (en fazla 50)"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Verilen id'lerin menü öğelerini TEK sorguda döner (favori listesinin N+1 çözümü)."""
+    parcalar = [p.strip() for p in ids.split(",") if p.strip()]
+    if not parcalar:
+        return []
+    if len(parcalar) > 50:
+        raise HTTPException(status_code=422, detail="En fazla 50 id gönderilebilir.")
+    try:
+        uuidler = [UUID(p) for p in parcalar]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="id listesi geçersiz.")
+
+    pool = get_pool()
+    rows = await menu_repo.by_ids(pool, uuidler)
+    return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
+# internal — #3: moderasyon kuyruğu
+# ---------------------------------------------------------------------------
+@router.get("/internal/reports", dependencies=[Depends(require_internal_token)])
+async def internal_list_menu_reports(
+    status: str = Query("pending", pattern="^(pending|reviewed|removed)$"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    """İÇ UÇ — menü yorumu bildirim kuyruğu."""
+    rows = await menu_repo.list_reports(get_pool(), status, limit, offset)
+    return [
+        {
+            "report_id": str(r["report_id"]),
+            "comment_id": str(r["comment_id"]),
+            "reporter_id": str(r["reporter_id"]),
+            "menu_id": str(r["menu_id"]),
+            "sender_id": str(r["sender_id"]),
+            "reason": r["reason"],
+            "status": r["status"],
+            "comment": r["comment"],
+            "comment_status": r["comment_status"],
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.post(
+    "/internal/reports/{report_id}/resolve",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_resolve_menu_report(report_id: UUID, body: ResolveReportRequest):
+    """İÇ UÇ — moderasyon kararı ('reviewed' | 'removed'). İdempotent."""
+    await menu_repo.resolve_report(get_pool(), report_id, body.status)
+
+
+# ---------------------------------------------------------------------------
+# internal — #18: hesap silindiğinde menü tarafını temizle (Account Worker çağırır)
+# ---------------------------------------------------------------------------
+@router.delete(
+    "/internal/menu/by-owner/{sub_id}",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_delete_menu_by_owner(sub_id: UUID):
+    """İÇ UÇ — KVKK silme akışının menu_db ayağı. İDEMPOTENT: kayıt yoksa da 204.
+
+    İşletmenin menüsü silinir; kullanıcının oyları silinir, yorumları anonimleştirilir.
+    Silinen öğelerin ve işletmenin menü cache'i de düşürülür."""
+    pool = get_pool()
+    silinenler = await menu_repo.delete_menu_data(pool, sub_id, ANONIM_KULLANICI)
+    anahtarlar = [_menu_key(str(sub_id))] + [_item_key(str(m)) for m in silinenler]
+    await cache.delete(*anahtarlar)
+    await _fp_cache_dusur()      # şampiyon listesinde silinen öğe kalmasın
 
 
 # ---------------------------------------------------------------------------
@@ -228,7 +670,10 @@ async def update_menu_item(
         raise HTTPException(status_code=422, detail="Fotoğraf zorunlu.")
     if not merged["category_ids"]:
         raise HTTPException(status_code=422, detail="Fotoğrafta tanınabilir bir yemek olmalı (en az bir kategori).")
-    row = await menu_repo.update_menu_item(pool, menu_id, **merged)
+    # #24: fiyat değiştiyse price_history'ye satır düşer (aynı transaction, repo içinde).
+    row = await menu_repo.update_menu_item(
+        pool, menu_id, **merged, old_price=current["food_price"],
+    )
     await cache.delete(_menu_key(user.user_id), _item_key(str(menu_id)))   # liste + öğe cache'i
     return (await _attach_stats(pool, [dict(row)]))[0]   # mevcut istatistikleri de yansıt
 
@@ -257,20 +702,26 @@ async def delete_menu_item(
 # ---------------------------------------------------------------------------
 # star (yemeğe yıldız — USER)   — ortalama SENKRON hesaplanmaz (event → Rating Worker)
 # ---------------------------------------------------------------------------
-@router.post("/menu/{menu_id}/star", status_code=204)
+@router.post("/menu/{menu_id}/star")
 async def rate_menu_item(
     menu_id: UUID,
     body: StarRequest,
-    user: CurrentUser = Depends(require_role("user")),
+    user: CurrentUser = Depends(OY_LIMITI),   # #4: hız sınırı + rol kısıtı (yalnız müşteri)
 ):
     """Kullanıcı bir yemeğe yıldız verir (0–5). Kullanıcı başına TEK oy (upsert).
     Ortalama burada hesaplanmaz: menu_stars'a yazılır + stream:star'a event bırakılır →
     Rating Worker menu_stats'ı yeniden hesaplar. menu_items cache'i ETKİLENMEZ (oynak veri ayrı)."""
     pool = get_pool()
-    if await menu_repo.get_menu_item(pool, menu_id) is None:
+    item = await menu_repo.get_menu_item(pool, menu_id)
+    if item is None:
         raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
 
-    await menu_repo.upsert_star(pool, menu_id, UUID(user.user_id), body.star_value)
+    # #49 — kademe business servisinden gelir; ulaşılamazsa 0 (fail-closed rozette)
+    kademe, check_in_id = await _kademe_coz(user.user_id, menu_id, item)
+    kademe = await menu_repo.upsert_star(
+        pool, menu_id, UUID(user.user_id), body.star_value,
+        level=kademe, check_in_id=check_in_id,
+    )
 
     # Event: {source, target_id} — değeri TAŞIMAZ; worker sahibinden yeniden hesaplar (best-effort).
     try:
@@ -285,6 +736,10 @@ async def rate_menu_item(
 # ---------------------------------------------------------------------------
 # my-star (kullanıcının BU yemeğe verdiği oy)
 # ---------------------------------------------------------------------------
+
+    return {"verification_level": kademe}
+
+
 @router.get("/menu/{menu_id}/my-star", response_model=MyStarOut)
 async def get_my_star(menu_id: UUID, user: CurrentUser = Depends(get_current_user)):
     """Kullanıcının bu yemeğe verdiği yıldız (yoksa star_value=null). Mobil, sayfayı açınca önceki
@@ -296,20 +751,27 @@ async def get_my_star(menu_id: UUID, user: CurrentUser = Depends(get_current_use
 # ---------------------------------------------------------------------------
 # price-performance (yemeğe fiyat/performans — USER)   — ortalama SENKRON hesaplanmaz (event → Rating Worker)
 # ---------------------------------------------------------------------------
-@router.post("/menu/{menu_id}/price-performance", status_code=204)
+@router.post("/menu/{menu_id}/price-performance")
 async def rate_price_performance(
     menu_id: UUID,
     body: PricePerformanceRequest,
-    user: CurrentUser = Depends(require_role("user")),
+    user: CurrentUser = Depends(OY_LIMITI),   # #4: hız sınırı + rol kısıtı (yalnız müşteri)
 ):
     """Kullanıcı bir yemeğe fiyat/performans verir (0–10). Kullanıcı başına TEK oy (upsert).
     Ortalama burada hesaplanmaz: price_performance'a yazılır + stream:price'a event bırakılır →
     Rating Worker menu_stats'ı yeniden hesaplar (yıldız ile aynı akış)."""
     pool = get_pool()
-    if await menu_repo.get_menu_item(pool, menu_id) is None:
+    item = await menu_repo.get_menu_item(pool, menu_id)
+    if item is None:
         raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
 
-    await menu_repo.upsert_price_performance(pool, menu_id, UUID(user.user_id), body.price_performance_value)
+    # #49 — F/P de korunuyor: "ucuz ama kötü" iddiası da manipülasyona açık ve
+    # #24 bölgesel fiyat endeksini besliyor.
+    kademe, check_in_id = await _kademe_coz(user.user_id, menu_id, item)
+    kademe = await menu_repo.upsert_price_performance(
+        pool, menu_id, UUID(user.user_id), body.price_performance_value,
+        level=kademe, check_in_id=check_in_id,
+    )
 
     # Event: {source, target_id} — yıldızla AYNI şablon; worker sahibinden yeniden hesaplar (best-effort).
     try:
@@ -324,6 +786,10 @@ async def rate_price_performance(
 # ---------------------------------------------------------------------------
 # my-price-performance (kullanıcının BU yemeğe verdiği fiyat/perf oyu)
 # ---------------------------------------------------------------------------
+
+    return {"verification_level": kademe}
+
+
 @router.get("/menu/{menu_id}/my-price-performance", response_model=MyPricePerformanceOut)
 async def get_my_price_performance(menu_id: UUID, user: CurrentUser = Depends(get_current_user)):
     """Kullanıcının bu yemeğe verdiği fiyat/performans (yoksa null). Sayfa açılışında önceki oyu
@@ -339,16 +805,21 @@ async def get_my_price_performance(menu_id: UUID, user: CurrentUser = Depends(ge
 async def add_menu_comment(
     menu_id: UUID,
     body: CommentCreate,
-    user: CurrentUser = Depends(require_role("user")),
+    user: CurrentUser = Depends(YORUM_LIMITI),   # #4: hız sınırı + rol kısıtı (yalnız müşteri)
 ):
     """Yemeğe yorum yazar — YALNIZCA müşteri (rol: user); işletme yorum atamaz (403). Yıldız/fiyat-
     performansla aynı yetki. count_command (menu_stats) ANINDA +1 + stream:comment'e event bırakılır
     (NLP Worker sonra labels'ı doldurur; best-effort). Etiket/duygu burada HESAPLANMAZ."""
     pool = get_pool()
-    if await menu_repo.get_menu_item(pool, menu_id) is None:
+    item = await menu_repo.get_menu_item(pool, menu_id)
+    if item is None:
         raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
 
-    row = await menu_repo.add_comment(pool, menu_id, UUID(user.user_id), body.comment)
+    kademe, check_in_id = await _kademe_coz(user.user_id, menu_id, item)
+    row = await menu_repo.add_comment(
+        pool, menu_id, UUID(user.user_id), body.comment,
+        level=kademe, check_in_id=check_in_id,
+    )
 
     try:
         await event_bus.publish(
@@ -371,11 +842,15 @@ async def list_menu_comments(
     menu_id: UUID,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    sort: str = Query("new", pattern="^(new|helpful|trusted)$",
+                      description="new = en yeni · helpful = faydalı bulunan (#2)"),
     user: CurrentUser = Depends(get_current_user),
 ):
-    """Yemeğin yorumları (en yeni önce, sayfalı). Yazar adı/avatarı MOBİLDE User servisinden
-    sender_id ile çözülür (database-per-service — burada yalnızca sender_id döner)."""
-    rows = await menu_repo.list_comments(get_pool(), menu_id, limit, offset)
+    """Yemeğin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları.
+    Yazar adı/avatarı MOBİLDE User servisinden sender_id ile çözülür (database-per-service)."""
+    rows = await menu_repo.list_comments_v2(
+        get_pool(), menu_id, limit, offset, sort=sort, viewer_id=UUID(user.user_id),
+    )
     return [dict(r) for r in rows]
 
 
@@ -422,5 +897,10 @@ async def classify_menu_comment_internal(comment_id: UUID, body: ClassifyRequest
 async def recompute_menu_stats(menu_id: UUID):
     """İÇ UÇ — Rating/NLP Worker çağırır (Auth'un /auth/internal deseni gibi; gateway dışarı
     açmaz). menu_stats'ı kaynak tablolardan yeniden üretir. menu_stats cache'siz olduğu için
-    menu_items/menü listesi cache'i düşmez → business/menü cache'i oylardan etkilenmez."""
+    menu_items/menü listesi cache'i düşmez → business/menü cache'i oylardan etkilenmez.
+
+    #32: yeni oy istatistiği değiştirdiği için haftalık F/P şampiyon listesi BAYATLAMIŞ
+    olabilir → cache düşürülür. Liste böylece OLAY GÜDÜMLÜ tazelenir (bir sonraki isteyen
+    taze listeyi üretir); listeyi üreten hiçbir zamanlayıcı (cron) yok."""
     await menu_repo.recompute_stats(get_pool(), menu_id)
+    await _fp_cache_dusur()

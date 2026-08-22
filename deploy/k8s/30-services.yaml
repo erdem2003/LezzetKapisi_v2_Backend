@@ -1,0 +1,292 @@
+# =============================================================================
+# #F6 — 8 mikroservis: Deployment + ClusterIP Service
+# =============================================================================
+# ORTAK DESEN (hepsinde aynı, bilinçli):
+#   - Konteyner portu 8000 (imajlar böyle kurulu); Service de 8000 dinler.
+#   - ClusterIP: HİÇBİRİ dışarı açılmaz. Dış dünya yalnızca Ingress → gateway
+#     üzerinden girer (compose'daki "tek açık kapı" kuralının K8s karşılığı).
+#   - envFrom: ConfigMap (adresler) + Secret (anahtarlar). Pod spec'inde tek bir
+#     sır DEĞERİ yazmaz.
+#   - livenessProbe /health  → süreç yaşıyor mu (DB'ye bakmaz; DB düştü diye pod
+#     yeniden başlatılmamalı, bu sorunu çözmez).
+#   - readinessProbe /ready  → bağımlılıklar hazır mı (DB/ model). Hazır değilse
+#     Service bu pod'a trafik göndermez ama pod ÖLDÜRÜLMEZ.
+#   - runAsNonRoot: imajlar zaten uid 10001 `appuser` ile çalışıyor; burada
+#     zorunlu kılınıyor ki ileride bir imaj root'a dönerse dağıtım REDDETSİN.
+#
+# İMAJ ADLARI: `lezzet-*:latest` yerel/compose adlarıdır. GKE'de Artifact Registry
+# yolu kullanılır:  IMAGE_PREFIX=REGION-docker.pkg.dev/PROJE/lezzet
+# Dağıtım betiği bu öneki `sed` ile yerleştirir (bkz. deploy/k8s/README.md).
+---
+apiVersion: v1
+kind: Service
+metadata: {name: auth, namespace: lezzet}
+spec:
+  selector: {app: auth}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: auth, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: auth}}
+  template:
+    metadata: {labels: {app: auth}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: auth
+          image: lezzet-auth:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "100m", memory: "192Mi"}
+            limits: {memory: "512Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: user, namespace: lezzet}
+spec:
+  selector: {app: user}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: user, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: user}}
+  template:
+    metadata: {labels: {app: user}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: user
+          image: lezzet-user:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "100m", memory: "192Mi"}
+            limits: {memory: "512Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: business, namespace: lezzet}
+spec:
+  selector: {app: business}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: business, namespace: lezzet}
+spec:
+  # En çok okunan servis (ana akış, arama, nearby, detay) → daha fazla replika.
+  replicas: 3
+  selector: {matchLabels: {app: business}}
+  template:
+    metadata: {labels: {app: business}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: business
+          image: lezzet-business:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "200m", memory: "256Mi"}
+            limits: {memory: "768Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: menu, namespace: lezzet}
+spec:
+  selector: {app: menu}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: menu, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: menu}}
+  template:
+    metadata: {labels: {app: menu}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: menu
+          image: lezzet-menu:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "150m", memory: "256Mi"}
+            limits: {memory: "768Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: media, namespace: lezzet}
+spec:
+  selector: {app: media}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: media, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: media}}
+  template:
+    metadata: {labels: {app: media}}
+    spec:
+      # Workload Identity: GCS kimliği bu ServiceAccount üzerinden gelir.
+      # GOOGLE_APPLICATION_CREDENTIALS dosyası YOK → sızacak anahtar da yok.
+      serviceAccountName: lezzet-media
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: media
+          image: lezzet-media:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "100m", memory: "256Mi"}
+            limits: {memory: "768Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: nlp, namespace: lezzet}
+spec:
+  selector: {app: nlp}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nlp, namespace: lezzet}
+spec:
+  # Yalnızca NLP Worker çağırıyor (kullanıcı trafiği YOK) → tek replika yeter.
+  # Kuyruk birikirse önce worker, sonra bu ölçeklenir.
+  replicas: 1
+  selector: {matchLabels: {app: nlp}}
+  template:
+    metadata: {labels: {app: nlp}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: nlp
+          image: lezzet-nlp:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          # BERT belleğe yüklenene kadar hazır sayılmamalı → uzun startupProbe.
+          # failureThreshold*periodSeconds = 5 dk: model yüklemesi bunu aşarsa
+          # gerçekten bir sorun vardır.
+          startupProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 30}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 15}
+          resources:
+            # torch + BERT: bellek ister, CPU'da çalışır (GPU yok).
+            requests: {cpu: "500m", memory: "1.5Gi"}
+            limits: {memory: "3Gi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: food-classification, namespace: lezzet}
+spec:
+  selector: {app: food-classification}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: food-classification, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: food-classification}}
+  template:
+    metadata: {labels: {app: food-classification}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: food-classification
+          image: lezzet-yolo:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          startupProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 10
+            failureThreshold: 24
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 30}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 15}
+          resources:
+            requests: {cpu: "300m", memory: "1Gi"}
+            limits: {memory: "2Gi"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: chatbot, namespace: lezzet}
+spec:
+  selector: {app: chatbot}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: chatbot, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: chatbot}}
+  template:
+    metadata: {labels: {app: chatbot}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: chatbot
+          image: lezzet-chatbot:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          volumeMounts:
+            - {name: chroma, mountPath: /app/chroma, readOnly: true}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 30}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 15}
+          resources:
+            requests: {cpu: "150m", memory: "512Mi"}
+            limits: {memory: "1Gi"}
+      volumes:
+        # Chroma vektör deposu ÜRETİLEN veridir, imaja gömülmez (yeniden indeksleme
+        # imaj derlemesi gerektirmesin). readOnly: chatbot sorgular, yazmaz —
+        # indeksi `rag/build.py` üretir ve buraya bir Job ile kopyalanır.
+        - name: chroma
+          persistentVolumeClaim: {claimName: chatbot-chroma}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: chatbot-chroma, namespace: lezzet}
+spec:
+  accessModes: [ReadOnlyMany]
+  resources: {requests: {storage: 1Gi}}

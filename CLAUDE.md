@@ -34,7 +34,10 @@ ile değerlendirdiği bir platformdur. Bu repo, platformun **mikroservis backend
 - Mimari şema: `../LezzetKapisiv2Hafiza/mimari.md`
 - Veri modeli (PostgreSQL): `../LezzetKapisiv2Hafiza/veri_modeli.md`
 - Eski proje analizi: `../LezzetKapisiv2Hafiza/legacy_analiz.md`
-- Güncel durum & yol haritası: `../LezzetKapisiv2Hafiza/current_state.md`
+- **Merkez pano:** `../LezzetKapisiv2Hafiza/RAKIP_ANALIZI.md` — durum panosu, faz haritası, rakip matrisi, kapsam dışı kararlar
+- **Durum ve mimari kararlar:** `../LezzetKapisiv2Hafiza/DURUM.md` — şu an neredeyiz, tamamlananlar, verilmiş kararlar
+- **Madde ayrıntıları:** `../LezzetKapisiv2Hafiza/faz0.md` – `faz4.md` — ne, neden, nasıl, bitti sayılma ölçütü
+  (`faz0` teslim edilebilirlik · `faz1` pazarlıksız çekirdek · `faz2` farklılaşma · `faz3` parite · `faz4` mühendislik vitrini)
 
 ## Önerilen Repo Yapısı
 

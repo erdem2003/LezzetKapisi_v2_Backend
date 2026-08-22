@@ -1,77 +1,346 @@
-# LezzetKapisiv2 — LOCAL altyapı: PostgreSQL + iki Redis (cache / queue)
+# LezzetKapisiv2 — TÜM yığın: altyapı + 8 servis + 3 worker + gateway (#F1, #F2)
 #
-# Şimdilik SADECE veritabanı ve cache/queue ayakta; uygulama servisleri (auth,
-# business...) sonra eklenecek. Local geliştirme için; production'da bunlar GKE'de.
-#
-#   Başlat:   docker compose up -d
+#   Başlat:   docker compose up -d --build          (ÇEKİRDEK — ~1.2 GB RAM)
+#   + AI:     docker compose --profile ai up -d      (BERT + YOLO, ~4 GB daha)
+#   + Chef:   docker compose --profile chatbot up -d (~0.4 GB daha)
+#   Hepsi:    docker compose --profile ai --profile chatbot up -d
 #   Durum:    docker compose ps
-#   Loglar:   docker compose logs -f postgres
-#   Durdur:   docker compose down        (veriyi KORUR)
-#   Sıfırla:  docker compose down -v      (volume'ları da siler = TÜM veri gider)
+#   Loglar:   docker compose logs -f business
+#   Migrate:  docker compose run --rm migrate        (elle; up zaten çalıştırır)
+#   Durdur:   docker compose down                    (veriyi KORUR)
+#   Sıfırla:  docker compose down -v                 (volume'lar da gider = TÜM veri)
+#
+# TEK AÇIK KAPI: yalnızca gateway (8080) host'a bağlanır. Uygulama servislerinde
+# `ports:` YOKTUR → host'tan `curl localhost:8001` çalışmaz; internal uçlara
+# dışarıdan erişilemez (gateway'in regex kuralı + internal token'ın üstüne 3. katman).
+#
+# İSTİSNA — postgres/redis portları AÇIK bırakıldı: pytest ve host'ta uvicorn ile
+# geliştirme bunlara doğrudan bağlanıyor (tests/conftest.py → localhost:5433).
+# Bunlar altyapıdır, uygulama yüzeyi değil; prod'da (GKE) zaten Cloud SQL/Memorystore.
+#
+# ⚠️ PORT ÇAKIŞMASI: `kavramla` projesi 5433 ve 6379'u tutuyor. Önce onun
+# konteynerlerini durdur (docker stop kavramla_*), yoksa postgres/redis kalkmaz.
+#
+# ÇALIŞTIRMA PROFİLLERİ (RAM ve disk baskısı):
+#   Ağır servisler `profiles:` ile işaretli → profil İSTENMEDİKÇE HİÇ BAŞLAMAZLAR.
+#   Günlük mobil test (giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme)
+#   çekirdek yığınla çalışır.
+#
+#     `ai`      → nlp + nlp-worker + food-classification
+#                 Gerekli olduğu yerler: yorum etiketleri (#8/#27), fotoğrafla arama (#17)
+#     `chatbot` → chatbot
+#                 Gerekli olduğu yerler: Chef sekmesi (#F3), sesli yorum (#26)
+#
+#   ⚠️ nlp-worker NEDEN `ai` PROFİLİNDE: çekirdekte kalsaydı, NLP servisi kapalıyken
+#   yorum event'lerini işlemeye çalışır ve 5 denemede DLQ'ya atardı. Yani özellik
+#   "kapalı" değil "bozuk" olurdu — sessizce veri kaybı.
+#
+# BELLEK SINIRI: her servise `mem_limit`. Amaç, kaçan bir sürecin MAKİNEYİ değil
+# KENDİNİ öldürmesi. Sınırlar ölçüme değil ihtiyaca göre BOL tutuldu: OOM ile kapanan
+# bir servisin teşhisi, yavaş çalışan bir servisten çok daha zordur.
+#
+# ENV NEREDEN GELİYOR:
+#   env_file: .env        → sırlar ve ortak ayarlar (JWT_SECRET, SMTP, OPENAI_API_KEY...)
+#   environment:          → .env'i EZER; adresleri konteyner ağına çevirir
+#                           (localhost:5433 → postgres:5432, localhost:8002 → business:8000)
+#   Böylece .env HEM host'ta uvicorn ile geliştirme HEM compose için tek dosya kalır.
+
+# --- Konteyner ağındaki adresler (tüm servisler aynı seti alır) --------------
+# YAML "anchor": aşağıda `<<: *adresler` ile tekrar tekrar kullanılır.
+x-adresler: &adresler
+  # Veritabanları — host adı `postgres`, port 5432 (host eşlemesi 5433 DEĞİL).
+  AUTH_DB_URL: postgresql://lezzet:lezzet@postgres:5432/auth_db
+  USER_DB_URL: postgresql://lezzet:lezzet@postgres:5432/user_db
+  BUSINESS_DB_URL: postgresql://lezzet:lezzet@postgres:5432/business_db
+  MENU_DB_URL: postgresql://lezzet:lezzet@postgres:5432/menu_db
+  # Chatbot: SALT OKUNUR rol (chatbot_ro) — yetkisi Postgres seviyesinde kısıtlı.
+  CHATBOT_MENU_DB_URL: postgresql://chatbot_ro:chatbot_ro@postgres:5432/menu_db
+  CHATBOT_BUSINESS_DB_URL: postgresql://chatbot_ro:chatbot_ro@postgres:5432/business_db
+  # İki ayrı Redis: ikisi de KENDİ konteynerinde 6379 dinler (host eşlemesi farklıydı).
+  REDIS_CACHE_URL: redis://redis-cache:6379/0
+  REDIS_QUEUE_URL: redis://redis-queue:6379/0
+  # Servisler-arası HTTP — K8s Service DNS'ine birebir benzeyen compose DNS adları.
+  # HARDCODED IP YOK (v1'in hatası): adres değişirse yalnızca burası değişir.
+  AUTH_SERVICE_URL: http://auth:8000
+  USER_SERVICE_URL: http://user:8000
+  BUSINESS_SERVICE_URL: http://business:8000
+  # --- #46-#49 kademeli güven. Business ve Menu İKİSİ de okur (eşik ve kota ortak):
+  # iki ekranın farklı kural uygulaması kullanıcıyı şaşırtırdı.
+  # QR_SIGNING_SECRET .env'den gelir (sır — buraya YAZILMAZ).
+  CHECKIN_RADIUS_M: "${CHECKIN_RADIUS_M:-150}"
+  CHECKIN_WINDOW_HOURS: "${CHECKIN_WINDOW_HOURS:-24}"
+  CHECKIN_DWELL_MINUTES: "${CHECKIN_DWELL_MINUTES:-5}"
+  CHECKIN_MENU_QUOTA: "${CHECKIN_MENU_QUOTA:-5}"
+  CHECKIN_MAX_ACCURACY_M: "${CHECKIN_MAX_ACCURACY_M:-100}"
+  TRUST_MIN_VERIFIED: "${TRUST_MIN_VERIFIED:-3}"
+  MENU_SERVICE_URL: http://menu:8000
+  MEDIA_SERVICE_URL: http://media:8000
+  NLP_SERVICE_URL: http://nlp:8000
+  CHATBOT_SERVICE_URL: http://chatbot:8000
+
+# --- Her uygulama servisinin ortak iskeleti ---------------------------------
+x-servis: &servis
+  restart: unless-stopped
+  env_file: [.env]          # sırlar (repoya girmez)
+  networks: [lezzet]
+  mem_limit: 320m           # varsayılan; ağır servisler kendi satırında ezer
+  # ports YOK — bilinçli. Tek açık kapı gateway.
 
 services:
   # === PostgreSQL — tüm servislerin veritabanları (database-per-service) =====
-  # Tek instance, ama her servise AYRI database. PostGIS'li imaj: business_db
-  # yakınlık sorguları için PostGIS kullanır.
   postgres:
     image: postgis/postgis:16-3.4
     container_name: lezzet-postgres
     restart: unless-stopped
+    networks: [lezzet]
     environment:
       POSTGRES_USER: lezzet
       POSTGRES_PASSWORD: lezzet
       POSTGRES_DB: lezzet            # varsayılan db; asıl db'ler init script'te açılır
     ports:
-      - "5433:5432"                  # host 5433 → konteyner 5432 (native Postgres 5432'de olduğu için)
+      - "5433:5432"                  # testler + host'ta geliştirme için
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Konteyner İLK KEZ ayağa kalkarken auth_db/user_db/business_db/menu_db oluşturulur.
-      # (Volume zaten doluysa init tekrar çalışmaz; sıfırlamak için: down -v)
+      # Konteyner İLK KEZ ayağa kalkarken auth_db/user_db/business_db/menu_db + chatbot_ro açılır.
       - ./deploy/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 1g            # shared_buffers + 4 veritabanı + PostGIS
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lezzet"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   # === Redis (cache) — sık okunan veri; dolunca ESKİYİ atar =================
   redis-cache:
     image: redis:7-alpine
     container_name: lezzet-redis-cache
     restart: unless-stopped
+    networks: [lezzet]
     command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 384m          # maxmemory 256m + Redis'in kendi payı
     ports:
       - "6379:6379"
-    # Cache kalıcı olmak zorunda değil (kaybolursa yeniden üretilir) → volume yok.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   # === Redis (queue) — iş kuyruğu (Redis Streams); ASLA veri atmaz ==========
   redis-queue:
     image: redis:7-alpine
     container_name: lezzet-redis-queue
     restart: unless-stopped
+    networks: [lezzet]
     command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    # noeviction: iş ASLA atılmaz → sınır cömert olmalı, yoksa OOM kuyruğu öldürür.
+    mem_limit: 512m
     ports:
-      - "6380:6379"                  # host 6380 → konteyner 6379 (cache ile çakışmasın)
+      - "6380:6379"
     volumes:
       - redisqueue:/data             # kuyruk mesajları kaybolmasın diye KALICI
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # === Migration (dbmate) — #F2 ============================================
+  # Şema, servis kodunun DEĞİL bu adımın işidir. Dört veritabanının migration'ını
+  # sırayla uygular ve ÇIKAR (uzun ömürlü servis değil, tek seferlik iş).
+  # Servisler `service_completed_successfully` ile bunu bekler → hiçbir servis
+  # şeması hazır olmayan bir veritabanına bağlanmaz.
+  # İdempotent: uygulanmış migration'ları schema_migrations'tan görür, atlar.
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    container_name: lezzet-migrate
+    networks: [lezzet]
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes:
+      - ./services:/db:ro            # /db/auth/migrations, /db/business/migrations ...
+    entrypoint: ["/bin/sh", "-c"]
+    # --no-dump-schema: dbmate normalde db/schema.sql yazar; kaynak salt okunur mount.
+    # sslmode=disable: yerel Postgres TLS'siz.
+    #
+    # ⚠️ Dört satır ELLE yazıldı (döngü + değişken adı türetme yerine): YAML'ın katlanmış
+    # bloğu (>) girintili satırların satır sonlarını KORUR, bu yüzden çok satırlı bir
+    # komut sessizce ikiye bölünüyordu ("--migrations-dir: not found"). Tek satırlık
+    # açık komutlar hem çalışıyor hem okununca ne yaptığı belli.
+    command:
+      - |
+        set -e
+        dbmate --url "postgres://lezzet:lezzet@postgres:5432/auth_db?sslmode=disable"     --migrations-dir /db/auth/migrations     --no-dump-schema up
+        dbmate --url "postgres://lezzet:lezzet@postgres:5432/user_db?sslmode=disable"     --migrations-dir /db/user/migrations     --no-dump-schema up
+        dbmate --url "postgres://lezzet:lezzet@postgres:5432/business_db?sslmode=disable" --migrations-dir /db/business/migrations --no-dump-schema up
+        dbmate --url "postgres://lezzet:lezzet@postgres:5432/menu_db?sslmode=disable"     --migrations-dir /db/menu/migrations     --no-dump-schema up
+        echo "tum migrationlar uygulandi"
+
+  # === Auth Service =========================================================
+  auth:
+    <<: *servis
+    build: {context: ., dockerfile: services/auth/Dockerfile}
+    image: lezzet-auth
+    container_name: lezzet-auth
+    environment: {<<: *adresler}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === User Service =========================================================
+  user:
+    <<: *servis
+    build: {context: ., dockerfile: services/user/Dockerfile}
+    image: lezzet-user
+    container_name: lezzet-user
+    environment: {<<: *adresler}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === Business Service (PostGIS + cache) ===================================
+  business:
+    <<: *servis
+    build: {context: ., dockerfile: services/business/Dockerfile}
+    image: lezzet-business
+    container_name: lezzet-business
+    environment: {<<: *adresler}
+    mem_limit: 512m          # en çok okunan servis: asyncpg havuzu + cache istemcisi
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === Menu Service =========================================================
+  menu:
+    <<: *servis
+    build: {context: ., dockerfile: services/menu/Dockerfile}
+    image: lezzet-menu
+    container_name: lezzet-menu
+    environment: {<<: *adresler}
+    mem_limit: 512m          # en çok okunan servis: asyncpg havuzu + cache istemcisi
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === Media Service (GCS) ==================================================
+  # Servis hesabı JSON'ı imaja GİRMEZ (.dockerignore) — çalışma anında mount edilir.
+  # GKE'de bunun yerine Workload Identity kullanılır (dosya hiç olmaz).
+  media:
+    <<: *servis
+    build: {context: ., dockerfile: services/media/Dockerfile}
+    image: lezzet-media
+    container_name: lezzet-media
+    environment:
+      <<: *adresler
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/gcs.json
+    volumes:
+      - ${GCS_KEY_FILE:-./lezzet-kapisi-v2-dd5eb7db4b06.json}:/secrets/gcs.json:ro
+
+  # === NLP (BERT) — dışa açık ucu yok, yalnızca NLP Worker çağırır ==========
+  nlp:
+    <<: *servis
+    profiles: [ai]           # yalnızca `--profile ai` ile başlar
+    mem_limit: 3g            # torch + BERT ağırlıkları bellekte
+    build: {context: ., dockerfile: services/nlp/Dockerfile}
+    image: lezzet-nlp
+    container_name: lezzet-nlp
+    environment: {<<: *adresler}
+
+  # === Food Classification (YOLO) ===========================================
+  food-classification:
+    <<: *servis
+    profiles: [ai]
+    mem_limit: 2500m         # torch + YOLO + opencv
+    build: {context: ., dockerfile: services/yolo_food_classification/Dockerfile}
+    image: lezzet-yolo
+    container_name: lezzet-yolo
+    environment: {<<: *adresler}
+
+  # === Chatbot (LangGraph + RAG) ===========================================
+  # Chroma vektör deposu imaja girmez (.dockerignore) — klasör mount edilir.
+  chatbot:
+    <<: *servis
+    profiles: [chatbot]      # Chef sekmesi + sesli yorum test edilecekse
+    mem_limit: 1g            # langchain / chroma import'ları ağır
+    build: {context: ., dockerfile: services/chatbot/Dockerfile}
+    image: lezzet-chatbot
+    container_name: lezzet-chatbot
+    environment:
+      <<: *adresler
+      CHROMA_DIR: /app/chroma
+    volumes:
+      - ./services/chatbot/chroma:/app/chroma
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === Worker'lar ===========================================================
+  # HTTP sunmazlar; kuyruktan iş çekerler. Her biri YALNIZCA kendi stream'ini okur.
+  rating-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/rating_worker/Dockerfile}
+    image: lezzet-rating-worker
+    container_name: lezzet-rating-worker
+    environment: {<<: *adresler}
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
+  nlp-worker:
+    <<: *servis
+    # NLP servisi kapalıyken bu worker işi işleyemez, 5 denemede DLQ'ya atardı →
+    # "kapalı" değil "bozuk" olurdu. Bu yüzden o da `ai` profilinde.
+    profiles: [ai]
+    build: {context: ., dockerfile: workers/nlp_worker/Dockerfile}
+    image: lezzet-nlp-worker
+    container_name: lezzet-nlp-worker
+    environment: {<<: *adresler}
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
+  mail-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/mail_worker/Dockerfile}
+    image: lezzet-mail-worker
+    container_name: lezzet-mail-worker
+    environment: {<<: *adresler}
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
+  account-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/account_worker/Dockerfile}
+    image: lezzet-account-worker
+    container_name: lezzet-account-worker
+    environment: {<<: *adresler}
+    depends_on:
+      redis-queue: {condition: service_healthy}
 
   # === API Gateway (NGINX) — dışarıya açılan TEK kapı =======================
-  # Tüm istekler buradan girer: http://localhost:8080
-  # Kurallar gateway/nginx.conf'ta (yönlendirme + internal kapatma + rate-limit).
   gateway:
     image: nginx:alpine
     container_name: lezzet-gateway
+    # nginx ~15 MB yiyor; sınır yine de var çünkü ortak şablonu (x-servis)
+    # kullanmıyor ve sınırsız kalan tek konteyner olmamalı.
+    mem_limit: 128m
     restart: unless-stopped
+    networks: [lezzet]
     ports:
-      - "8080:80"                    # host 8080 → konteyner 80 (tek açık kapı)
+      - "8080:80"                    # host 8080 → konteyner 80 (TEK açık kapı)
     volumes:
-      # nginx.conf'u conf.d/ altına koyuyoruz: imajın kendi ana yapılandırması
-      # (events/http blokları) korunur, bizimki onun İÇİNE eklenir.
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    extra_hosts:
-      # Servisler ŞU AN host'ta uvicorn ile çalışıyor; konteynerden host'a
-      # erişmek için gerekli. F2'de servisler compose'a girince bu satır silinir.
-      - "host.docker.internal:host-gateway"
+    # extra_hosts (host.docker.internal) SİLİNDİ: servisler artık compose ağında,
+    # upstream'ler `server auth:8000;` biçiminde servis adıyla çözülüyor (#F1).
+    # ⚠️ chatbot ve food-classification BURADA YOK: profilli oldukları için kapalıyken
+    # `depends_on` "undefined service" hatası verirdi. Gateway onlarsız da ayağa kalkar;
+    # o iki yolun adresi İSTEK ANINDA çözülür (bkz. nginx.conf'taki resolver notu).
+    depends_on: [auth, user, business, menu, media]
     healthcheck:
       # 127.0.0.1 (localhost DEĞİL): konteyner içinde localhost önce IPv6'ya (::1)
       # çözülüyor, nginx ise yalnızca IPv4 dinliyor → "connection refused" olurdu.
@@ -79,6 +348,10 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+
+networks:
+  lezzet:
+    name: lezzet-net
 
 volumes:
   pgdata:

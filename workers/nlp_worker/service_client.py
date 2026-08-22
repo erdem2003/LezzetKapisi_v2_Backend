@@ -49,3 +49,22 @@ def write_labels(source: str, target_id: str, comment_id: str, labels: list[int]
         url, json={"labels": labels}, headers=internal_headers(), timeout=HTTP_TIMEOUT
     )
     resp.raise_for_status()   # 4xx/5xx → exception → retry
+
+
+def refresh_summary(source: str, target_id: str) -> None:
+    """#15 — işletmenin yorum özetini tazelemesi için chatbot'un internal ucunu tetikler.
+
+    Yalnızca İŞLETME yorumları için: özet işletme sayfasında gösteriliyor, menü öğesinde
+    yok. Menü yorumu gelirse sessizce atlanır.
+
+    Chatbot ucu eşikleri kendi kontrol eder (az yorum / yeterince yeni yorum yok →
+    hiçbir şey yapmaz). Yani worker "ne zaman üretilmeli" bilgisini TAŞIMAZ; o karar
+    özetin sahibinde durur."""
+    if source != SOURCE_BUSINESS:
+        return
+    resp = requests.post(
+        f"{settings.chatbot_service_url}/chatbot/internal/summary/business/{target_id}",
+        headers=internal_headers(),
+        timeout=HTTP_TIMEOUT,
+    )
+    resp.raise_for_status()

@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from shared.logging_setup import install_request_id, setup_logging
 from shared import cache, event_bus
 
 from services.menu import db
@@ -36,7 +37,13 @@ async def lifespan(app: FastAPI):
     await db.close_pool()
 
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("menu")
+
 app = FastAPI(title="Menu Service", lifespan=lifespan)
+install_request_id(app, "menu")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 
 @app.get("/health")

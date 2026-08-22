@@ -17,14 +17,90 @@ import asyncpg
 # Pool da Connection da fetch/execute'e sahip; ikisini de kabul ederiz.
 DB = asyncpg.Pool | asyncpg.Connection
 
+# #23 — "yerinde yazıldı" rozeti için yarıçap (metre). 150 m: bir binanın ve
+# kaldırımının kapsandığı, GPS'in şehir içi hata payını (±20-50 m) tolere eden aralık.
+#
+# ⚠️ #46 ile bu artık yalnızca VARSAYILAN. Gerçek değer env'den gelir
+# (CHECKIN_RADIUS_M) ve router tarafından parametre olarak geçirilir — yarıçap bir
+# saha ayarıdır, şehir dokusuna göre değişir. Repository config'e bağlanmaz (bu
+# depoda repository saf SQL'dir, ayar dışarıdan gelir).
+VERIFY_RADIUS_M = 150
+
+# #46-#48 — Kademeli güven. Bir oy/yorum satırının verification_level'ı:
+#   0 = doğrulanmamış (puana SAYILMAZ)  ·  1 = konum  ·  2 = QR + konum
+LEVEL_NONE, LEVEL_LOCATION, LEVEL_QR = 0, 1, 2
+
+# ⚠️ İKİ AYRI SORU, İKİ AYRI SORGU — karıştırmak sessiz bir hataya yol açar:
+#
+#   (a) "Doğrulama ŞU AN geçerli mi?"  → bekleme dolmuş VE pencere bitmemiş
+#       Yorum/oy yazılırken sorulur.
+#   (b) "Bu kişinin burada AÇIK kaydı var mı?" → yalnızca pencere bitmemiş
+#       Tekrar check-in'de sorulur (idempotentlik).
+#
+# Tek sorgu kullansaydık: kullanıcı check-in yapar, bekleme süresi (5 dk) dolmadan
+# tekrar dokunur, (a) "aktif yok" der ve İKİNCİ BİR SATIR açılırdı — hem sayaç
+# şişerdi hem bekleme süresi her dokunuşta sıfırlanıp freni işlevsiz bırakırdı.
+_ACTIVE_CHECKIN_SQL = """
+    SELECT check_in_id, level, created_at, usable_from, expires_at
+      FROM check_ins
+     WHERE user_id = $1 AND business_id = $2
+       AND now() >= usable_from AND now() < expires_at
+     ORDER BY level DESC, expires_at DESC
+     LIMIT 1
+"""
+
+_OPEN_CHECKIN_SQL = """
+    SELECT check_in_id, level, created_at, usable_from, expires_at
+      FROM check_ins
+     WHERE user_id = $1 AND business_id = $2
+       AND now() < expires_at
+     ORDER BY level DESC, expires_at DESC
+     LIMIT 1
+"""
+
 # BusinessOut'un SABİT kısmı (location/geography HARİÇ — iç alan). Oynak sayaçlar business_stats'ta.
+# #1 ile eklenenler (phone...amenities) da SABİT profildir: nadir değişir, profille
+# birlikte okunur, birlikte cache'lenir. `open_now` BURADA YOK — o zamana bağlıdır ve
+# cache'lenemez; router yanıtı üretirken opening_hours'tan hesaplar (bkz. saatler.py).
 _COLS = """
     business_id, business_name, description, city, district, address,
-    latitude, longitude, profile_photo, created_at
+    latitude, longitude, profile_photo, created_at,
+    phone, website, price_level, opening_hours, amenities
+"""
+
+# --- open_now / price_level filtreleri (SQL parçaları) -----------------------
+# Filtre SQL'de, gösterim Python'da: "şu an açık mı" bilgisini LİSTELERKEN elemek
+# gerekiyor (LIMIT'ten önce), o yüzden bu koşul veritabanında çalışmak zorunda.
+#
+# Gün numarası: to_char(..., 'ID') → 1=Pazartesi ... 7=Pazar (opening_hours anahtarları).
+# Saat dilimi Europe/Istanbul: sunucu UTC'de çalışsa da "açık mı" sorusunun cevabı
+# işletmenin yerel saatine göredir.
+#
+# Gece yarısını aşan aralık (18:00–02:00): bitiş <= başlangıç ise koşul TERSİNE döner
+# (now >= başlangıç VEYA now < bitiş).
+_SIMDI = "(now() AT TIME ZONE 'Europe/Istanbul')"
+_ACIK_MI = f"""
+    EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(
+                 COALESCE(b.opening_hours -> to_char({_SIMDI}, 'ID'), '[]'::jsonb)
+             ) AS aralik
+        WHERE CASE
+                WHEN (aralik ->> 1) <= (aralik ->> 0)
+                    THEN to_char({_SIMDI}, 'HH24:MI') >= (aralik ->> 0)
+                      OR to_char({_SIMDI}, 'HH24:MI') <  (aralik ->> 1)
+                ELSE to_char({_SIMDI}, 'HH24:MI') >= (aralik ->> 0)
+                 AND to_char({_SIMDI}, 'HH24:MI') <  (aralik ->> 1)
+              END
+    )
 """
 
 # business_stats — OYNAK alanlar (router her istekte taze bindirir).
-_STAT_COLS = "average_star, total_star, count_star, count_comments, count_clicks, labels"
+# #48 — doğrulanmış ikizler de buradan gelir; router eşiğe göre hangisini
+# göstereceğine karar verir (_guven_bindir). Tek liste = tek okuma yolu.
+_STAT_COLS = ("average_star, total_star, count_star, count_comments, count_clicks, labels, "
+              "average_star_verified, total_star_verified, count_star_verified, "
+              "count_comments_verified")
 
 
 async def create_business(
@@ -39,29 +115,39 @@ async def create_business(
     latitude: float | None,
     longitude: float | None,
     profile_photo: str | None,
+    phone: str | None = None,
+    website: str | None = None,
+    price_level: int | None = None,
+    opening_hours: "str | None" = None,
+    amenities: "list[str] | None" = None,
 ) -> asyncpg.Record | None:
     """Kişiselleştirme: profil satırını + business_stats 1:1 boş satırını oluşturur (tek
     transaction). business_id (=sub) PK olduğu için zaten varsa ON CONFLICT DO NOTHING → None
-    döner (çağıran 409 verir); o durumda stats satırı da açılmaz."""
+    döner (çağıran 409 verir); o durumda stats satırı da açılmaz.
+
+    #1 alanları (phone...amenities) OPSİYONEL: kayıt sırasında sorulmaz, işletme sonradan
+    profilinden doldurur. opening_hours JSON METNİ olarak gelir (asyncpg jsonb'yi str bekler)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
             row = await conn.fetchrow(
                 f"""
                 INSERT INTO businesses (
                     business_id, business_name, business_name_lower, description, city,
-                    district, address, latitude, longitude, location, profile_photo
+                    district, address, latitude, longitude, location, profile_photo,
+                    phone, website, price_level, opening_hours, amenities
                 )
                 VALUES (
                     $1, $2, $3, $4, $5, $6, $7, $8, $9,
                     CASE WHEN $8::double precision IS NOT NULL AND $9::double precision IS NOT NULL
                          THEN ST_MakePoint($9, $8)::geography ELSE NULL END,
-                    $10
+                    $10, $11, $12, $13, $14::jsonb, COALESCE($15::text[], '{{}}')
                 )
                 ON CONFLICT (business_id) DO NOTHING
                 RETURNING {_COLS}
                 """,
                 business_id, business_name, business_name.lower(), description, city,
                 district, address, latitude, longitude, profile_photo,
+                phone, website, price_level, opening_hours, amenities,
             )
             if row is None:                       # profil zaten var → stats açma
                 return None
@@ -116,6 +202,11 @@ async def update_business(
     latitude: float | None,
     longitude: float | None,
     profile_photo: str | None,
+    phone: str | None = None,
+    website: str | None = None,
+    price_level: int | None = None,
+    opening_hours: "str | None" = None,
+    amenities: "list[str] | None" = None,
 ) -> asyncpg.Record | None:
     """SABİT alanların TAMAMINI yazar (çağıran, mevcut satırla birleştirip verir → kısmi PATCH
     etkisi). location ve business_name_lower yeniden türetilir. Oynak sayaçlara DOKUNMAZ."""
@@ -132,65 +223,289 @@ async def update_business(
             longitude           = $9,
             location            = CASE WHEN $8::double precision IS NOT NULL AND $9::double precision IS NOT NULL
                                        THEN ST_MakePoint($9, $8)::geography ELSE NULL END,
-            profile_photo       = $10
+            profile_photo       = $10,
+            phone               = $11,
+            website             = $12,
+            price_level         = $13,
+            opening_hours       = $14::jsonb,
+            amenities           = COALESCE($15::text[], '{{}}')
         WHERE business_id = $1
         RETURNING {_COLS}
         """,
         business_id, business_name, business_name.lower(), description, city,
         district, address, latitude, longitude, profile_photo,
+        phone, website, price_level, opening_hours, amenities,
     )
 
 
-async def upsert_star(db: DB, business_id: UUID, sender_id: UUID, star_value: float) -> None:
+async def upsert_star(db: DB, business_id: UUID, sender_id: UUID, star_value: float) -> int:
     """Kullanıcının bir işletmeye yıldızı — UNIQUE(sender_id, business_id) → tekrar verirse GÜNCELLER.
     Ortalama BURADA hesaplanmaz: event → Rating Worker → recompute_stats (asenkron, idempotent).
-    Kullanıcı 5→2'ye çevirirse ON CONFLICT aynı satırı günceller (yeni satır açılmaz) → sayım bozulmaz."""
-    await db.execute(
+    Kullanıcı 5→2'ye çevirirse ON CONFLICT aynı satırı günceller (yeni satır açılmaz) → sayım bozulmaz.
+
+    #48 — Kademe: aktif check-in varsa oy DOĞRULANMIŞ sayılır ve ortalamaya girer.
+
+    ⚠️ KADEME YAPIŞKAN (GREATEST): kullanıcı oy hakkını orada bulunarak kazandı; üç gün
+    sonra 5'i 3'e çekmesi AYNI ZİYARETİN dürüst düzeltmesidir. Yapışkan olmasaydı
+    işletmenin ortalaması, kullanıcı hiçbir şey yapmadan yalnızca takvim ilerlediği için
+    değişirdi — bunu ne kullanıcıya ne jüriye açıklayabilirdik. Ayrıca "puanını
+    düzeltirsen sesin kısılır" gibi ters bir teşvik doğardı.
+
+    Dönen: eklenen/güncellenen satırın nihai kademesi (mobil anında rozet gösterebilsin)."""
+    row = await db.fetchrow(
         """
-        INSERT INTO business_stars (sender_id, business_id, star_value)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (sender_id, business_id)
-        DO UPDATE SET star_value = EXCLUDED.star_value, updated_at = now()
+        WITH ci AS (
+            SELECT check_in_id, level FROM check_ins
+             WHERE user_id = $1 AND business_id = $2
+               AND now() >= usable_from AND now() < expires_at
+             ORDER BY level DESC, expires_at DESC LIMIT 1
+        )
+        INSERT INTO business_stars
+            (sender_id, business_id, star_value, verification_level, check_in_id)
+        SELECT $1, $2, $3,
+               COALESCE((SELECT level FROM ci), 0),
+               (SELECT check_in_id FROM ci)
+        ON CONFLICT (sender_id, business_id) DO UPDATE SET
+            star_value         = EXCLUDED.star_value,
+            verification_level = GREATEST(business_stars.verification_level,
+                                          EXCLUDED.verification_level),
+            check_in_id        = COALESCE(business_stars.check_in_id, EXCLUDED.check_in_id),
+            updated_at         = now()
+        RETURNING verification_level
         """,
         sender_id, business_id, star_value,
     )
+    return int(row["verification_level"])
 
 
 # --- Yorumlar -----------------------------------------------------------------
 
-_COMMENT_COLS = "comment_id, sender_id, comment, created_at"
+_COMMENT_COLS = ("comment_id, sender_id, comment, created_at, reply, replied_at, "
+                 "verified_at_location, verification_level, check_in_id")
 
 
-async def add_comment(pool: asyncpg.Pool, business_id: UUID, sender_id: UUID, comment: str) -> asyncpg.Record:
+async def add_comment(
+    pool: asyncpg.Pool,
+    business_id: UUID,
+    sender_id: UUID,
+    comment: str,
+    lat: float | None = None,
+    lng: float | None = None,
+    radius_m: int = VERIFY_RADIUS_M,
+) -> asyncpg.Record:
     """Yorumu ekler + business_stats.count_comments'i 1 artırır (tek transaction). classified=false
-    (varsayılan) → NLP Worker sonra labels'ı doldurur. Eklenen yorum satırını döner."""
+    (varsayılan) → NLP Worker sonra labels'ı doldurur. Eklenen yorum satırını döner.
+
+    #23 — "yerinde yazıldı": lat/lng verilmişse yorum, işletmenin yarıçapı içinden
+    yazılıp yazılmadığı VERİTABANINDA hesaplanır (ST_DWithin). İstemcinin gönderdiği bir
+    bayrağa güvenilmez; istemci ham konumu bildirir, kararı sunucu verir.
+
+    #46 — İKİ YOL DA GEÇERLİ (VEYA ile birleşir):
+      (a) aktif check-in varsa → onun kademesi (evden yazmayı mümkün kılan yol)
+      (b) yazarken zaten yakındaysa → kademe 1
+    (b) korunuyor çünkü aynı şeyi kanıtlıyor: kişi oradaydı. Yazarken oradaysan
+    check-in'e gerek yok — ve #23'ün mevcut dört testi bozulmadan geçer.
+
+    Konum da check-in de yoksa yorum YİNE yazılır, kademe 0 kalır (susturma yok)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
             row = await conn.fetchrow(
                 f"""
-                INSERT INTO business_comments (sender_id, business_id, comment)
-                VALUES ($1, $2, $3)
+                WITH ci AS (
+                    SELECT check_in_id, level FROM check_ins
+                     WHERE user_id = $1 AND business_id = $2
+                       AND now() >= usable_from AND now() < expires_at
+                     ORDER BY level DESC, expires_at DESC LIMIT 1
+                ), yakin AS (
+                    SELECT COALESCE(
+                        (SELECT ST_DWithin(b.location, ST_MakePoint($5, $4)::geography, $6)
+                           FROM businesses b
+                          WHERE b.business_id = $2
+                            AND b.location IS NOT NULL
+                            AND $4::double precision IS NOT NULL
+                            AND $5::double precision IS NOT NULL),
+                        false) AS ok
+                )
+                INSERT INTO business_comments
+                    (sender_id, business_id, comment, check_in_id, verification_level, verified_at_location)
+                SELECT $1, $2, $3,
+                       (SELECT check_in_id FROM ci),
+                       GREATEST(
+                           COALESCE((SELECT level FROM ci), 0),
+                           CASE WHEN (SELECT ok FROM yakin) THEN 1 ELSE 0 END
+                       ),
+                       (SELECT check_in_id FROM ci) IS NOT NULL OR (SELECT ok FROM yakin)
                 RETURNING {_COMMENT_COLS}
                 """,
-                sender_id, business_id, comment,
+                sender_id, business_id, comment, lat, lng, radius_m,
             )
+            # count_comments artımlı (recompute ona dokunmaz); doğrulanmışı AYRICA sayarız
+            # ki "40 yorumun 12'si doğrulanmış" diyebilelim.
             await conn.execute(
-                "UPDATE business_stats SET count_comments = count_comments + 1 WHERE business_id = $1",
-                business_id,
+                """UPDATE business_stats
+                      SET count_comments = count_comments + 1,
+                          count_comments_verified = count_comments_verified
+                              + CASE WHEN $2 > 0 THEN 1 ELSE 0 END
+                    WHERE business_id = $1""",
+                business_id, row["verification_level"],
             )
     return row
 
 
-async def list_comments(db: DB, business_id: UUID, limit: int, offset: int) -> list[asyncpg.Record]:
-    """Bir işletmenin yorumları (en yeni önce, sayfalı)."""
+# Yorum sıralaması — WHITELIST (değerler SQL'e gömülür; parametre DEĞİL → yalnızca bu
+# sabit sözlükteki ifadeler kullanılabilir, enjeksiyon yüzeyi yok. _SEARCH_SORT deseni).
+_COMMENT_SORT = {
+    "new": "c.created_at DESC",                                   # varsayılan
+    "helpful": "helpful_score DESC, c.created_at DESC",           # #2 — faydalılık oyu
+    "trusted": "c.verified_at_location DESC, c.created_at DESC",  # #23 — yerinde yazılanlar önce
+}
+
+
+async def list_comments(
+    db: DB,
+    business_id: UUID,
+    limit: int,
+    offset: int,
+    sort: str = "new",
+    viewer_id: UUID | None = None,
+) -> list[asyncpg.Record]:
+    """Bir işletmenin GÖRÜNÜR yorumları + oy sayaçları (+ isteyenin kendi oyu).
+
+    - status='removed' (moderasyon, #3) olanlar listeye GİRMEZ.
+    - helpful_score / helpful_up / helpful_down alt sorgudan gelir; `viewer_id` verilirse
+      `my_vote` de döner (mobil kalbi/oku dolu göstersin diye — my-star deseninin aynısı).
+    - sort ∈ {new, helpful, trusted}; bilinmeyen → new.
+    """
+    order = _COMMENT_SORT.get(sort, _COMMENT_SORT["new"])
     return await db.fetch(
         f"""
-        SELECT {_COMMENT_COLS} FROM business_comments
-        WHERE business_id = $1
-        ORDER BY created_at DESC
+        SELECT c.comment_id, c.sender_id, c.comment, c.created_at,
+               c.reply, c.replied_at, c.verified_at_location,
+               COALESCE(v.up, 0)   AS helpful_up,
+               COALESCE(v.down, 0) AS helpful_down,
+               COALESCE(v.score, 0) AS helpful_score,
+               mv.vote AS my_vote
+        FROM business_comments c
+        LEFT JOIN LATERAL (
+            SELECT count(*) FILTER (WHERE vote = 1)  AS up,
+                   count(*) FILTER (WHERE vote = -1) AS down,
+                   COALESCE(sum(vote), 0)            AS score
+            FROM business_comment_votes bv WHERE bv.comment_id = c.comment_id
+        ) v ON true
+        LEFT JOIN business_comment_votes mv
+               ON mv.comment_id = c.comment_id AND mv.voter_id = $4
+        WHERE c.business_id = $1 AND c.status = 'visible'
+        ORDER BY {order}
         LIMIT $2 OFFSET $3
         """,
-        business_id, limit, offset,
+        business_id, limit, offset, viewer_id,
+    )
+
+
+# --- #2 · #3 · #12 — yorum etkileşimleri -------------------------------------
+
+async def upsert_comment_vote(db: DB, comment_id: UUID, voter_id: UUID, vote: int) -> None:
+    """Yararlılık oyu (+1 / -1). Kullanıcı başına tek oy → aynı yönde tekrar gelirse
+    hiçbir şey değişmez, ters yönde gelirse GÜNCELLENİR (yıldızdaki upsert deseni)."""
+    await db.execute(
+        """
+        INSERT INTO business_comment_votes (comment_id, voter_id, vote)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (comment_id, voter_id) DO UPDATE SET vote = EXCLUDED.vote
+        """,
+        comment_id, voter_id, vote,
+    )
+
+
+async def delete_comment_vote(db: DB, comment_id: UUID, voter_id: UUID) -> None:
+    """Oyu geri çeker. Kayıt yoksa da hata yok (idempotent 204)."""
+    await db.execute(
+        "DELETE FROM business_comment_votes WHERE comment_id = $1 AND voter_id = $2",
+        comment_id, voter_id,
+    )
+
+
+async def add_report(db: DB, comment_id: UUID, reporter_id: UUID, reason: str) -> bool:
+    """Yorumu bildirir. Aynı kullanıcı aynı yorumu ikinci kez bildirirse False döner
+    (UNIQUE → DO NOTHING): sayaç şişirilemez, ama istemciye hata da verilmez (idempotent)."""
+    row = await db.fetchrow(
+        """
+        INSERT INTO business_comment_reports (comment_id, reporter_id, reason)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (comment_id, reporter_id) DO NOTHING
+        RETURNING report_id
+        """,
+        comment_id, reporter_id, reason,
+    )
+    return row is not None
+
+
+async def list_reports(db: DB, status: str, limit: int, offset: int) -> list[asyncpg.Record]:
+    """Moderasyon kuyruğu (internal): bildirimler + bildirilen yorumun metni.
+
+    Ayrı bir moderasyon SERVİSİ açılmadı — bir sütun + bir internal liste ucu yeterli."""
+    return await db.fetch(
+        """
+        SELECT r.report_id, r.comment_id, r.reporter_id, r.reason, r.status, r.created_at,
+               c.business_id, c.sender_id, c.comment, c.status AS comment_status
+        FROM business_comment_reports r
+        JOIN business_comments c USING (comment_id)
+        WHERE r.status = $1
+        ORDER BY r.created_at
+        LIMIT $2 OFFSET $3
+        """,
+        status, limit, offset,
+    )
+
+
+async def resolve_report(pool: asyncpg.Pool, report_id: UUID, karar: str) -> bool:
+    """Moderasyon kararı (internal). karar='removed' → yorum da gizlenir ve
+    count_comments düşürülür; karar='reviewed' → yorum kalır, bildirim kapanır.
+
+    Yorumu SİLMİYORUZ, gizliyoruz: silmek etiket sayaçlarını (labels) geriye dönük bozar."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                UPDATE business_comment_reports SET status = $2
+                WHERE report_id = $1 AND status = 'pending'
+                RETURNING comment_id
+                """,
+                report_id, karar,
+            )
+            if row is None:
+                return False                      # yok ya da zaten karara bağlanmış (idempotent)
+            if karar != "removed":
+                return True
+
+            gizlenen = await conn.fetchrow(
+                """
+                UPDATE business_comments SET status = 'removed'
+                WHERE comment_id = $1 AND status = 'visible'
+                RETURNING business_id
+                """,
+                row["comment_id"],
+            )
+            if gizlenen is not None:
+                await conn.execute(
+                    "UPDATE business_stats SET count_comments = GREATEST(count_comments - 1, 0)"
+                    " WHERE business_id = $1",
+                    gizlenen["business_id"],
+                )
+    return True
+
+
+async def set_reply(db: DB, comment_id: UUID, reply: str | None) -> asyncpg.Record | None:
+    """#12 — işletmenin yoruma cevabı. reply=None → cevabı kaldırır.
+    Sahiplik kontrolü ÇAĞIRANDA (yorumun business_id'si token sub'a eşit mi)."""
+    return await db.fetchrow(
+        f"""
+        UPDATE business_comments
+        SET reply = $2, replied_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END
+        WHERE comment_id = $1
+        RETURNING {_COMMENT_COLS}
+        """,
+        comment_id, reply,
     )
 
 
@@ -258,21 +573,115 @@ async def get_user_star(db: DB, business_id: UUID, sender_id: UUID) -> float | N
     return row["star_value"] if row is not None else None
 
 
+# --- Check-in (ziyaret doğrulaması) ------------------------------------------
+# #46 — "Buradayım" kaydı. Bir check-in, 24 saat boyunca o işletmeye ait
+# değerlendirmeleri (işletme yıldızı + yorumu + N menü öğesi) DOĞRULANMIŞ yapar.
+# Amaç: kişi evde akşam yazsa bile ziyaret şartı korunsun — kimse susturulmadan.
+
+
+async def active_check_in(db: DB, business_id: UUID, user_id: UUID) -> asyncpg.Record | None:
+    """Kullanıcının bu işletmede aktif check-in'i (yoksa None). idx_check_ins_active kullanır.
+
+    Aynı anda birden çok aktif kayıt olabilir (QR'sız sonra QR'lı); `level DESC` ile
+    EN GÜÇLÜ olan seçilir — kullanıcı kazandığı en iyi kanıtı kaybetmemeli."""
+    return await db.fetchrow(_ACTIVE_CHECKIN_SQL, user_id, business_id)
+
+
+async def open_check_in(db: DB, business_id: UUID, user_id: UUID) -> asyncpg.Record | None:
+    """Süresi dolmamış check-in (bekleme süresi dolmamış olsa BİLE).
+
+    Yalnızca TEKRAR check-in'de kullanılır: aktif olmasa da açık bir kayıt varken
+    yenisini açmak, bekleme süresini her dokunuşta sıfırlamak demek olurdu."""
+    return await db.fetchrow(_OPEN_CHECKIN_SQL, user_id, business_id)
+
+
+async def measure_distance(db: DB, business_id: UUID, lat: float, lng: float) -> float | None:
+    """İşletmeye METRE cinsinden gerçek mesafe; işletme yoksa ya da konumu yoksa None.
+
+    Mesafeyi SUNUCU ölçer — istemcinin "yakınım" iddiası hiçbir yerde kabul edilmez.
+    ST_MakePoint(lng, lat): PostGIS'te ÖNCE BOYLAM (bu depoda tekrarlanan bir tuzak)."""
+    row = await db.fetchrow(
+        """
+        SELECT ST_Distance(location, ST_MakePoint($2, $1)::geography) AS m
+          FROM businesses
+         WHERE business_id = $3 AND location IS NOT NULL
+        """,
+        lat, lng, business_id,
+    )
+    return None if row is None else float(row["m"])
+
+
+async def create_check_in(
+    db: DB, business_id: UUID, user_id: UUID, *,
+    level: int, lat: float, lng: float, distance_m: float, accuracy_m: float | None,
+    window_hours: int, dwell_minutes: int,
+) -> asyncpg.Record:
+    """Yeni check-in satırı açar. Pencere sınırları SATIRDA dondurulur (migration notu).
+
+    Çağırmadan önce `active_check_in` ile bakılır: aktif kayıt varken YENİ SATIR AÇILMAZ
+    (bkz. ensure_check_in). Burada kısıt yok çünkü kullanıcı gelecek hafta gerçekten
+    tekrar gelebilir — UNIQUE(user_id, business_id) onu sonsuza dek engellerdi."""
+    return await db.fetchrow(
+        """
+        INSERT INTO check_ins
+            (user_id, business_id, level, latitude, longitude, distance_m, accuracy_m,
+             usable_from, expires_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7,
+                now() + make_interval(mins => $8),
+                now() + make_interval(hours => $9))
+        RETURNING check_in_id, level, created_at, usable_from, expires_at, distance_m
+        """,
+        user_id, business_id, level, lat, lng, distance_m, accuracy_m,
+        dwell_minutes, window_hours,
+    )
+
+
+async def count_check_ins(db: DB, business_id: UUID, days: int) -> int:
+    """Son `days` gün içindeki check-in sayısı — işletme paneli (#12) için."""
+    row = await db.fetchrow(
+        """SELECT count(*) AS n FROM check_ins
+            WHERE business_id = $1 AND created_at >= now() - make_interval(days => $2)""",
+        business_id, days,
+    )
+    return int(row["n"]) if row else 0
+
+
+async def delete_user_check_ins(db: DB, user_id: UUID) -> int:
+    """KVKK — hesap silinince kullanıcının BAŞKA işletmelere yaptığı check-in'ler de gider.
+    (Kendi işletmesininkiler business silinirken CASCADE ile zaten gidiyor.)
+    Bu satır atlanırsa kişisel konum geçmişi sistemde kalır — atlanmamalı."""
+    sonuc = await db.execute("DELETE FROM check_ins WHERE user_id = $1", user_id)
+    return int(sonuc.split()[-1]) if sonuc else 0
+
+
 async def recompute_stats(db: DB, business_id: UUID) -> None:
     """business_stats'taki YILDIZ sayaçlarını KAYNAK tablodan (business_stars) YENİDEN hesaplar —
     idempotent (baştan üretir; artımlı DEĞİL → 5→2 oy değişimi doğru yansır). Rating Worker'ın
     internal ucundan çağrılır.
 
-    YALNIZCA yıldız alanlarına dokunur (count_star/total_star/average_star); count_comments/labels
-    NLP Worker'ın/uygulama mantığının alanıdır, count_clicks detay görüntülemede artar → ELLENMEZ."""
+    YALNIZCA yıldız alanlarına dokunur (count_star/total_star/average_star + _verified ikizleri);
+    count_comments/labels NLP Worker'ın/uygulama mantığının alanıdır, count_clicks detay
+    görüntülemede artar → ELLENMEZ.
+
+    #48 — İKİ TAKIM SAYAÇ tek taramada üretilir (FILTER). average_star'ın ANLAMI
+    DEĞİŞMEZ (tüm oylar): üstüne yazsaydık chatbot RAG'i, curated `top_rated` rafı ve
+    #12 paneli sessizce başka bir sayı okumaya başlardı. Hangisinin GÖSTERİLECEĞİNE
+    router karar verir (eşik kuralı). FILTER yalnız bir toplama koşuludur → recompute
+    tamamen idempotent kalır."""
     await db.execute(
         """
         UPDATE business_stats bs SET
-            count_star   = s.cnt,
-            total_star   = s.tot,
-            average_star = CASE WHEN s.cnt > 0 THEN s.tot / s.cnt ELSE 0 END,
-            updated_at   = now()
-        FROM (SELECT count(*) AS cnt, COALESCE(sum(star_value), 0) AS tot
+            count_star            = s.cnt,
+            total_star            = s.tot,
+            average_star          = CASE WHEN s.cnt   > 0 THEN s.tot   / s.cnt   ELSE 0 END,
+            count_star_verified   = s.cnt_v,
+            total_star_verified   = s.tot_v,
+            average_star_verified = CASE WHEN s.cnt_v > 0 THEN s.tot_v / s.cnt_v ELSE 0 END,
+            updated_at            = now()
+        FROM (SELECT count(*)                                                    AS cnt,
+                     COALESCE(sum(star_value), 0)                                AS tot,
+                     count(*) FILTER (WHERE verification_level > 0)              AS cnt_v,
+                     COALESCE(sum(star_value) FILTER (WHERE verification_level > 0), 0) AS tot_v
                 FROM business_stars WHERE business_id = $1) s
         WHERE bs.business_id = $1
         """,
@@ -296,6 +705,7 @@ async def list_by_city(db: DB, city: str, limit: int, offset: int) -> list[async
 
 async def list_nearby(
     db: DB, lat: float, lng: float, radius_m: int, limit: int,
+    *, open_now: bool = False, price_level: int | None = None,
 ) -> list[asyncpg.Record]:
     """Verilen (lat,lng) merkezinin radius_m METRE yarıçapındaki işletmeler, EN YAKIN önce.
     SABİT profil + mesafe_m döner; oynak sayaçlar router'da bindirilir.
@@ -305,18 +715,56 @@ async def list_nearby(
       - ST_DWithin(location, merkez, r)     → GIST index'i kullanır; r metre içindekileri FİLTRELER.
       - ST_Distance(location, merkez)       → gerçek küresel mesafe (metre) → sıralama + mesafe_m.
     location NULL olan (konumsuz) işletmeler dışta kalır.
+
+    #1 filtreleri: open_now → yalnızca ŞU AN açık olanlar; price_level → fiyat segmenti.
+    İkisi de SQL'de uygulanır (LIMIT'ten ÖNCE elenmeleri gerekir).
     """
     return await db.fetch(
         f"""
-        SELECT {_COLS},
-               ST_Distance(location, ST_MakePoint($2, $1)::geography) AS mesafe_m
-        FROM businesses
-        WHERE location IS NOT NULL
-          AND ST_DWithin(location, ST_MakePoint($2, $1)::geography, $3)
+        SELECT {_CURATED_COLS},
+               ST_Distance(b.location, ST_MakePoint($2, $1)::geography) AS mesafe_m
+        FROM businesses b
+        WHERE b.location IS NOT NULL
+          AND ST_DWithin(b.location, ST_MakePoint($2, $1)::geography, $3)
+          AND (NOT $5::boolean OR {_ACIK_MI})
+          AND ($6::smallint IS NULL OR b.price_level = $6)
         ORDER BY mesafe_m
         LIMIT $4
         """,
+        lat, lng, radius_m, limit, open_now, price_level,
+    )
+
+
+async def ids_nearby(db: DB, lat: float, lng: float, radius_m: int, limit: int = 200) -> list[UUID]:
+    """Yarıçap içindeki işletme id'leri (en yakın önce) — #17 için internal uç.
+
+    Menü servisi "yakınımdaki X kategorisindeki yemekler" sorusunu yanıtlarken çağırır:
+    konum business_db'de, kategori menu_db'de → CROSS-DB JOIN YOK, id listesi taşınır
+    (curated'daki `internal/business-ids` deseninin konumlu ikizi)."""
+    rows = await db.fetch(
+        """
+        SELECT business_id
+        FROM businesses
+        WHERE location IS NOT NULL
+          AND ST_DWithin(location, ST_MakePoint($2, $1)::geography, $3)
+        ORDER BY ST_Distance(location, ST_MakePoint($2, $1)::geography)
+        LIMIT $4
+        """,
         lat, lng, radius_m, limit,
+    )
+    return [r["business_id"] for r in rows]
+
+
+async def by_ids(db: DB, business_ids: list[UUID]) -> list[asyncpg.Record]:
+    """Toplu okuma (#5'in N+1 çözümü): id listesiyle SABİT profilleri tek sorguda getirir.
+
+    Favori listesi yalnızca target_id döndürüyor; mobil 20 favori için 20 istek atmasın
+    diye tek `= ANY($1)` sorgusu. Bulunamayan id sessizce dönmez (silinmiş hedef)."""
+    if not business_ids:
+        return []
+    return await db.fetch(
+        f"SELECT {_COLS} FROM businesses WHERE business_id = ANY($1::uuid[])",
+        business_ids,
     )
 
 
@@ -327,7 +775,8 @@ async def list_nearby(
 # (dev verisi az → 1; ölçekte 3-5 yapılabilir).
 _CURATED_COLS = (
     "b.business_id, b.business_name, b.description, b.city, b.district, b.address, "
-    "b.latitude, b.longitude, b.profile_photo, b.created_at"
+    "b.latitude, b.longitude, b.profile_photo, b.created_at, "
+    "b.phone, b.website, b.price_level, b.opening_hours, b.amenities"
 )
 MIN_RATED = 1
 
@@ -383,10 +832,19 @@ async def curated(db: DB, kind: str, city: str | None, limit: int) -> list[async
     return []
 
 
-async def ids_by_city(db: DB, city: str) -> list[UUID]:
-    """Bir ildeki (plaka) tüm işletme id'leri — menü servisinin aggregator'ı (şehir→id'ler→menü)
-    için internal uçtan çağrılır. Boş il → boş liste."""
-    rows = await db.fetch("SELECT business_id FROM businesses WHERE city = $1", city)
+async def ids_by_city(db: DB, city: str, district: str | None = None) -> list[UUID]:
+    """Bir ildeki (ve istenirse ilçedeki) işletme id'leri — menü servisinin aggregator'ı
+    (şehir→id'ler→menü) için internal uçtan çağrılır. Boş il → boş liste.
+
+    district: #24'ün bölgesel fiyat endeksi ilçe kırılımı istiyor ("Çankaya'da Adana dürüm
+    ortalaması"). İlçe business_db'de, fiyat menu_db'de → id listesi taşınır, join yapılmaz."""
+    rows = await db.fetch(
+        """
+        SELECT business_id FROM businesses
+        WHERE city = $1 AND ($2::text IS NULL OR district = $2)
+        """,
+        city, district,
+    )
     return [r["business_id"] for r in rows]
 
 
@@ -401,6 +859,7 @@ _SEARCH_SORT = {
 
 async def search_by_name(
     db: DB, q: str, limit: int, offset: int, city: str | None = None, sort: str = "name",
+    *, open_now: bool = False, price_level: int | None = None,
 ) -> list[asyncpg.Record]:
     """İsimle arama (büyük/küçük harf duyarsız, 'içeren') + opsiyonel ŞEHİR filtresi + SIRALAMA.
     business_stats JOIN'lenir (puana/yoruma göre sıralama + router'ın _attach_stats'ıyla aynı şekil).
@@ -416,8 +875,164 @@ async def search_by_name(
         FROM businesses b JOIN business_stats s USING (business_id)
         WHERE b.business_name_lower LIKE '%' || lower($1) || '%'
           AND ($4::text IS NULL OR b.city = $4)
+          AND (NOT $5::boolean OR {_ACIK_MI})
+          AND ($6::smallint IS NULL OR b.price_level = $6)
         ORDER BY {order}
         LIMIT $2 OFFSET $3
         """,
-        q, limit, offset, city,
+        q, limit, offset, city, open_now, price_level,
     )
+
+
+# --- #12 — İşletme paneli: istatistik ----------------------------------------
+# YENİ TABLO YOK: sayısal veri business_stats'ta, zaman bilgisi business_stars ve
+# business_comments'in created_at sütunlarında zaten duruyor. Panel bunları OKUR.
+#
+# ⚠️ Mikroservis sınırı: işletmenin YEMEK istatistikleri menu_db'de. Business servisi
+# oraya join ATAMAZ; mobil iki ucu ayrı çağırıp birleştirir (bkz. faz1.md #12).
+
+async def star_histogram(db: DB, business_id: UUID) -> list[asyncpg.Record]:
+    """1–5 yıldız dağılımı. Ortalamadan çok daha bilgilendirici: 4.0 ortalama,
+    "herkes 4 verdi" ile "yarısı 5 yarısı 3 verdi"yi ayırt etmez.
+
+    star_value DOUBLE (0–5) olduğu için tam sayıya yuvarlanır; 0 verilen oylar 1'e
+    değil kendi kovasına (0) düşer."""
+    return await db.fetch(
+        """
+        SELECT round(star_value)::int AS yildiz, count(*) AS adet
+        FROM business_stars
+        WHERE business_id = $1
+        GROUP BY 1 ORDER BY 1
+        """,
+        business_id,
+    )
+
+
+async def activity_timeseries(db: DB, business_id: UUID, days: int) -> list[asyncpg.Record]:
+    """Günlük zaman serisi: o gün kaç yıldız, kaç yorum geldi + günün ortalama yıldızı.
+
+    İki kaynak (stars + comments) FULL OUTER JOIN ile birleşir: yalnızca yorum gelen
+    ya da yalnızca oy gelen günler de seride yer alır (biri boşsa 0 döner)."""
+    return await db.fetch(
+        """
+        SELECT COALESCE(s.gun, c.gun) AS gun,
+               COALESCE(s.adet, 0)    AS yildiz_adet,
+               COALESCE(s.ortalama, 0) AS yildiz_ortalama,
+               COALESCE(c.adet, 0)    AS yorum_adet
+        FROM (
+            SELECT date_trunc('day', created_at)::date AS gun,
+                   count(*) AS adet, avg(star_value) AS ortalama
+            FROM business_stars
+            WHERE business_id = $1 AND created_at > now() - make_interval(days => $2)
+            GROUP BY 1
+        ) s
+        FULL OUTER JOIN (
+            SELECT date_trunc('day', created_at)::date AS gun, count(*) AS adet
+            FROM business_comments
+            WHERE business_id = $1 AND created_at > now() - make_interval(days => $2)
+              AND status = 'visible'
+            GROUP BY 1
+        ) c ON s.gun = c.gun
+        ORDER BY 1
+        """,
+        business_id, days,
+    )
+
+
+async def unanswered_comments(db: DB, business_id: UUID) -> int:
+    """Cevaplanmamış yorum sayısı (#12 panelinin "yapılacak" göstergesi)."""
+    return await db.fetchval(
+        """
+        SELECT count(*) FROM business_comments
+        WHERE business_id = $1 AND status = 'visible' AND reply IS NULL
+        """,
+        business_id,
+    ) or 0
+
+
+# --- #27 — Etiket trendi ve erken uyarı --------------------------------------
+# Veri ZATEN hazır: business_comments.labels satır bazında, created_at yanında.
+# Rakipler bunu yapamıyor çünkü etiket sayacı yok — fark özellikte değil VERİ MODELİNDE.
+
+# labels[8] indeksleri (v1'den taşındı; sıralama SABİTTİR, değiştirilemez).
+LABEL_ADLARI = (
+    "hijyen", "kurye", "kotu_lezzet", "porsiyon",
+    "eksik_urun", "fiyat_problemi", "genel_olumlu", "belirsiz",
+)
+
+
+async def label_trend(db: DB, business_id: UUID, weeks: int) -> list[asyncpg.Record]:
+    """Son `weeks` haftanın HAFTALIK etiket sayıları (8 etiketin her biri ayrı sütun).
+
+    `0 = ANY(labels)` → o yorumda 'hijyen' etiketi var mı. Postgres dizi araması;
+    labels küçük (en fazla 8 eleman) olduğu için index'e gerek yok.
+
+    classified=false yorumlar SAYILMAZ: henüz BERT'ten geçmemiş bir yorumun etiketi
+    yok, "etiket gelmedi" ile "etiket çıkmadı" karıştırılmamalı."""
+    secimler = ",\n               ".join(
+        f"count(*) FILTER (WHERE {i} = ANY(labels)) AS {ad}"
+        for i, ad in enumerate(LABEL_ADLARI)
+    )
+    return await db.fetch(
+        f"""
+        SELECT date_trunc('week', created_at)::date AS hafta,
+               count(*) AS yorum_adet,
+               {secimler}
+        FROM business_comments
+        WHERE business_id = $1
+          AND classified = true
+          AND status = 'visible'
+          AND created_at > now() - make_interval(weeks => $2)
+        GROUP BY 1 ORDER BY 1
+        """,
+        business_id, weeks,
+    )
+
+
+# --- #15 — Yorum özeti (LLM) için ham girdi ----------------------------------
+
+async def recent_comments_for_summary(db: DB, business_id: UUID, limit: int) -> list[str]:
+    """Özet üretmek için en yeni sınıflandırılmış yorum metinleri (yalnız metin).
+
+    Chatbot servisi bunu internal uçtan ister; LLM çağrısı İSTEK YOLUNDA değil,
+    stream:comment işlendikten SONRA yapılır (kullanıcı beklemez)."""
+    rows = await db.fetch(
+        """
+        SELECT comment FROM business_comments
+        WHERE business_id = $1 AND status = 'visible'
+        ORDER BY created_at DESC LIMIT $2
+        """,
+        business_id, limit,
+    )
+    return [r["comment"] for r in rows]
+
+
+# --- #18 — Hesap silme (KVKK) ------------------------------------------------
+
+async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id: UUID) -> None:
+    """Bir kimliğin İŞLETME tarafındaki tüm izini siler — İDEMPOTENT (kayıt yoksa da sorunsuz).
+
+    İKİ FARKLI DAVRANIŞ, tek gerekçeyle:
+      1. Kendi işletme profili + verdiği oylar + check-in'leri → SİLİNİR (kişisel veri).
+         businesses satırı gidince business_stats/stars/comments CASCADE ile gider.
+      2. Başkalarının işletmelerine yazdığı YORUMLAR → SİLİNMEZ, ANONİMLEŞTİRİLİR
+         (sender_id → sabit 'silinmiş kullanıcı' UUID'si).
+         Silmek, işletmelerin ortalamasını ve etiket sayaçlarını geriye dönük bozar;
+         KVKK kişisel veriyi hedefler, yorum METNİNİ değil. (Karar: faz1.md #18.)
+
+    Sıra önemli: önce başkasına verilen oy/yorum, sonra kendi profili (CASCADE)."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("DELETE FROM business_stars WHERE sender_id = $1", business_id)
+            # #46 KVKK — kişinin BAŞKA işletmelere yaptığı check-in'ler de kişisel veridir
+            # (konum + zaman geçmişi). Kendi işletmesininkiler aşağıdaki CASCADE ile gider.
+            # Bu satır atlanırsa hesap silinmiş olmasına rağmen konum geçmişi sistemde kalır.
+            await conn.execute("DELETE FROM check_ins WHERE user_id = $1", business_id)
+            await conn.execute("DELETE FROM business_comment_votes WHERE voter_id = $1", business_id)
+            await conn.execute("DELETE FROM business_comment_reports WHERE reporter_id = $1", business_id)
+            await conn.execute(
+                "UPDATE business_comments SET sender_id = $2 WHERE sender_id = $1",
+                business_id, anonim_id,
+            )
+            # Kendi profili (varsa): stats/stars/comments CASCADE ile birlikte gider.
+            await conn.execute("DELETE FROM businesses WHERE business_id = $1", business_id)

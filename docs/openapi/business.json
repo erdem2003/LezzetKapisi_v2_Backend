@@ -1,0 +1,3372 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Business Service",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe: uygulama ayakta mı? (DB'ye bakmaz — süreç yaşıyor mu yeter.)",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "Readiness probe: business_db'ye bağlanabiliyor muyuz? K8s trafik göndermeden önce sorar.\n\nDB cevap vermiyorsa 503 döner → K8s bu pod'a istek yollamaz.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Create Business",
+        "description": "Profil oluşturur. business_id İSTEKTEN DEĞİL token'daki sub'dan gelir.\nProfil zaten varsa 409 (kişiselleştirme tek kez).",
+        "operationId": "create_business_business_api_businesses_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "List Businesses",
+        "description": "Bir ildeki işletmeler (en yeni önce, sayfalı).",
+        "operationId": "list_businesses_business_api_businesses_get",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2,
+              "description": "Plaka kodu, ör. 06",
+              "title": "City"
+            },
+            "description": "Plaka kodu, ör. 06"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOut"
+                  },
+                  "title": "Response List Businesses Business Api Businesses Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/me": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Get My Business",
+        "description": "Kendi profilim. 404 → kişiselleştirme YAPILMAMIŞ (mobil GATE bunu görüp\nkişiselleştirme ekranına atar); 200 → yapılmış (feed'e).",
+        "operationId": "get_my_business_business_api_businesses_me_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/nearby": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Nearby",
+        "description": "(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).\n#1: open_now / price_level filtreleri SQL'de uygulanır (LIMIT'ten önce elenmeleri gerekir).",
+        "operationId": "nearby_business_api_nearby_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "description": "Enlem (kullanıcının konumu)",
+              "title": "Lat"
+            },
+            "description": "Enlem (kullanıcının konumu)"
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "description": "Boylam (kullanıcının konumu)",
+              "title": "Lng"
+            },
+            "description": "Boylam (kullanıcının konumu)"
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200000,
+              "minimum": 1,
+              "description": "Yarıçap (metre); varsayılan 5 km, en fazla 200 km",
+              "default": 5000,
+              "title": "Radius M"
+            },
+            "description": "Yarıçap (metre); varsayılan 5 km, en fazla 200 km"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "open_now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "#1 — yalnızca ŞU AN açık olanlar",
+              "default": false,
+              "title": "Open Now"
+            },
+            "description": "#1 — yalnızca ŞU AN açık olanlar"
+          },
+          {
+            "name": "price_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "#1 — fiyat segmenti (1=₺ … 4=₺₺₺₺)",
+              "title": "Price Level"
+            },
+            "description": "#1 — fiyat segmenti (1=₺ … 4=₺₺₺₺)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessNearbyOut"
+                  },
+                  "title": "Response Nearby Business Api Nearby Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/search": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Search Businesses",
+        "description": "Adı q'yu İÇEREN işletmeler + opsiyonel şehir filtresi + sıralama (name|rating|comments).",
+        "operationId": "search_businesses_business_api_businesses_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "İşletme adı (içeren, harf duyarsız)",
+              "title": "Q"
+            },
+            "description": "İşletme adı (içeren, harf duyarsız)"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Plaka; boş=Tümü",
+              "title": "City"
+            },
+            "description": "Plaka; boş=Tümü"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(name|rating|comments)$",
+              "description": "Sıralama",
+              "default": "name",
+              "title": "Sort"
+            },
+            "description": "Sıralama"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "open_now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "#1 — yalnızca ŞU AN açık olanlar",
+              "default": false,
+              "title": "Open Now"
+            },
+            "description": "#1 — yalnızca ŞU AN açık olanlar"
+          },
+          {
+            "name": "price_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "#1 — fiyat segmenti",
+              "title": "Price Level"
+            },
+            "description": "#1 — fiyat segmenti"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOut"
+                  },
+                  "title": "Response Search Businesses Business Api Businesses Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/curated": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Curated Businesses",
+        "description": "Ana sayfa rafı: top_rated | most_commented | rising. city verilmezse tüm iller ('Tümü').\nSABİT profil döner; oynak sayaçlar TAZE bindirilir (liste uçlarıyla aynı BusinessOut şekli).",
+        "operationId": "curated_businesses_business_api_businesses_curated_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(top_rated|most_commented|rising)$",
+              "description": "Raf türü",
+              "title": "Kind"
+            },
+            "description": "Raf türü"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Plaka; boş=Tümü",
+              "title": "City"
+            },
+            "description": "Plaka; boş=Tümü"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOut"
+                  },
+                  "title": "Response Curated Businesses Business Api Businesses Curated Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/batch": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Businesses Batch",
+        "description": "Verilen id'lerin profillerini TEK sorguda döner (WHERE business_id = ANY($1)).\n\nFavori listesi yalnızca target_id tutuyor (#5, user_db); mobil 20 favori için\n20 istek atmasın diye bu uç var. Bulunamayan id yanıtta yer almaz — silinmiş\nhedefi mobil listeden eler (dağıtık sistemde referans bütünlüğü okuma anında).",
+        "operationId": "businesses_batch_business_api_businesses_batch_get",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Virgülle ayrılmış işletme id'leri (en fazla 50)",
+              "title": "Ids"
+            },
+            "description": "Virgülle ayrılmış işletme id'leri (en fazla 50)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOut"
+                  },
+                  "title": "Response Businesses Batch Business Api Businesses Batch Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/business-ids": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal Business Ids",
+        "description": "İÇ UÇ — bir ildeki (ve istenirse ilçedeki) işletme id'lerini (UUID str listesi) döner.",
+        "operationId": "internal_business_ids_business_api_internal_business_ids_get",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2,
+              "description": "Plaka kodu",
+              "title": "City"
+            },
+            "description": "Plaka kodu"
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "İlçe adı (opsiyonel, #24)",
+              "title": "District"
+            },
+            "description": "İlçe adı (opsiyonel, #24)"
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Get Business",
+        "description": "İşletme detayı. SABİT profil CACHE'ten gelir (yoksa DB→cache); OYNAK sayaçlar\nbusiness_stats'tan TAZE + her görüntülemede count_clicks artar. Böylece profil cache'i,\ntık/yıldız/yorum/labels değişse de bayatlamaz (yalnızca PATCH invalidate eder).",
+        "operationId": "get_business_business_api_businesses__business_id__get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Update Business",
+        "description": "Profil güncelle. Sahiplik: token'daki sub, düzenlenen id ile aynı olmalı (yoksa 403).",
+        "operationId": "update_business_business_api_businesses__business_id__patch",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/star": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Rate Business",
+        "description": "Bir işletmeye yıldız verir (0–5). HEM user HEM business hesabı verebilir (v1 paritesi:\neski projede rol kısıtı yoktu). Kullanıcı başına TEK oy (upsert). Ortalama burada hesaplanmaz:\nbusiness_stars'a yazılır + stream:star'a event bırakılır → Rating Worker yeniden hesaplar.\nKendine puan YASAK (işletme kendi sayfasını puanlayamaz → şişirme/istismar engeli).",
+        "operationId": "rate_business_business_api_businesses__business_id__star_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/my-star": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Get My Star",
+        "description": "Hesabın bu işletmeye verdiği yıldız (yoksa star_value=null). Mobil, sayfayı açınca önceki\noyu dolu göstermek için çağırır. user + business ikisi de sorabilir. Sahiplik: sender = token\nsub (başkasının oyu görülmez).",
+        "operationId": "get_my_star_business_api_businesses__business_id__my_star_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStarOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/comment": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Add Business Comment",
+        "description": "İşletmeye yorum yazar. count_comments artırılır + stream:comment'e event bırakılır\n(NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ.\n\n#23: body'de lat/lng varsa \"yerinde yazıldı\" rozeti VERİTABANINDA hesaplanır.",
+        "operationId": "add_business_comment_business_api_businesses__business_id__comment_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/comments": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "List Business Comments",
+        "description": "İşletmenin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları\n+ işletmenin cevabı + \"yerinde yazıldı\" rozeti. Yazar adı/avatarı MOBİLDE User servisinden\nsender_id ile çözülür (database-per-service — burada yalnızca sender_id döner).",
+        "operationId": "list_business_comments_business_api_businesses__business_id__comments_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(new|helpful|trusted)$",
+              "description": "new = en yeni · helpful = faydalı bulunan (#2) · trusted = yerinde yazılan (#23)",
+              "default": "new",
+              "title": "Sort"
+            },
+            "description": "new = en yeni · helpful = faydalı bulunan (#2) · trusted = yerinde yazılan (#23)"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentOut"
+                  },
+                  "title": "Response List Business Comments Business Api Businesses  Business Id  Comments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/comments/{comment_id}/vote": {
+      "put": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Vote Business Comment",
+        "description": "Yorumu faydalı (+1) / faydasız (-1) işaretler; vote=0 → oyu GERİ ÇEKER.\nKullanıcı başına tek oy (upsert). Kendi yorumuna oy verme YASAK — \"kendi işletmene\npuan veremezsin\" kuralının aynısı (şişirme engeli).",
+        "operationId": "vote_business_comment_business_api_comments__comment_id__vote_put",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentVoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/comments/{comment_id}/report": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Report Business Comment",
+        "description": "Yorumu bildirir. Aynı kullanıcı aynı yorumu ikinci kez bildirirse yine 204 döner\n(idempotent) ama sayaç ARTMAZ — bildirim sayısı şişirilemez.",
+        "operationId": "report_business_comment_business_api_comments__comment_id__report_post",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/comments/{comment_id}/reply": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Reply Business Comment",
+        "description": "Yoruma cevap yazar/günceller (reply=null → cevabı kaldırır).\nSahiplik: yorumun business_id'si token sub'a eşit değilse 403 (mevcut desen).",
+        "operationId": "reply_business_comment_business_api_comments__comment_id__reply_post",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/comments/{comment_id}": {
+      "delete": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Delete Business Comment",
+        "description": "Yorumu siler — yalnızca YAZARI (sender == token sub). count_comments düşürülür.",
+        "operationId": "delete_business_comment_business_api_businesses__business_id__comments__comment_id__delete",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/comments/{comment_id}/classify": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Classify Comment Internal",
+        "description": "İÇ UÇ — NLP Worker çağırır. Yorumu (labels + classified=true) işaretler ve\nbusiness_stats.labels[8]'e ekler. İdempotent: zaten sınıflandırılmışsa no-op.",
+        "operationId": "classify_comment_internal_business_api_internal_comments__comment_id__classify_post",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/businesses/{business_id}/recompute-stats": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Recompute Business Stats",
+        "description": "İÇ UÇ — Rating Worker çağırır (menü'deki recompute-stats deseninin aynısı; gateway dışarı\naçmaz). businesses'ın yıldız sayaçlarını business_stars'tan yeniden üretir. YALNIZCA yıldız\nalanlarına dokunur (yorum/labels NLP Worker'ın; count_clicks detay görüntülemenin).",
+        "operationId": "recompute_business_stats_business_api_internal_businesses__business_id__recompute_stats_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/statistics": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Business Statistics",
+        "description": "İşletme panelinin tek ucu. YENİ TABLO YOK — hepsi mevcut verilerden türetilir:\nözet sayaçlar business_stats'tan, histogram business_stars'tan, zaman serisi ve\netiket trendi created_at sütunlarından.\n\nSahiplik: sub != {id} ise 403. Bir işletme BAŞKA bir işletmenin panelini göremez —\nbu veri ticari olarak hassastır (kaç kişi baktı, kaç şikâyet geldi).\n\n⚠️ Yemek istatistikleri BURADA YOK: menu_db'de ve cross-DB join YAPILMAZ.\nMobil, Menu servisinin ucunu ayrıca çağırıp birleştirir.",
+        "operationId": "business_statistics_business_api_businesses__business_id__statistics_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "description": "Kaç günlük pencere",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Kaç günlük pencere"
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 52,
+              "minimum": 1,
+              "description": "#27 — etiket trendi kaç hafta",
+              "default": 8,
+              "title": "Weeks"
+            },
+            "description": "#27 — etiket trendi kaç hafta"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatisticsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/summary": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Business Summary",
+        "description": "İşletmenin yorumlarının LLM özeti — cache'ten ANINDA gelir.\n\nsummary=null → henüz üretilmemiş (yeterli yorum yok / OpenAI anahtarı tanımsız).\nBu bir hata değil; mobil bölümü hiç göstermez. #8'in sayısal şeridi zaten oradadır:\nsayaç *ne kadar* der, özet *ne* der.",
+        "operationId": "business_summary_business_api_businesses__business_id__summary_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/business-ids-nearby": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal Business Ids Nearby",
+        "description": "İÇ UÇ — yarıçap içindeki işletme id'leri, EN YAKIN önce.",
+        "operationId": "internal_business_ids_nearby_business_api_internal_business_ids_nearby_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200000,
+              "minimum": 1,
+              "default": 5000,
+              "title": "Radius M"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/reports": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal List Reports",
+        "description": "İÇ UÇ — bildirim kuyruğu. Ayrı moderasyon SERVİSİ açılmadı: bir sütun +\niki internal uç yeterli (faz1.md #3).",
+        "operationId": "internal_list_reports_business_api_internal_reports_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(pending|reviewed|removed)$",
+              "default": "pending",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/reports/{report_id}/resolve": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal Resolve Report",
+        "description": "İÇ UÇ — moderasyon kararı. 'removed' → yorum GİZLENİR (silinmez: etiket sayaçları\ngeriye dönük bozulmasın) ve count_comments düşürülür. Zaten karara bağlanmış bildirim\niçin tekrar çağrılırsa no-op (idempotent).",
+        "operationId": "internal_resolve_report_business_api_internal_reports__report_id__resolve_post",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/internal/businesses/{business_id}": {
+      "delete": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Internal Delete Business",
+        "description": "İÇ UÇ — KVKK silme akışının business_db ayağı. İDEMPOTENT: kayıt yoksa da 204.\n\nYorumlar SİLİNMEZ, anonimleştirilir (karar: faz1.md #18). Profil cache'i de düşürülür,\nyoksa silinen işletme 24 saat daha cache'ten dönerdi.",
+        "operationId": "internal_delete_business_business_api_internal_businesses__business_id__delete",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "x-internal-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/geo/cities": {
+      "get": {
+        "tags": [
+          "geo"
+        ],
+        "summary": "Cities",
+        "operationId": "cities_geo_cities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CityOut"
+                  },
+                  "type": "array",
+                  "title": "Response Cities Geo Cities Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/geo/districts": {
+      "get": {
+        "tags": [
+          "geo"
+        ],
+        "summary": "Districts",
+        "operationId": "districts_geo_districts_get",
+        "parameters": [
+          {
+            "name": "plate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2,
+              "description": "Plaka kodu, ör. 06",
+              "title": "Plate"
+            },
+            "description": "Plaka kodu, ör. 06"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DistrictOut"
+                  },
+                  "title": "Response Districts Geo Districts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityPoint": {
+        "properties": {
+          "gun": {
+            "type": "string",
+            "format": "date",
+            "title": "Gun"
+          },
+          "yildiz_adet": {
+            "type": "integer",
+            "title": "Yildiz Adet"
+          },
+          "yildiz_ortalama": {
+            "type": "number",
+            "title": "Yildiz Ortalama"
+          },
+          "yorum_adet": {
+            "type": "integer",
+            "title": "Yorum Adet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gun",
+          "yildiz_adet",
+          "yildiz_ortalama",
+          "yorum_adet"
+        ],
+        "title": "ActivityPoint",
+        "description": "#12 — günlük aktivite (yıldız + yorum)."
+      },
+      "BusinessCreate": {
+        "properties": {
+          "business_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Business Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 1,
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "profile_photo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Profile Photo"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "amenities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amenities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_name",
+          "city",
+          "latitude",
+          "longitude",
+          "profile_photo"
+        ],
+        "title": "BusinessCreate",
+        "description": "Kişiselleştirme (profil tamamlama) — POST /business-api/businesses.\n\nZorunlu: business_name + city + konum (latitude+longitude) + profile_photo.\nKonum haritadan pin ile (lat+lng birlikte), foto Media Service'ten dönen URL ile gelir.\nBu alanlar mobilde de ⭐ zorunlu; burada da zorunlu kılınarak doğrudan HTTP\nçağrılarında (mobili atlayan istek) da AYNI kural dayatılır (frontend≠tek kapı)."
+      },
+      "BusinessNearbyOut": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "business_name": {
+            "type": "string",
+            "title": "Business Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "profile_photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Photo"
+          },
+          "average_star": {
+            "type": "number",
+            "title": "Average Star"
+          },
+          "total_star": {
+            "type": "number",
+            "title": "Total Star"
+          },
+          "count_star": {
+            "type": "integer",
+            "title": "Count Star"
+          },
+          "count_comments": {
+            "type": "integer",
+            "title": "Count Comments"
+          },
+          "count_clicks": {
+            "type": "integer",
+            "title": "Count Clicks"
+          },
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "amenities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Amenities",
+            "default": []
+          },
+          "open_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Now"
+          },
+          "mesafe_m": {
+            "type": "number",
+            "title": "Mesafe M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "business_name",
+          "description",
+          "city",
+          "district",
+          "address",
+          "latitude",
+          "longitude",
+          "profile_photo",
+          "average_star",
+          "total_star",
+          "count_star",
+          "count_comments",
+          "count_clicks",
+          "labels",
+          "created_at",
+          "mesafe_m"
+        ],
+        "title": "BusinessNearbyOut",
+        "description": "Yakınımdaki (nearby) yanıtı — BusinessOut + kullanıcıya UZAKLIK (metre).\nmesafe_m, PostGIS ST_Distance ile hesaplanır; arayüzde '1.2 km' olarak gösterilir."
+      },
+      "BusinessOut": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "business_name": {
+            "type": "string",
+            "title": "Business Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "profile_photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Photo"
+          },
+          "average_star": {
+            "type": "number",
+            "title": "Average Star"
+          },
+          "total_star": {
+            "type": "number",
+            "title": "Total Star"
+          },
+          "count_star": {
+            "type": "integer",
+            "title": "Count Star"
+          },
+          "count_comments": {
+            "type": "integer",
+            "title": "Count Comments"
+          },
+          "count_clicks": {
+            "type": "integer",
+            "title": "Count Clicks"
+          },
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "amenities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Amenities",
+            "default": []
+          },
+          "open_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "business_name",
+          "description",
+          "city",
+          "district",
+          "address",
+          "latitude",
+          "longitude",
+          "profile_photo",
+          "average_star",
+          "total_star",
+          "count_star",
+          "count_comments",
+          "count_clicks",
+          "labels",
+          "created_at"
+        ],
+        "title": "BusinessOut",
+        "description": "İşletme detay yanıtı. location (geography) iç alandır, dışarı verilmez;\nkonum latitude/longitude olarak döner."
+      },
+      "BusinessUpdate": {
+        "properties": {
+          "business_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "profile_photo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Photo"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "opening_hours": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Hours"
+          },
+          "amenities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amenities"
+          }
+        },
+        "type": "object",
+        "title": "BusinessUpdate",
+        "description": "Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."
+      },
+      "CityOut": {
+        "properties": {
+          "plate": {
+            "type": "string",
+            "title": "Plate"
+          },
+          "city_name": {
+            "type": "string",
+            "title": "City Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plate",
+          "city_name"
+        ],
+        "title": "CityOut",
+        "description": "Geo: il (plaka + ad). /geo/cities listesi."
+      },
+      "ClassifyRequest": {
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Labels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labels"
+        ],
+        "title": "ClassifyRequest",
+        "description": "NLP Worker'ın internal yazma isteği — yorumun BERT etiket indeksleri (0–7)."
+      },
+      "CommentCreate": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "CommentCreate",
+        "description": "İşletmeye yorum yaz — POST /business-api/businesses/{id}/comment.\n\n#23 — lat/lng OPSİYONELDİR. Gönderilirse sunucu, yorumun işletmenin 150 m yakınından\nyazılıp yazılmadığını kendisi hesaplar (\"yerinde yazıldı\" rozeti). İstemci rozeti\nkendisi İDDİA EDEMEZ; yalnızca ham konumu bildirir."
+      },
+      "CommentOut": {
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Comment Id"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sender Id"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply"
+          },
+          "replied_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replied At"
+          },
+          "verified_at_location": {
+            "type": "boolean",
+            "title": "Verified At Location",
+            "default": false
+          },
+          "helpful_up": {
+            "type": "integer",
+            "title": "Helpful Up",
+            "default": 0
+          },
+          "helpful_down": {
+            "type": "integer",
+            "title": "Helpful Down",
+            "default": 0
+          },
+          "helpful_score": {
+            "type": "integer",
+            "title": "Helpful Score",
+            "default": 0
+          },
+          "my_vote": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Vote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment_id",
+          "sender_id",
+          "comment",
+          "created_at"
+        ],
+        "title": "CommentOut",
+        "description": "İşletme yorumu (herkese açık listede döner). labels/classified NLP'nin iç alanları —\ndışarı verilmez; UI metni + yazarı (sender_id) + tarihi gösterir."
+      },
+      "CommentVoteRequest": {
+        "properties": {
+          "vote": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Vote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vote"
+        ],
+        "title": "CommentVoteRequest",
+        "description": "#2 — yorum faydalılık oyu. +1 faydalı, -1 faydasız."
+      },
+      "DistrictOut": {
+        "properties": {
+          "district_id": {
+            "type": "integer",
+            "title": "District Id"
+          },
+          "district_name": {
+            "type": "string",
+            "title": "District Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "district_id",
+          "district_name"
+        ],
+        "title": "DistrictOut",
+        "description": "Geo: ilçe (id + ad). /geo/districts?plate= listesi."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LabelTrendPoint": {
+        "properties": {
+          "hafta": {
+            "type": "string",
+            "format": "date",
+            "title": "Hafta"
+          },
+          "yorum_adet": {
+            "type": "integer",
+            "title": "Yorum Adet"
+          },
+          "hijyen": {
+            "type": "integer",
+            "title": "Hijyen"
+          },
+          "kurye": {
+            "type": "integer",
+            "title": "Kurye"
+          },
+          "kotu_lezzet": {
+            "type": "integer",
+            "title": "Kotu Lezzet"
+          },
+          "porsiyon": {
+            "type": "integer",
+            "title": "Porsiyon"
+          },
+          "eksik_urun": {
+            "type": "integer",
+            "title": "Eksik Urun"
+          },
+          "fiyat_problemi": {
+            "type": "integer",
+            "title": "Fiyat Problemi"
+          },
+          "genel_olumlu": {
+            "type": "integer",
+            "title": "Genel Olumlu"
+          },
+          "belirsiz": {
+            "type": "integer",
+            "title": "Belirsiz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hafta",
+          "yorum_adet",
+          "hijyen",
+          "kurye",
+          "kotu_lezzet",
+          "porsiyon",
+          "eksik_urun",
+          "fiyat_problemi",
+          "genel_olumlu",
+          "belirsiz"
+        ],
+        "title": "LabelTrendPoint",
+        "description": "#27 — bir haftanın etiket sayıları. Anahtarlar labels[8] adlarıyla birebir aynı."
+      },
+      "MyStarOut": {
+        "properties": {
+          "star_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Star Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "star_value"
+        ],
+        "title": "MyStarOut",
+        "description": "Kullanıcının BU işletmeye verdiği yıldız — GET .../{id}/my-star.\nstar_value None → kullanıcı henüz oy vermemiş (mobil boş yıldız gösterir)."
+      },
+      "ReplyRequest": {
+        "properties": {
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply"
+          }
+        },
+        "type": "object",
+        "title": "ReplyRequest",
+        "description": "#12 — işletmenin yoruma cevabı. reply=null → cevabı kaldırır."
+      },
+      "ReportCreate": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReportCreate",
+        "description": "#3 — yorumu bildir. reason serbest metin (mobil hazır sebep listesi sunar)."
+      },
+      "ResolveReportRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(reviewed|removed)$",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ResolveReportRequest",
+        "description": "#3 — moderasyon kararı (internal). 'reviewed' = incelendi, yorum kalsın;\n'removed' = yorum gizlensin."
+      },
+      "StarBucket": {
+        "properties": {
+          "yildiz": {
+            "type": "integer",
+            "title": "Yildiz"
+          },
+          "adet": {
+            "type": "integer",
+            "title": "Adet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "yildiz",
+          "adet"
+        ],
+        "title": "StarBucket",
+        "description": "#12 — yıldız histogramının bir kovası (1–5)."
+      },
+      "StarRequest": {
+        "properties": {
+          "star_value": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Star Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "star_value"
+        ],
+        "title": "StarRequest",
+        "description": "İşletmeye yıldız ver — POST /business-api/businesses/{id}/star. 0–5 arası (business_stars CHECK ile aynı)."
+      },
+      "StatisticsOut": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "average_star": {
+            "type": "number",
+            "title": "Average Star"
+          },
+          "count_star": {
+            "type": "integer",
+            "title": "Count Star"
+          },
+          "count_comments": {
+            "type": "integer",
+            "title": "Count Comments"
+          },
+          "count_clicks": {
+            "type": "integer",
+            "title": "Count Clicks"
+          },
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "unanswered_comments": {
+            "type": "integer",
+            "title": "Unanswered Comments"
+          },
+          "conversion_pct": {
+            "type": "number",
+            "title": "Conversion Pct"
+          },
+          "star_histogram": {
+            "items": {
+              "$ref": "#/components/schemas/StarBucket"
+            },
+            "type": "array",
+            "title": "Star Histogram"
+          },
+          "timeseries": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityPoint"
+            },
+            "type": "array",
+            "title": "Timeseries"
+          },
+          "label_trend": {
+            "items": {
+              "$ref": "#/components/schemas/LabelTrendPoint"
+            },
+            "type": "array",
+            "title": "Label Trend"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "days",
+          "average_star",
+          "count_star",
+          "count_comments",
+          "count_clicks",
+          "labels",
+          "unanswered_comments",
+          "conversion_pct",
+          "star_histogram",
+          "timeseries",
+          "label_trend"
+        ],
+        "title": "StatisticsOut",
+        "description": "#12 — işletme panelinin TEK yanıtı. Yeni tablo yok; hepsi mevcut verilerden türetilir.\n\n⚠️ YEMEK istatistikleri BURADA YOK: onlar menu_db'de ve Business servisi oraya join\natamaz (database-per-service). Mobil, Menu servisinin ucunu ayrıca çağırıp birleştirir."
+      },
+      "SummaryOut": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "based_on_comments": {
+            "type": "integer",
+            "title": "Based On Comments",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "summary"
+        ],
+        "title": "SummaryOut",
+        "description": "#15 — yorumların LLM özeti. İstek yolunda LLM ÇAĞRISI YOKTUR: özet cache'ten gelir,\nyorum sınıflandırıldıktan sonra arka planda tazelenir.\n\nsummary None → henüz üretilmemiş (yeterli yorum yok ya da anahtar tanımsız);\nmobil bu durumda bölümü hiç göstermez."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

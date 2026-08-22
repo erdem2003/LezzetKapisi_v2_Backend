@@ -36,6 +36,7 @@ import redis
 from redis.exceptions import ResponseError
 
 from shared.event_bus import STREAM_MAXLEN, dlq_name
+from shared.logging_setup import request_id_scope
 
 BLOCK_MS = 5_000          # yeni iş yoksa en fazla bu kadar blokla
 IDLE_RETRY_MS = 60_000    # bu kadar süredir askıda kalan pending iş devralınır
@@ -165,22 +166,26 @@ class StreamConsumer:
             self.r.xack(stream, self.group, msg_id)
             return
 
-        try:
-            self.handler(fields)
-            self.r.xack(stream, self.group, msg_id)
-            return
-        except Exception as e:
-            hata = e
+        # F4 — İZ SÜRME: event'i bırakan istek kimliğini (varsa) bu işin log'larına taşı.
+        # Böylece "mobil -> gateway -> business -> kuyruk -> worker -> menu" zinciri tek
+        # request_id ile grep'lenebilir. Kapsam bloktan çıkınca eski değere döner.
+        with request_id_scope(fields.get("request_id")):
+            try:
+                self.handler(fields)
+                self.r.xack(stream, self.group, msg_id)
+                return
+            except Exception as e:
+                hata = e
 
-        sayac = self._teslim_sayisi(stream, msg_id)
-        if sayac >= self.max_deneme:
-            self._dlq_ya_tasi(stream, msg_id, fields, hata, sayac)
-        else:
-            # ACK YOK → mesaj pending kalır → idle_retry_ms sonra XAUTOCLAIM devralır.
-            self.log.warning(
-                "Is islenemedi (%d/%d deneme, tekrar denenecek) stream=%s id=%s: %s",
-                sayac, self.max_deneme, stream, msg_id, hata,
-            )
+            sayac = self._teslim_sayisi(stream, msg_id)
+            if sayac >= self.max_deneme:
+                self._dlq_ya_tasi(stream, msg_id, fields, hata, sayac)
+            else:
+                # ACK YOK → mesaj pending kalır → idle_retry_ms sonra XAUTOCLAIM devralır.
+                self.log.warning(
+                    "Is islenemedi (%d/%d deneme, tekrar denenecek) stream=%s id=%s: %s",
+                    sayac, self.max_deneme, stream, msg_id, hata,
+                )
 
     def tick(self) -> None:
         """Döngünün tek turu. Testler bunu doğrudan çağırabilsin diye ayrı."""

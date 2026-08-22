@@ -27,11 +27,28 @@ COPY requirements.txt ./requirements-shared.txt
 COPY services/yolo_food_classification/requirements.txt ./requirements-svc.txt
 RUN pip install -r requirements-shared.txt -r requirements-svc.txt
 
+# ⚠️ ultralytics, requirements'ta SABİTLENMİŞ olan opencv-python-headless'ın ÜSTÜNE
+# kendi bağımlılığı olan GUI'li `opencv-python`u da kuruyor. İkisi aynı `cv2` paketine
+# yazdığı için `import cv2` GUI sürümünü buluyor ve konteynerde olmayan X kütüphanelerini
+# (libxcb.so.1 ...) arayıp patlıyor:
+#     ImportError: libxcb.so.1: cannot open shared object file
+#
+# İki çözüm vardı: (a) eksik X kütüphanelerini apt ile kurmak, (b) GUI sürümünü etkisizleştirmek.
+# (b) seçildi: sunucuda ekran YOK, GUI opencv ölü ağırlık.
+#
+# `pip uninstall` DENENDİ ve terk edildi: iki paket AYNI `cv2/` dizinini paylaşıyor,
+# uninstall o dizini yedeklemek için taşımaya çalışıyor ve büyük katmanda I/O hatası
+# verebiliyor. Bunun yerine headless sürüm `--force-reinstall --no-deps` ile ÜSTÜNE
+# yazılıyor: `cv2` ikilikleri headless olanlarla değişiyor, X kütüphanesi aranmıyor,
+# ultralytics'in bağımlılık ağacına da dokunulmuyor.
+RUN pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless==4.13.0.92
+
 
 # ---- 2) runtime -----------------------------------------------------------
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONIOENCODING=utf-8 \
     PYTHONPATH=/app \
     PATH="/opt/venv/bin:$PATH" \
     YOLO_CONFIG_DIR=/tmp/ultralytics

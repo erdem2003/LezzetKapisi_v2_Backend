@@ -22,6 +22,7 @@ RUN pip install -r requirements-shared.txt -r requirements-svc.txt
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONIOENCODING=utf-8 \
     PYTHONPATH=/app \
     PATH="/opt/venv/bin:$PATH"
 RUN useradd --create-home --uid 10001 appuser

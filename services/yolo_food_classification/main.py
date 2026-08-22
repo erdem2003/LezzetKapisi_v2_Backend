@@ -23,17 +23,25 @@ from fastapi import APIRouter, Depends, FastAPI, File, UploadFile
 from fastapi.responses import JSONResponse
 from PIL import Image
 
+from shared.logging_setup import install_request_id, setup_logging
+
 from shared.auth_dep import CurrentUser, get_current_user
 
 from services.yolo_food_classification.yolo_model import model
 
-logging.basicConfig(level=logging.INFO)
+# (log kurulumu setup_logging'de — JSON formatter + tek handler)
 log = logging.getLogger("food-classification")
 
 # Bu güvenin altındaki tespitler elenir (eski projede 0.5 sabitti; artık env ile ayarlanabilir).
 CONF_THRESHOLD = float(os.getenv("FOOD_CONF_THRESHOLD", "0.5"))
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("food-classification")
+
 app = FastAPI(title="YOLO Food Classification Service")
+install_request_id(app, "food-classification")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 router = APIRouter(prefix="/food-classification", tags=["food-classification"])
 
 

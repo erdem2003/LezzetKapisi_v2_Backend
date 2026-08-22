@@ -1,0 +1,81 @@
+# =============================================================================
+# #F6 — API Gateway (NGINX) + Ingress: dışarıya açılan TEK kapı
+# =============================================================================
+# İKİ KATMAN VAR, İKİSİ DE GEREKLİ:
+#   Ingress  → TLS sonlandırma + alan adı yönlendirmesi (bulut yük dengeleyici).
+#   Gateway  → yol bazlı yönlendirme + internal uçları kapatma + rate-limit.
+#
+# "Ingress zaten yönlendirme yapıyor, gateway'e ne gerek var?" — Ingress'in
+# internal uçları kapatan regex'i, iki farklı hız limiti bölgesi ve chatbot için
+# uzatılmış timeout'ları taşıması gerekirdi; bunlar Ingress denetleyicisine göre
+# değişen anotasyonlarla yapılır ve TAŞINABİLİR OLMAZ. nginx.conf ise compose'da
+# da GKE'de de aynı dosyadır — kural tek yerde durur.
+#
+# nginx.conf ConfigMap'ten gelir (imaja gömülmez):
+#   kubectl -n lezzet create configmap gateway-conf --from-file=gateway/nginx.conf
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway, namespace: lezzet}
+spec:
+  selector: {app: gateway}
+  ports: [{port: 80, targetPort: 80}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway, namespace: lezzet}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: gateway}}
+  template:
+    metadata: {labels: {app: gateway}}
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports: [{containerPort: 80}]
+          volumeMounts:
+            - {name: conf, mountPath: /etc/nginx/conf.d, readOnly: true}
+          # 127.0.0.1 (localhost DEĞİL): konteynerde localhost önce ::1'e çözülüyor,
+          # nginx yalnızca IPv4 dinliyor → "connection refused" olurdu.
+          livenessProbe:
+            httpGet: {path: /gateway/health, port: 80}
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: {path: /gateway/health, port: 80}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: "50m", memory: "64Mi"}
+            limits: {memory: "192Mi"}
+      volumes:
+        - name: conf
+          configMap: {name: gateway-conf, items: [{key: nginx.conf, path: default.conf}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lezzet-ingress
+  namespace: lezzet
+  annotations:
+    # Yüklemeler (5 MB foto + multipart payı) ve chatbot'un uzun yanıtları için.
+    nginx.ingress.kubernetes.io/proxy-body-size: "12m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  # TLS: cert-manager ile Let's Encrypt sertifikası.
+  # tls:
+  #   - hosts: [api.lezzetkapisi.com]
+  #     secretName: lezzet-tls
+  rules:
+    - host: api.lezzetkapisi.com
+      http:
+        paths:
+          # TEK backend: tüm yollar gateway'e gider, ayrıştırmayı nginx.conf yapar.
+          # Ingress'te servis servis yol yazmıyoruz — yoksa kurallar İKİ yerde
+          # tutulmuş olur ve biri güncellenmeyi unutur.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port: {number: 80}

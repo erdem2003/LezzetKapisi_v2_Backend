@@ -19,15 +19,23 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from shared.logging_setup import install_request_id, setup_logging
+
 from shared.internal_auth import require_internal_token
 
 from services.nlp.inference import classify
 from services.nlp.nlp_model import model
 
-logging.basicConfig(level=logging.INFO)
+# (log kurulumu setup_logging'de — JSON formatter + tek handler)
 log = logging.getLogger("nlp")
 
+# --- F4: yapılandırılmış log (JSON) + istek kimliği ---
+# setup_logging app YARATILMADAN önce çağrılır: lifespan ve uvicorn logger'ları
+# bu andan itibaren aynı JSON formatına yazsın.
+setup_logging("nlp")
+
 app = FastAPI(title="NLP Comment Classification Service")
+install_request_id(app, "nlp")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # NLP servisinin dışa açık HİÇBİR ucu yok — yalnızca NLP Worker çağırır.
 # Bu yüzden koruma router seviyesinde (health/ready app'te, onlar hariç).

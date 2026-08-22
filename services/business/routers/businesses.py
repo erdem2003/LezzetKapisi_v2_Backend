@@ -11,18 +11,29 @@ Yetki iki katman: get_current_user/require_role (kimlik+rol) + uçtaki sub==owne
 Rota sırası önemli: /businesses/me, /businesses/{id}'DEN ÖNCE tanımlı (yoksa "me" id sanılır).
 """
 
+import json
 import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from shared import cache, event_bus
+from shared import cache, event_bus, qr_sign
 from shared.internal_auth import require_internal_token
+from shared.kvkk import ANONIM_KULLANICI
+from shared.ratelimit import rate_limit
 
+from services.business import saatler
+from services.business.config import settings
 from services.business.db import get_pool
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from services.business.repository import businesses_repo as br
 from services.business.schemas import (
+    CheckInCreate,
+    CheckInOut,
+    CheckInStatusOut,
+    QrOut,
+    ActivityPoint,
     BusinessCreate,
     BusinessNearbyOut,
     BusinessOut,
@@ -30,9 +41,26 @@ from services.business.schemas import (
     ClassifyRequest,
     CommentCreate,
     CommentOut,
+    CommentVoteRequest,
+    LabelTrendPoint,
     MyStarOut,
+    ReplyRequest,
+    ReportCreate,
+    ResolveReportRequest,
+    StarBucket,
     StarRequest,
+    StatisticsOut,
+    SummaryOut,
 )
+
+# --- #4 — hesap bazlı hız sınırları (NGINX'in IP limitinin ÜSTÜNE ikinci katman) ---
+# Sayılar "normal kullanıcıyı hiç rahatsız etmeyen, botu hemen durduran" aralıkta:
+# gerçek bir kullanıcı 5 dakikada 5 yorum yazmaz; sahte yorum üreten bir script yazar.
+YORUM_LIMITI = rate_limit("comment", limit=5, window_s=300)     # 5 yorum / 5 dk
+OY_LIMITI = rate_limit("star", limit=30, window_s=300)          # 30 oy / 5 dk (gezinirken hızlı olabilir)
+BILDIRIM_LIMITI = rate_limit("report", limit=10, window_s=3600) # 10 bildirim / saat
+CHECKIN_LIMITI = rate_limit("checkin", limit=10, window_s=3600) # 10 check-in / saat (#49)
+# 10/saat: dürüst kullanıcı bir saatte 10 restorana giremez; betikle toplu check-in denemesini keser.
 
 router = APIRouter(prefix="/business-api", tags=["business"])
 logger = logging.getLogger("business")
@@ -41,8 +69,16 @@ logger = logging.getLogger("business")
 # Profil neredeyse hiç değişmez → cache'lenir, PATCH'te invalidate. Oynak sayaçlar
 # (business_stats) ASLA cache'lenmez; her istekte taze bindirilir (menu deseni).
 _PROFILE_TTL = 24 * 60 * 60          # emniyet supabı; asıl invalidasyon PATCH'te
-_STAT_FIELDS = ("average_star", "total_star", "count_star", "count_comments", "count_clicks", "labels")
-_STAT_DEFAULT = {"average_star": 0.0, "total_star": 0.0, "count_star": 0, "count_comments": 0, "count_clicks": 0, "labels": [0] * 8}
+_STAT_FIELDS = ("average_star", "total_star", "count_star", "count_comments", "count_clicks", "labels",
+                "average_star_verified", "total_star_verified", "count_star_verified",
+                "count_comments_verified")
+_STAT_DEFAULT = {
+    "average_star": 0.0, "total_star": 0.0, "count_star": 0, "count_comments": 0,
+    "count_clicks": 0, "labels": [0] * 8,
+    # #48 - dogrulanmis ikizler; stats satiri olmayan isletme burada da 0'da kalir
+    "average_star_verified": 0.0, "total_star_verified": 0.0,
+    "count_star_verified": 0, "count_comments_verified": 0,
+}
 
 
 def _profile_key(business_id: str) -> str:
@@ -55,6 +91,62 @@ def _profile_to_cache(row) -> dict:
     d["business_id"] = str(d["business_id"])
     if d.get("created_at") is not None:
         d["created_at"] = d["created_at"].isoformat()
+    # JSONB metnini burada çözüyoruz ki cache'te de düzgün JSON dursun.
+    # `open_now` BİLEREK EKLENMEZ: cache'e yazılan her şey 24 saat yaşar, "açık mı"
+    # ise dakikalar içinde değişir. Hesap yanıt üretilirken yapılır (_profili_duzenle).
+    oh = d.get("opening_hours")
+    if isinstance(oh, str):
+        d["opening_hours"] = json.loads(oh) if oh else None
+    if d.get("amenities") is None:
+        d["amenities"] = []
+    return d
+
+
+def _profili_duzenle(d: dict) -> dict:
+    """#1 — profil dict'ini yanıta hazırlar: JSONB'yi çözer ve `open_now`'ı HESAPLAR.
+
+    opening_hours: asyncpg JSONB'yi METİN olarak döndürür (özel codec kurulmadı) → dict'e çevir.
+    open_now: veritabanında TUTULMAZ, cache'lenmez; her yanıtta yeniden hesaplanır.
+    Sebep: profil 24 saat cache'te duruyor, "açık mı" 5 dakikada değişiyor — hesaplanmış
+    değeri cache'e yazmak cache'i yalancı yapardı."""
+    oh = d.get("opening_hours")
+    if isinstance(oh, str):
+        d["opening_hours"] = json.loads(oh) if oh else None
+    if d.get("amenities") is None:
+        d["amenities"] = []
+    d["open_now"] = saatler.acik_mi(d.get("opening_hours"))
+    return d
+
+
+def _guven_bindir(d: dict) -> dict:
+    """#48 — HANGİ puanın gösterileceğine karar verir. Karar TEK YERDE, router'da.
+
+    Neden SQL'de değil: eşik (TRUST_MIN_VERIFIED) bir ayar; SQL'e gömseydik eşiği
+    değiştirmek tüm satırlar için worker'ı yeniden koşturmayı gerektirirdi.
+
+    NEDEN EŞİK VAR: eşiksiz bir kural, 1 doğrulanmış 5 yıldızın 40 gerçek oyu gölgeleyip
+    "5.0" göstermesine izin verirdi — bu, doğrulamayı güven aracı olmaktan çıkarıp YENİ
+    BİR MANİPÜLASYON ARACINA çevirirdi. Eşik, kuralı ancak istatistiksel olarak anlamlı
+    olduğu andan itibaren uygular.
+
+    display_star_source, mobilin rengi seçmesi içindir:
+      verified   → yeşil ✓ "38 doğrulanmış değerlendirme"
+      unverified → GRİ "40 değerlendirme · henüz doğrulanmamış"  (kırmızı DEĞİL:
+                   "doğrulayamadık" demek "bu yalan" demek değildir)
+      none       → "Henüz değerlendirilmedi"
+    """
+    if d.get("count_star_verified", 0) >= settings.trust_min_verified:
+        d["display_star"] = d.get("average_star_verified", 0)
+        d["display_star_count"] = d.get("count_star_verified", 0)
+        d["display_star_source"] = "verified"
+    elif d.get("count_star", 0) > 0:
+        d["display_star"] = d.get("average_star", 0)
+        d["display_star_count"] = d.get("count_star", 0)
+        d["display_star_source"] = "unverified"
+    else:
+        d["display_star"] = None
+        d["display_star_count"] = 0
+        d["display_star_source"] = "none"
     return d
 
 
@@ -63,12 +155,15 @@ async def _attach_stats(pool, items: list[dict]) -> list[dict]:
     istekte taze. Stats satırı olmayan işletme varsayılan 0'larda kalır."""
     if not items:
         return items
+    for it in items:
+        _profili_duzenle(it)
     ids = [UUID(str(it["business_id"])) for it in items]
     smap = await br.stats_for(pool, ids)
     for it in items:
         s = smap.get(str(it["business_id"]))
         for f in _STAT_FIELDS:
             it[f] = (s[f] if s is not None else _STAT_DEFAULT[f])
+        _guven_bindir(it)
     return items
 
 
@@ -83,7 +178,16 @@ async def create_business(
     """Profil oluşturur. business_id İSTEKTEN DEĞİL token'daki sub'dan gelir.
     Profil zaten varsa 409 (kişiselleştirme tek kez)."""
     pool = get_pool()
-    row = await br.create_business(pool, UUID(user.user_id), **body.model_dump())
+    alanlar = body.model_dump()
+    hata = saatler.gecerli_mi(alanlar.get("opening_hours"))
+    if hata:
+        raise HTTPException(status_code=422, detail=hata)
+    # JSONB'ye METİN olarak gider (asyncpg dict kabul etmez, özel codec kurulmadı).
+    alanlar["opening_hours"] = (
+        json.dumps(alanlar["opening_hours"], ensure_ascii=False)
+        if alanlar.get("opening_hours") is not None else None
+    )
+    row = await br.create_business(pool, UUID(user.user_id), **alanlar)
     if row is None:
         raise HTTPException(status_code=409, detail="İşletme profili zaten oluşturulmuş.")
 
@@ -142,11 +246,15 @@ async def nearby(
     lng: float = Query(ge=-180, le=180, description="Boylam (kullanıcının konumu)"),
     radius_m: int = Query(5000, ge=1, le=200000, description="Yarıçap (metre); varsayılan 5 km, en fazla 200 km"),
     limit: int = Query(20, ge=1, le=100),
+    open_now: bool = Query(False, description="#1 — yalnızca ŞU AN açık olanlar"),
+    price_level: int | None = Query(None, ge=1, le=4, description="#1 — fiyat segmenti (1=₺ … 4=₺₺₺₺)"),
     user: CurrentUser = Depends(get_current_user),
 ):
-    """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile)."""
+    """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).
+    #1: open_now / price_level filtreleri SQL'de uygulanır (LIMIT'ten önce elenmeleri gerekir)."""
     pool = get_pool()
-    rows = await br.list_nearby(pool, lat, lng, radius_m, limit)
+    rows = await br.list_nearby(pool, lat, lng, radius_m, limit,
+                                open_now=open_now, price_level=price_level)
     return await _attach_stats(pool, [dict(r) for r in rows])   # mesafe_m korunur, stats bindirilir
 
 
@@ -160,11 +268,14 @@ async def search_businesses(
     sort: str = Query("name", pattern="^(name|rating|comments)$", description="Sıralama"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    open_now: bool = Query(False, description="#1 — yalnızca ŞU AN açık olanlar"),
+    price_level: int | None = Query(None, ge=1, le=4, description="#1 — fiyat segmenti"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """Adı q'yu İÇEREN işletmeler + opsiyonel şehir filtresi + sıralama (name|rating|comments)."""
     pool = get_pool()
-    rows = await br.search_by_name(pool, q, limit, offset, city=city, sort=sort)
+    rows = await br.search_by_name(pool, q, limit, offset, city=city, sort=sort,
+                                   open_now=open_now, price_level=price_level)
     return await _attach_stats(pool, [dict(r) for r in rows])
 
 
@@ -186,13 +297,45 @@ async def curated_businesses(
 
 
 # ---------------------------------------------------------------------------
+# #5 — Toplu okuma (favori listesinin N+1 tuzağının çözümü)
+#      /businesses/{id}'DEN ÖNCE tanımlı olmalı, yoksa "batch" bir id sanılır.
+# ---------------------------------------------------------------------------
+@router.get("/businesses/batch", response_model=list[BusinessOut])
+async def businesses_batch(
+    ids: str = Query(description="Virgülle ayrılmış işletme id'leri (en fazla 50)"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Verilen id'lerin profillerini TEK sorguda döner (WHERE business_id = ANY($1)).
+
+    Favori listesi yalnızca target_id tutuyor (#5, user_db); mobil 20 favori için
+    20 istek atmasın diye bu uç var. Bulunamayan id yanıtta yer almaz — silinmiş
+    hedefi mobil listeden eler (dağıtık sistemde referans bütünlüğü okuma anında)."""
+    parcalar = [p.strip() for p in ids.split(",") if p.strip()]
+    if not parcalar:
+        return []
+    if len(parcalar) > 50:
+        raise HTTPException(status_code=422, detail="En fazla 50 id gönderilebilir.")
+    try:
+        uuidler = [UUID(p) for p in parcalar]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="id listesi geçersiz.")
+
+    pool = get_pool()
+    rows = await br.by_ids(pool, uuidler)
+    return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
 # internal — bir ildeki işletme id'leri (SERVİSLER-ARASI; dışarı açılmaz, JWT yok)
 # Menü servisinin şehir aggregator'ı çağırır (şehir → id'ler → menü filtresi).
 # ---------------------------------------------------------------------------
 @router.get("/internal/business-ids", dependencies=[Depends(require_internal_token)])
-async def internal_business_ids(city: str = Query(min_length=1, max_length=2, description="Plaka kodu")):
-    """İÇ UÇ — bir ildeki tüm işletme id'lerini (UUID str listesi) döner."""
-    ids = await br.ids_by_city(get_pool(), city)
+async def internal_business_ids(
+    city: str = Query(min_length=1, max_length=2, description="Plaka kodu"),
+    district: str | None = Query(None, max_length=80, description="İlçe adı (opsiyonel, #24)"),
+):
+    """İÇ UÇ — bir ildeki (ve istenirse ilçedeki) işletme id'lerini (UUID str listesi) döner."""
+    ids = await br.ids_by_city(get_pool(), city, district)
     return [str(i) for i in ids]
 
 
@@ -227,7 +370,8 @@ async def get_business(
     merged = dict(profile)
     for f in _STAT_FIELDS:
         merged[f] = stats[f]
-    return merged
+    _guven_bindir(merged)
+    return _profili_duzenle(merged)   # open_now HER YANITTA yeniden hesaplanır (cache'ten gelmez)
 
 
 # ---------------------------------------------------------------------------
@@ -250,6 +394,14 @@ async def update_business(
 
     # Kısmi PATCH: yalnızca gönderilen alanlar mevcudun üzerine yazılır.
     patch = body.model_dump(exclude_unset=True)
+    if "opening_hours" in patch:
+        hata = saatler.gecerli_mi(patch["opening_hours"])
+        if hata:
+            raise HTTPException(status_code=422, detail=hata)
+        patch["opening_hours"] = (
+            json.dumps(patch["opening_hours"], ensure_ascii=False)
+            if patch["opening_hours"] is not None else None
+        )
     merged = {
         "business_name": patch.get("business_name", current["business_name"]),
         "description":   patch.get("description",   current["description"]),
@@ -259,6 +411,12 @@ async def update_business(
         "latitude":      patch.get("latitude",      current["latitude"]),
         "longitude":     patch.get("longitude",     current["longitude"]),
         "profile_photo": patch.get("profile_photo", current["profile_photo"]),
+        # --- #1 (mevcut satırdaki değer olduğu gibi korunur; JSONB metin olarak taşınır) ---
+        "phone":         patch.get("phone",         current["phone"]),
+        "website":       patch.get("website",       current["website"]),
+        "price_level":   patch.get("price_level",   current["price_level"]),
+        "opening_hours": patch.get("opening_hours", current["opening_hours"]),
+        "amenities":     patch.get("amenities",     list(current["amenities"] or [])),
     }
     row = await br.update_business(pool, business_id, **merged)
     await cache.delete(_profile_key(str(business_id)))   # profil değişti → cache'i düşür
@@ -268,11 +426,160 @@ async def update_business(
 # ---------------------------------------------------------------------------
 # star (işletmeye yıldız — her giriş yapmış hesap)   — ortalama SENKRON hesaplanmaz (event → Rating Worker)
 # ---------------------------------------------------------------------------
-@router.post("/businesses/{business_id}/star", status_code=204)
+# #46-#47 — Check-in (ziyaret doğrulaması)
+#
+# AKIŞ: Kullanıcı restoranda "Buradayım" der (isterse masadaki QR'ı da okutur) →
+# sunucu mesafeyi ÖLÇER → 24 saatlik ziyaret kaydı açılır → kullanıcı EVDE, akşam
+# yorumunu yazar ve o yorum DOĞRULANMIŞ sayılır.
+#
+# Neden "yazarken yakın ol" değil de bu: yorumların çoğu evde yazılır. Katı kural,
+# GPS taklidi yapan kararlı kötü niyetliyi durdurmaz ama paket servis müşterisini,
+# akşam yazmak isteyeni ve AVM'de GPS'i şaşan GERÇEK müşteriyi engellerdi.
+# ---------------------------------------------------------------------------
+@router.get("/businesses/me/qr", response_model=QrOut)
+async def my_business_qr(user: CurrentUser = Depends(require_role("business"))):
+    """İşletmenin masaya yapıştıracağı QR'ın içeriği. Görseli mobil çizer (ZXing).
+
+    QR SABİTTİR — bir kez basılır, bir daha değişmez. Dönen/TOTP QR reddedildi:
+    ekran ya da tablet gerektirir, bir esnaf lokantasının masasında öyle bir cihaz yok.
+
+    "Fotoğrafı çekilip paylaşılırsa?" — zararsız: QR tek başına yetmez, check-in
+    ayrıca KONUM da ister. Evdeki kişi metne sahip olsa da mesafe testini geçemez.
+    Sabit sırrı, değişken konum korur.
+    """
+    try:
+        payload = qr_sign.build_payload(user.user_id)
+    except ValueError:
+        # Sır yapılandırılmamış. Sahte/boş QR üretmek doğrulamayı sessizce kapatmak
+        # olurdu → fail-closed (shared/internal_auth.py ile aynı çizgi).
+        raise HTTPException(status_code=503, detail="QR imzalama yapılandırılmamış.")
+    return {
+        "business_id": UUID(user.user_id),
+        "payload": payload,
+        "signature": qr_sign.sign(user.user_id),
+    }
+
+
+@router.post("/businesses/{business_id}/check-in", response_model=CheckInOut)
+async def create_check_in(
+    business_id: UUID,
+    body: CheckInCreate,
+    user: CurrentUser = Depends(CHECKIN_LIMITI),   # #49 — kimlik de buradan gelir
+):
+    """"Buradayım". Mesafeyi SUNUCU ölçer; istemcinin "yakınım" iddiasına güvenilmez.
+
+    409 → uzaktasın / sahte konum / hassasiyet düşük. Neden 409: 422 FastAPI'nin kendi
+    doğrulama gövdesiyle karışırdı, 403 bir yetki sorunu değil — bu bir DURUM ÇAKIŞMASI:
+    "iddia ettiğin yerde değilsin".
+    """
+    if str(business_id) == user.user_id:
+        raise HTTPException(status_code=403, detail="Kendi işletmene check-in yapamazsın.")
+
+    # #49 — iki ucuz fren. İkisi de dürüst kullanıcıyı zorlamaz.
+    if body.is_mock:
+        raise HTTPException(status_code=409, detail="Sahte konum algılandı; ziyaret doğrulanamaz.")
+    if body.accuracy_m is not None and body.accuracy_m > settings.checkin_max_accuracy_m:
+        raise HTTPException(status_code=409,
+                            detail="Konum hassasiyeti düşük. Açık alana çıkıp tekrar dene.")
+
+    pool = get_pool()
+
+    # Aktif ziyaret varsa YENİ SATIR AÇMA, SÜREYİ UZATMA (idempotent).
+    # Uzatsaydık evden 23. saatte tekrar dokunup sonsuza dek doğrulanmış kalmak mümkün
+    # olurdu. Yeni satır için zaten yakınlık şartı var — evden gelen istek 409 alır.
+    mevcut = await br.open_check_in(pool, business_id, UUID(user.user_id))
+    if mevcut is not None:
+        kalan = int((mevcut["expires_at"] - datetime.now(timezone.utc)).total_seconds())
+        return {
+            "check_in_id": mevcut["check_in_id"], "business_id": business_id,
+            "level": mevcut["level"], "created": False,
+            "created_at": mevcut["created_at"], "usable_from": mevcut["usable_from"],
+            "expires_at": mevcut["expires_at"], "distance_m": 0.0,
+            "seconds_left": max(kalan, 0),
+        }
+
+    mesafe = await br.measure_distance(pool, business_id, body.latitude, body.longitude)
+    if mesafe is None:
+        raise HTTPException(status_code=404,
+                            detail="İşletme bulunamadı ya da konumu tanımlı değil.")
+    if mesafe > settings.checkin_radius_m:
+        raise HTTPException(
+            status_code=409,
+            detail=f"İşletmeye çok uzaktasın (~{int(mesafe)} m). Yaklaşıp tekrar dene.",
+        )
+
+    # QR varsa kademe 2. İmza SUNUCUDA doğrulanır ve b= alanı istenen işletmeyle
+    # eşleşmek zorunda — başkasının QR'ıyla buraya check-in yapılamasın.
+    level = br.LEVEL_LOCATION
+    if body.qr_payload:
+        cozum = qr_sign.parse_payload(body.qr_payload)
+        if cozum is None or cozum[0] != str(business_id) or not qr_sign.verify(*cozum):
+            raise HTTPException(status_code=403,
+                                detail="QR kodu bu işletmeye ait değil ya da geçersiz.")
+        level = br.LEVEL_QR
+
+    row = await br.create_check_in(
+        pool, business_id, UUID(user.user_id),
+        level=level, lat=body.latitude, lng=body.longitude,
+        distance_m=mesafe, accuracy_m=body.accuracy_m,
+        window_hours=settings.checkin_window_hours,
+        dwell_minutes=settings.checkin_dwell_minutes,
+    )
+    kalan = int((row["expires_at"] - datetime.now(timezone.utc)).total_seconds())
+    return {
+        "check_in_id": row["check_in_id"], "business_id": business_id,
+        "level": row["level"], "created": True,
+        "created_at": row["created_at"], "usable_from": row["usable_from"],
+        "expires_at": row["expires_at"], "distance_m": round(mesafe, 1),
+        "seconds_left": max(kalan, 0),
+    }
+
+
+@router.get("/businesses/{business_id}/my-check-in", response_model=CheckInStatusOut)
+async def my_check_in(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    """Mobilin "Buradayım" kartı için: aktif mi, ne kadar kaldı, bekleme bitti mi."""
+    row = await br.active_check_in(get_pool(), business_id, UUID(user.user_id))
+    if row is None:
+        return {"active": False}
+    simdi = datetime.now(timezone.utc)
+    return {
+        "active": True,
+        "check_in_id": row["check_in_id"],
+        "level": row["level"],
+        "usable_from": row["usable_from"],
+        "expires_at": row["expires_at"],
+        "seconds_left": max(int((row["expires_at"] - simdi).total_seconds()), 0),
+        "seconds_until_usable": max(int((row["usable_from"] - simdi).total_seconds()), 0),
+    }
+
+
+@router.get("/internal/active-check-in", dependencies=[Depends(require_internal_token)])
+async def internal_active_check_in(user_id: UUID, business_id: UUID):
+    """İÇ UÇ — Menu servisi çağırır (menu_db'de ne check-in ne konum var).
+
+    Boolean DEĞİL KİMLİK döner: menü kotası (#49) check_in_id üzerinden sayılıyor ve
+    "bu yorumu hangi ziyaret yetkilendirdi" denetim izi ancak id ile mümkün.
+
+    Çağıran bu uca ulaşamazsa oyu YİNE KAYDEDER ama kademe 0 yazar — fail-open
+    yazmada, fail-closed rozette (gerekçe: services/menu/routers/menu.py).
+    """
+    row = await br.active_check_in(get_pool(), business_id, user_id)
+    if row is None:
+        return {"active": False, "check_in_id": None, "level": 0}
+    return {
+        "active": True,
+        "check_in_id": str(row["check_in_id"]),
+        "level": row["level"],
+        "expires_at": row["expires_at"].isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
+@router.post("/businesses/{business_id}/star")
 async def rate_business(
     business_id: UUID,
     body: StarRequest,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(OY_LIMITI),   # #4: hesap bazlı hız sınırı
 ):
     """Bir işletmeye yıldız verir (0–5). HEM user HEM business hesabı verebilir (v1 paritesi:
     eski projede rol kısıtı yoktu). Kullanıcı başına TEK oy (upsert). Ortalama burada hesaplanmaz:
@@ -284,7 +591,9 @@ async def rate_business(
     if await br.get_business_by_id(pool, business_id) is None:
         raise HTTPException(status_code=404, detail="İşletme bulunamadı.")
 
-    await br.upsert_star(pool, business_id, UUID(user.user_id), body.star_value)
+    # #48 — dönen kademe: aktif check-in varsa oy DOĞRULANMIŞ, yani ortalamaya girer.
+    # Yanıtta geri veriyoruz ki mobil ikinci bir istek atmadan rozeti gösterebilsin.
+    kademe = await br.upsert_star(pool, business_id, UUID(user.user_id), body.star_value)
 
     # Event: {source, target_id} — değeri TAŞIMAZ; worker sahibinden yeniden hesaplar (best-effort).
     #
@@ -297,10 +606,14 @@ async def rate_business(
     except Exception as e:
         logger.warning("stream:star yayınlanamadı (yıldız yine de kaydedildi): %s", e)
 
+    return {"verification_level": kademe}
+
 
 # ---------------------------------------------------------------------------
 # my-star (hesabın BU işletmeye verdiği oy) — her giriş yapmış hesap
 # ---------------------------------------------------------------------------
+
+
 @router.get("/businesses/{business_id}/my-star", response_model=MyStarOut)
 async def get_my_star(
     business_id: UUID,
@@ -320,15 +633,21 @@ async def get_my_star(
 async def add_business_comment(
     business_id: UUID,
     body: CommentCreate,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(YORUM_LIMITI),   # #4: hesap bazlı hız sınırı (kimlik de buradan gelir)
 ):
     """İşletmeye yorum yazar. count_comments artırılır + stream:comment'e event bırakılır
-    (NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ."""
+    (NLP Worker sonra labels'ı doldurur; best-effort). Ortalama/etiket burada HESAPLANMAZ.
+
+    #23 + #46: yorum İKİ yoldan doğrulanabilir — (a) aktif check-in varsa (evden yazma),
+    (b) yazarken zaten yakınsa. İkisi de aynı şeyi kanıtlar: kişi oradaydı."""
     pool = get_pool()
     if await br.get_business_by_id(pool, business_id) is None:
         raise HTTPException(status_code=404, detail="İşletme bulunamadı.")
 
-    row = await br.add_comment(pool, business_id, UUID(user.user_id), body.comment)
+    row = await br.add_comment(
+        pool, business_id, UUID(user.user_id), body.comment, body.latitude, body.longitude,
+        radius_m=settings.checkin_radius_m,
+    )
 
     try:
         await event_bus.publish(
@@ -351,12 +670,81 @@ async def list_business_comments(
     business_id: UUID,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    sort: str = Query("new", pattern="^(new|helpful|trusted)$",
+                      description="new = en yeni · helpful = faydalı bulunan (#2) · trusted = yerinde yazılan (#23)"),
     user: CurrentUser = Depends(get_current_user),
 ):
-    """İşletmenin yorumları (en yeni önce, sayfalı). Yazar adı/avatarı MOBİLDE User servisinden
+    """İşletmenin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları
+    + işletmenin cevabı + "yerinde yazıldı" rozeti. Yazar adı/avatarı MOBİLDE User servisinden
     sender_id ile çözülür (database-per-service — burada yalnızca sender_id döner)."""
-    rows = await br.list_comments(get_pool(), business_id, limit, offset)
+    rows = await br.list_comments(
+        get_pool(), business_id, limit, offset, sort=sort, viewer_id=UUID(user.user_id),
+    )
     return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# #2 — yorum faydalılık oyu (her giriş yapmış hesap; KENDİ yorumuna oy YASAK)
+# ---------------------------------------------------------------------------
+@router.put("/comments/{comment_id}/vote", status_code=204)
+async def vote_business_comment(
+    comment_id: UUID,
+    body: CommentVoteRequest,
+    user: CurrentUser = Depends(OY_LIMITI),
+):
+    """Yorumu faydalı (+1) / faydasız (-1) işaretler; vote=0 → oyu GERİ ÇEKER.
+    Kullanıcı başına tek oy (upsert). Kendi yorumuna oy verme YASAK — "kendi işletmene
+    puan veremezsin" kuralının aynısı (şişirme engeli)."""
+    pool = get_pool()
+    row = await br.get_comment(pool, comment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Yorum bulunamadı.")
+    if str(row["sender_id"]) == user.user_id:
+        raise HTTPException(status_code=403, detail="Kendi yorumuna oy veremezsin.")
+
+    if body.vote == 0:
+        await br.delete_comment_vote(pool, comment_id, UUID(user.user_id))
+    else:
+        await br.upsert_comment_vote(pool, comment_id, UUID(user.user_id), body.vote)
+
+
+# ---------------------------------------------------------------------------
+# #3 — yorumu bildir (moderasyon kuyruğuna düşer)
+# ---------------------------------------------------------------------------
+@router.post("/comments/{comment_id}/report", status_code=204)
+async def report_business_comment(
+    comment_id: UUID,
+    body: ReportCreate,
+    user: CurrentUser = Depends(BILDIRIM_LIMITI),
+):
+    """Yorumu bildirir. Aynı kullanıcı aynı yorumu ikinci kez bildirirse yine 204 döner
+    (idempotent) ama sayaç ARTMAZ — bildirim sayısı şişirilemez."""
+    pool = get_pool()
+    if await br.get_comment(pool, comment_id) is None:
+        raise HTTPException(status_code=404, detail="Yorum bulunamadı.")
+    await br.add_report(pool, comment_id, UUID(user.user_id), body.reason)
+
+
+# ---------------------------------------------------------------------------
+# #12 — işletmenin yoruma cevabı (YALNIZCA yorumun yazıldığı işletme)
+# ---------------------------------------------------------------------------
+@router.post("/comments/{comment_id}/reply", response_model=CommentOut)
+async def reply_business_comment(
+    comment_id: UUID,
+    body: ReplyRequest,
+    user: CurrentUser = Depends(require_role("business")),
+):
+    """Yoruma cevap yazar/günceller (reply=null → cevabı kaldırır).
+    Sahiplik: yorumun business_id'si token sub'a eşit değilse 403 (mevcut desen)."""
+    pool = get_pool()
+    row = await br.get_comment(pool, comment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Yorum bulunamadı.")
+    if str(row["business_id"]) != user.user_id:
+        raise HTTPException(status_code=403, detail="Yalnızca kendi işletmene gelen yoruma cevap verebilirsin.")
+
+    guncel = await br.set_reply(pool, comment_id, body.reply)
+    return dict(guncel)
 
 
 @router.delete("/businesses/{business_id}/comments/{comment_id}")
@@ -404,3 +792,157 @@ async def recompute_business_stats(business_id: UUID):
     açmaz). businesses'ın yıldız sayaçlarını business_stars'tan yeniden üretir. YALNIZCA yıldız
     alanlarına dokunur (yorum/labels NLP Worker'ın; count_clicks detay görüntülemenin)."""
     await br.recompute_stats(get_pool(), business_id)
+
+
+# ---------------------------------------------------------------------------
+# #12 · #27 — İşletme paneli: istatistik + etiket trendi (YALNIZCA sahibi)
+# ---------------------------------------------------------------------------
+@router.get("/businesses/{business_id}/statistics", response_model=StatisticsOut)
+async def business_statistics(
+    business_id: UUID,
+    days: int = Query(30, ge=1, le=365, description="Kaç günlük pencere"),
+    weeks: int = Query(8, ge=1, le=52, description="#27 — etiket trendi kaç hafta"),
+    user: CurrentUser = Depends(require_role("business")),
+):
+    """İşletme panelinin tek ucu. YENİ TABLO YOK — hepsi mevcut verilerden türetilir:
+    özet sayaçlar business_stats'tan, histogram business_stars'tan, zaman serisi ve
+    etiket trendi created_at sütunlarından.
+
+    Sahiplik: sub != {id} ise 403. Bir işletme BAŞKA bir işletmenin panelini göremez —
+    bu veri ticari olarak hassastır (kaç kişi baktı, kaç şikâyet geldi).
+
+    ⚠️ Yemek istatistikleri BURADA YOK: menu_db'de ve cross-DB join YAPILMAZ.
+    Mobil, Menu servisinin ucunu ayrıca çağırıp birleştirir."""
+    if str(business_id) != user.user_id:
+        raise HTTPException(status_code=403, detail="Yalnızca kendi istatistiklerini görebilirsin.")
+
+    pool = get_pool()
+    stats = await br.stats_for(pool, [business_id])
+    s = stats.get(str(business_id))
+    if s is None:
+        raise HTTPException(status_code=404, detail="İşletme profili bulunamadı.")
+
+    histogram = await br.star_histogram(pool, business_id)
+    seri = await br.activity_timeseries(pool, business_id, days)
+    trend = await br.label_trend(pool, business_id, weeks)
+    cevapsiz = await br.unanswered_comments(pool, business_id)
+
+    tik = s["count_clicks"] or 0
+    return StatisticsOut(
+        business_id=business_id,
+        days=days,
+        average_star=s["average_star"],
+        count_star=s["count_star"],
+        count_comments=s["count_comments"],
+        count_clicks=tik,
+        labels=list(s["labels"]),
+        unanswered_comments=cevapsiz,
+        # Tık ile yorum arasındaki oran: çıplak sayaçlardan daha anlamlı tek gösterge.
+        conversion_pct=round((s["count_comments"] / tik) * 100, 1) if tik else 0.0,
+        star_histogram=[StarBucket(**dict(r)) for r in histogram],
+        timeseries=[ActivityPoint(**dict(r)) for r in seri],
+        label_trend=[LabelTrendPoint(**dict(r)) for r in trend],
+    )
+
+
+# ---------------------------------------------------------------------------
+# #15 — Yorum özeti (LLM). İSTEK YOLUNDA LLM ÇAĞRISI YOK: yalnızca cache okunur.
+# ---------------------------------------------------------------------------
+def _summary_key(business_id: str) -> str:
+    """Chatbot servisi bu anahtara YAZAR, business servisi OKUR (ortak Cache Redis).
+
+    Neden HTTP değil cache üzerinden: özet, kullanıcı isteğinden bağımsız olarak
+    (yorum sınıflandırıldıktan sonra) üretiliyor. Business'ın chatbot'a senkron
+    sorması, LLM gecikmesini istek yoluna geri sokardı."""
+    return f"summary:business:{business_id}"
+
+
+@router.get("/businesses/{business_id}/summary", response_model=SummaryOut)
+async def business_summary(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    """İşletmenin yorumlarının LLM özeti — cache'ten ANINDA gelir.
+
+    summary=null → henüz üretilmemiş (yeterli yorum yok / OpenAI anahtarı tanımsız).
+    Bu bir hata değil; mobil bölümü hiç göstermez. #8'in sayısal şeridi zaten oradadır:
+    sayaç *ne kadar* der, özet *ne* der."""
+    veri = await cache.get_json(_summary_key(str(business_id)))
+    if not veri:
+        return SummaryOut(business_id=business_id, summary=None)
+    return SummaryOut(
+        business_id=business_id,
+        summary=veri.get("summary"),
+        based_on_comments=veri.get("based_on_comments", 0),
+    )
+
+
+# ---------------------------------------------------------------------------
+# internal — #17: yakındaki işletme id'leri (Menu servisi "yakınımdaki lahmacuncular"
+# sorusunu yanıtlarken çağırır; konum burada, kategori menu_db'de → cross-DB join YOK)
+# ---------------------------------------------------------------------------
+@router.get("/internal/business-ids-nearby", dependencies=[Depends(require_internal_token)])
+async def internal_business_ids_nearby(
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    radius_m: int = Query(5000, ge=1, le=200000),
+    limit: int = Query(200, ge=1, le=500),
+):
+    """İÇ UÇ — yarıçap içindeki işletme id'leri, EN YAKIN önce."""
+    ids = await br.ids_nearby(get_pool(), lat, lng, radius_m, limit)
+    return [str(i) for i in ids]
+
+
+# ---------------------------------------------------------------------------
+# internal — #3: moderasyon kuyruğu (dışarı açılmaz; gateway zaten 404 verir)
+# ---------------------------------------------------------------------------
+@router.get("/internal/reports", dependencies=[Depends(require_internal_token)])
+async def internal_list_reports(
+    status: str = Query("pending", pattern="^(pending|reviewed|removed)$"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    """İÇ UÇ — bildirim kuyruğu. Ayrı moderasyon SERVİSİ açılmadı: bir sütun +
+    iki internal uç yeterli (faz1.md #3)."""
+    rows = await br.list_reports(get_pool(), status, limit, offset)
+    return [
+        {
+            "report_id": str(r["report_id"]),
+            "comment_id": str(r["comment_id"]),
+            "reporter_id": str(r["reporter_id"]),
+            "business_id": str(r["business_id"]),
+            "sender_id": str(r["sender_id"]),
+            "reason": r["reason"],
+            "status": r["status"],
+            "comment": r["comment"],
+            "comment_status": r["comment_status"],
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.post(
+    "/internal/reports/{report_id}/resolve",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_resolve_report(report_id: UUID, body: ResolveReportRequest):
+    """İÇ UÇ — moderasyon kararı. 'removed' → yorum GİZLENİR (silinmez: etiket sayaçları
+    geriye dönük bozulmasın) ve count_comments düşürülür. Zaten karara bağlanmış bildirim
+    için tekrar çağrılırsa no-op (idempotent)."""
+    await br.resolve_report(get_pool(), report_id, body.status)
+
+
+# ---------------------------------------------------------------------------
+# internal — #18: hesap silindiğinde işletme tarafını temizle (Account Worker çağırır)
+# ---------------------------------------------------------------------------
+@router.delete(
+    "/internal/businesses/{business_id}",
+    status_code=204,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_delete_business(business_id: UUID):
+    """İÇ UÇ — KVKK silme akışının business_db ayağı. İDEMPOTENT: kayıt yoksa da 204.
+
+    Yorumlar SİLİNMEZ, anonimleştirilir (karar: faz1.md #18). Profil cache'i de düşürülür,
+    yoksa silinen işletme 24 saat daha cache'ten dönerdi."""
+    await br.delete_business_data(get_pool(), business_id, ANONIM_KULLANICI)
+    await cache.delete(_profile_key(str(business_id)), _summary_key(str(business_id)))

@@ -27,6 +27,7 @@ from shared.jwt_utils import create_access_token, create_refresh_token, decode_r
 from services.auth.config import settings
 from services.auth.db import get_pool
 from services.auth.schemas import (
+    DeleteAccountRequest,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
@@ -351,3 +352,52 @@ async def logout_all(user: CurrentUser = Depends(get_current_user)):
     await rt.delete_all_for_subject(pool, UUID(user.user_id))
     log.info("Tum oturumlar kapatildi: subject=%s", user.user_id)
     return MessageResponse(message="Tüm cihazlardaki oturumlar kapatıldı.")
+
+
+# ---------------------------------------------------------------------------
+# #18 — Hesap silme (KVKK / GDPR "unutulma hakkı")
+# ---------------------------------------------------------------------------
+@router.delete("/account", response_model=MessageResponse)
+async def delete_account(
+    body: DeleteAccountRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Hesabı siler: kimlik kaydı gider, tüm oturumlar yakılır, kalan servislere
+    silme event'i bırakılır.
+
+    ŞİFRE TEKRARI ZORUNLU: access token'ı ele geçiren biri (ör. açık kalmış bir cihaz)
+    hesabı silememeli. Geri dönüşü olmayan işlemler ikinci bir kanıt ister.
+
+    ⚠️ BEST-EFFORT DEĞİL: event kuyruğa bırakılamazsa uç **503** döner ve kimlik SİLİNMEZ.
+    Ters sırada olsaydı (önce sil, sonra yayınla) kuyruk düştüğünde kimlik silinir ama
+    profil/menü/yorum verisi 4 veritabanında öksüz kalırdı — KVKK açısından kabul edilemez.
+    Bu, C2'deki `stream:mail` kararının aynısıdır (DURUM.md §2.1).
+
+    Neden dağıtık: kullanıcı verisi 4 ayrı veritabanında ve tek transaction YOK. Silme
+    Account Worker tarafından, her servisin kendi internal ucu HTTP ile çağrılarak yapılır
+    (worker başka servisin DB'sine dokunmaz). İşler idempotent olduğu için event iki kez
+    işlense de sonuç değişmez."""
+    pool = get_pool()
+    cred = await cr.get_credential_with_password(pool, UUID(user.user_id))
+    if cred is None:
+        raise HTTPException(status_code=404, detail="Kimlik bulunamadı.")
+    if not verify_password(body.password, cred["password_hash"]):
+        raise HTTPException(status_code=403, detail="Şifre hatalı.")
+
+    # 1) ÖNCE event: patlarsa hiçbir şey silinmemiş olur (fail-fast).
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_ACCOUNT_DELETED,
+            {"sub_id": user.user_id, "role": cred["role"]},
+        )
+    except Exception as e:
+        log.error("Hesap silme event'i kuyruğa bırakılamadı: %s", e)
+        raise HTTPException(
+            status_code=503,
+            detail="Hesap silme şu an başlatılamıyor, lütfen biraz sonra tekrar dene.",
+        )
+
+    # 2) Sonra kimlik + oturumlar (refresh_tokens/email_verifications CASCADE ile gider).
+    await cr.delete_credential(pool, UUID(user.user_id))
+    log.info("Hesap silindi: subject=%s role=%s", user.user_id, cred["role"])
+    return MessageResponse(message="Hesabın silindi. Verilerin kaldırılıyor.")

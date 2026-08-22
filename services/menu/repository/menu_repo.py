@@ -27,7 +27,11 @@ async def create_menu_item(
     food_photo_url: str | None,
     category_ids: list[int],
 ) -> asyncpg.Record:
-    """menu_items satırını oluşturur + menu_stats'ta 1:1 boş satır açar (tek transaction)."""
+    """menu_items satırını oluşturur + menu_stats'ta 1:1 boş satır açar + fiyat geçmişine
+    BAŞLANGIÇ kaydını düşer (tek transaction).
+
+    #24 — başlangıç fiyatı neden yazılıyor: yazılmasaydı ilk zamda "önceki fiyat"
+    bilinmez, ilk değişim yüzdesi hesaplanamazdı."""
     async with pool.acquire() as conn:
         async with conn.transaction():
             row = await conn.fetchrow(
@@ -40,6 +44,10 @@ async def create_menu_item(
                 business_id, food_name, food_description, food_price, food_photo_url, category_ids,
             )
             await conn.execute("INSERT INTO menu_stats (menu_id) VALUES ($1)", row["menu_id"])
+            await conn.execute(
+                "INSERT INTO price_history (menu_id, old_price, new_price) VALUES ($1, NULL, $2)",
+                row["menu_id"], food_price,
+            )
     return row
 
 
@@ -97,7 +105,7 @@ async def curated(
 
 
 async def update_menu_item(
-    db: DB,
+    pool: asyncpg.Pool,
     menu_id: UUID,
     *,
     food_name: str,
@@ -106,24 +114,36 @@ async def update_menu_item(
     food_photo_url: str | None,
     category_ids: list[int],
     active: bool,
+    old_price: float | None = None,
 ) -> asyncpg.Record | None:
     """SABİT alanların tamamını yazar (çağıran mevcutla birleştirir → kısmi PATCH etkisi).
-    updated_at yenilenir (cache invalidasyonunun tetikleyicisi)."""
-    return await db.fetchrow(
-        f"""
-        UPDATE menu_items SET
-            food_name        = $2,
-            food_description = $3,
-            food_price       = $4,
-            food_photo_url   = $5,
-            category_ids     = $6,
-            active           = $7,
-            updated_at       = now()
-        WHERE menu_id = $1
-        RETURNING {_COLS}
-        """,
-        menu_id, food_name, food_description, food_price, food_photo_url, category_ids, active,
-    )
+    updated_at yenilenir (cache invalidasyonunun tetikleyicisi).
+
+    #24 — fiyat GERÇEKTEN değiştiyse aynı transaction içinde price_history'ye satır düşer.
+    Değişmediyse yazılmaz: her düzenlemede satır atmak seriyi anlamsız tekrarla şişirirdi."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                f"""
+                UPDATE menu_items SET
+                    food_name        = $2,
+                    food_description = $3,
+                    food_price       = $4,
+                    food_photo_url   = $5,
+                    category_ids     = $6,
+                    active           = $7,
+                    updated_at       = now()
+                WHERE menu_id = $1
+                RETURNING {_COLS}
+                """,
+                menu_id, food_name, food_description, food_price, food_photo_url, category_ids, active,
+            )
+            if row is not None and old_price is not None and old_price != food_price:
+                await conn.execute(
+                    "INSERT INTO price_history (menu_id, old_price, new_price) VALUES ($1, $2, $3)",
+                    menu_id, old_price, food_price,
+                )
+    return row
 
 
 async def soft_delete(db: DB, menu_id: UUID) -> None:
@@ -136,18 +156,34 @@ async def list_food_categories(db: DB) -> list[asyncpg.Record]:
     return await db.fetch("SELECT food_id, food_name FROM food_categories ORDER BY food_id")
 
 
-async def upsert_star(db: DB, menu_id: UUID, sender_id: UUID, star_value: float) -> None:
+async def upsert_star(
+    db: DB, menu_id: UUID, sender_id: UUID, star_value: float,
+    *, level: int = 0, check_in_id: UUID | None = None,
+) -> int:
     """Kullanıcının bir yemeğe yıldızı — UNIQUE(sender_id, menu_id) → tekrar verirse GÜNCELLER.
-    Ortalama BURADA hesaplanmaz: event → Rating Worker → recompute_stats (asenkron)."""
-    await db.execute(
+    Ortalama BURADA hesaplanmaz: event → Rating Worker → recompute_stats (asenkron).
+
+    #49 — Kademe DIŞARIDAN gelir: menu servisi konuma erişemez (database-per-service),
+    kararı business servisi verir (internal/active-check-in). Burada yalnızca sonuç yazılır.
+
+    Kademe YAPIŞKAN (GREATEST) — business tarafıyla aynı gerekçe: kullanıcı oy hakkını
+    orada bulunarak kazandı, sonradan puanını düzeltmesi cezalandırılmamalı.
+    Dönen: satırın nihai kademesi."""
+    row = await db.fetchrow(
         """
-        INSERT INTO menu_stars (sender_id, menu_id, star_value)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (sender_id, menu_id)
-        DO UPDATE SET star_value = EXCLUDED.star_value, updated_at = now()
+        INSERT INTO menu_stars (sender_id, menu_id, star_value, verification_level, check_in_id)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (sender_id, menu_id) DO UPDATE SET
+            star_value         = EXCLUDED.star_value,
+            verification_level = GREATEST(menu_stars.verification_level,
+                                          EXCLUDED.verification_level),
+            check_in_id        = COALESCE(menu_stars.check_in_id, EXCLUDED.check_in_id),
+            updated_at         = now()
+        RETURNING verification_level
         """,
-        sender_id, menu_id, star_value,
+        sender_id, menu_id, star_value, level, check_in_id,
     )
+    return int(row["verification_level"])
 
 
 async def get_user_star(db: DB, menu_id: UUID, sender_id: UUID) -> float | None:
@@ -160,18 +196,32 @@ async def get_user_star(db: DB, menu_id: UUID, sender_id: UUID) -> float | None:
     return row["star_value"] if row is not None else None
 
 
-async def upsert_price_performance(db: DB, menu_id: UUID, sender_id: UUID, value: float) -> None:
-    """Kullanıcının bir yemeğe fiyat/performansı — UNIQUE(sender_id, menu_id) → tekrar verirse GÜNCELLER.
-    Ortalama BURADA hesaplanmaz: event → Rating Worker → recompute_stats (asenkron)."""
-    await db.execute(
+async def upsert_price_performance(
+    db: DB, menu_id: UUID, sender_id: UUID, value: float,
+    *, level: int = 0, check_in_id: UUID | None = None,
+) -> int:
+    """Kullanıcının bir yemeğe fiyat/performansı — tekrar verirse GÜNCELLER.
+    Ortalama BURADA hesaplanmaz: event → Rating Worker → recompute_stats (asenkron).
+
+    Fiyat/performans da korunuyor (#49): "ucuz ama kötü" iddiası da en az yıldız kadar
+    manipülasyona açık, üstelik #24 fiyat endeksini de besliyor."""
+    row = await db.fetchrow(
         """
-        INSERT INTO price_performance (sender_id, menu_id, price_performance_value)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (sender_id, menu_id)
-        DO UPDATE SET price_performance_value = EXCLUDED.price_performance_value, updated_at = now()
+        INSERT INTO price_performance
+            (sender_id, menu_id, price_performance_value, verification_level, check_in_id)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (sender_id, menu_id) DO UPDATE SET
+            price_performance_value = EXCLUDED.price_performance_value,
+            verification_level      = GREATEST(price_performance.verification_level,
+                                               EXCLUDED.verification_level),
+            check_in_id             = COALESCE(price_performance.check_in_id,
+                                               EXCLUDED.check_in_id),
+            updated_at              = now()
+        RETURNING verification_level
         """,
-        sender_id, menu_id, value,
+        sender_id, menu_id, value, level, check_in_id,
     )
+    return int(row["verification_level"])
 
 
 async def get_user_price_performance(db: DB, menu_id: UUID, sender_id: UUID) -> float | None:
@@ -184,25 +234,38 @@ async def get_user_price_performance(db: DB, menu_id: UUID, sender_id: UUID) -> 
 
 
 # menu_comments'ten dışarı verilen kolonlar (labels/classified NLP'nin iç alanları — verilmez).
-_COMMENT_COLS = "comment_id, sender_id, comment, created_at"
+_COMMENT_COLS = ("comment_id, sender_id, comment, created_at, "
+                 "verification_level, verified_at_location, check_in_id")
 
 
-async def add_comment(pool: asyncpg.Pool, menu_id: UUID, sender_id: UUID, comment: str) -> asyncpg.Record:
+async def add_comment(
+    pool: asyncpg.Pool, menu_id: UUID, sender_id: UUID, comment: str,
+    *, level: int = 0, check_in_id: UUID | None = None,
+) -> asyncpg.Record:
     """Yorumu ekler + menu_stats.count_command'i 1 artırır (tek transaction) → sayaç ANINDA taze.
-    classified=false (varsayılan) → NLP Worker sonra labels'ı doldurur. Eklenen yorum satırını döner."""
+    classified=false (varsayılan) → NLP Worker sonra labels'ı doldurur.
+
+    #49 — Kademe dışarıdan gelir (business servisinin kararı). Doğrulanmamış yorum
+    YİNE KAYDEDİLİR — kimse susturulmaz, yalnızca sayaca girmez."""
     async with pool.acquire() as conn:
         async with conn.transaction():
             row = await conn.fetchrow(
                 f"""
-                INSERT INTO menu_comments (sender_id, menu_id, comment)
-                VALUES ($1, $2, $3)
+                INSERT INTO menu_comments
+                    (sender_id, menu_id, comment, verification_level,
+                     verified_at_location, check_in_id)
+                VALUES ($1, $2, $3, $4, $4::smallint > 0, $5)   -- cast: $4 iki farkli baglamda
                 RETURNING {_COMMENT_COLS}
                 """,
-                sender_id, menu_id, comment,
+                sender_id, menu_id, comment, level, check_in_id,
             )
             await conn.execute(
-                "UPDATE menu_stats SET count_command = count_command + 1 WHERE menu_id = $1",
-                menu_id,
+                """UPDATE menu_stats
+                      SET count_command = count_command + 1,
+                          count_command_verified = count_command_verified
+                              + CASE WHEN $2 > 0 THEN 1 ELSE 0 END
+                    WHERE menu_id = $1""",
+                menu_id, level,
             )
     return row
 
@@ -279,6 +342,29 @@ async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[in
     return True
 
 
+async def checkin_menu_slots(db: DB, check_in_id: UUID) -> set[str]:
+    """#49 — Bu ziyaretle KAÇ FARKLI menü öğesi doğrulandı.
+
+    Sayaç yerine KİMLİK KÜMESİ tutulur, çünkü menü oyu upsert: kullanıcı aynı yemeğin
+    puanını değiştirirse kota TEKRAR TÜKETİLMEMELİ. DISTINCT menu_id bunu kendiliğinden
+    sağlar — ayrıca aynı öğeye yıldız + yorum + F/P vermek TEK slot sayılır.
+
+    Kota menu_db'de sayılır çünkü sayılacak şey (menü oyları) burada. Business servisi
+    kotayı bilmez, yalnızca check_in_id'yi verir. Doğru sınır bu: her servis kendi
+    verisini sayar."""
+    rows = await db.fetch(
+        """
+        SELECT DISTINCT menu_id FROM menu_stars        WHERE check_in_id = $1
+        UNION
+        SELECT DISTINCT menu_id FROM menu_comments     WHERE check_in_id = $1
+        UNION
+        SELECT DISTINCT menu_id FROM price_performance WHERE check_in_id = $1
+        """,
+        check_in_id,
+    )
+    return {str(r["menu_id"]) for r in rows}
+
+
 async def recompute_stats(db: DB, menu_id: UUID) -> None:
     """menu_stats'ı KAYNAK tablolardan (menu_stars / price_performance / menu_comments) YENİDEN
     hesaplar — idempotent (baştan üretir). Rating/NLP Worker'ın internal ucundan çağrılır.
@@ -289,17 +375,32 @@ async def recompute_stats(db: DB, menu_id: UUID) -> None:
             count_star   = s.cnt,
             total_star   = s.tot,
             average_star = CASE WHEN s.cnt > 0 THEN s.tot / s.cnt ELSE 0 END,
+            count_star_verified   = s.cnt_v,
+            total_star_verified   = s.tot_v,
+            average_star_verified = CASE WHEN s.cnt_v > 0 THEN s.tot_v / s.cnt_v ELSE 0 END,
             count_price_performance   = p.cnt,
             total_price_performance   = p.tot,
             average_price_performance = CASE WHEN p.cnt > 0 THEN p.tot / p.cnt ELSE 0 END,
+            count_price_performance_verified   = p.cnt_v,
+            total_price_performance_verified   = p.tot_v,
+            average_price_performance_verified =
+                CASE WHEN p.cnt_v > 0 THEN p.tot_v / p.cnt_v ELSE 0 END,
             count_command = c.cnt,
+            count_command_verified = c.cnt_v,
             updated_at    = now()
         FROM
-            (SELECT count(*) AS cnt, COALESCE(sum(star_value), 0) AS tot
+            (SELECT count(*) AS cnt, COALESCE(sum(star_value), 0) AS tot,
+                    count(*) FILTER (WHERE verification_level > 0) AS cnt_v,
+                    COALESCE(sum(star_value) FILTER (WHERE verification_level > 0), 0) AS tot_v
                FROM menu_stars WHERE menu_id = $1) s,
-            (SELECT count(*) AS cnt, COALESCE(sum(price_performance_value), 0) AS tot
+            (SELECT count(*) AS cnt, COALESCE(sum(price_performance_value), 0) AS tot,
+                    count(*) FILTER (WHERE verification_level > 0) AS cnt_v,
+                    COALESCE(sum(price_performance_value)
+                             FILTER (WHERE verification_level > 0), 0) AS tot_v
                FROM price_performance WHERE menu_id = $1) p,
-            (SELECT count(*) AS cnt FROM menu_comments WHERE menu_id = $1) c
+            (SELECT count(*) AS cnt,
+                    count(*) FILTER (WHERE verification_level > 0) AS cnt_v
+               FROM menu_comments WHERE menu_id = $1) c
         WHERE ms.menu_id = $1
         """,
         menu_id,
@@ -315,10 +416,316 @@ async def stats_for(db: DB, menu_ids: list[UUID]) -> dict[str, asyncpg.Record]:
         """
         SELECT menu_id, average_star, count_star,
                average_price_performance, count_price_performance, count_command,
-               menu_statistic
+               menu_statistic,
+               average_star_verified, count_star_verified,
+               average_price_performance_verified, count_price_performance_verified,
+               count_command_verified
         FROM menu_stats
         WHERE menu_id = ANY($1::uuid[])
         """,
         menu_ids,
     )
     return {str(r["menu_id"]): r for r in rows}
+
+
+# ---------------------------------------------------------------------------
+# #2 · #3 — Güven katmanı (business_db'deki ikizin aynısı; gerekçe orada)
+# ---------------------------------------------------------------------------
+
+# Yorum sıralaması — WHITELIST (SQL'e gömülür, parametre değil).
+_COMMENT_SORT = {
+    "new": "c.created_at DESC",
+    "helpful": "helpful_score DESC, c.created_at DESC",
+    # #49 — doğrulanmışlar önce. idx_menu_comments_trusted ile birebir uyumlu.
+    "trusted": "c.verification_level DESC, c.created_at DESC",
+}
+
+
+async def list_comments_v2(
+    db: DB, menu_id: UUID, limit: int, offset: int,
+    sort: str = "new", viewer_id: UUID | None = None,
+) -> list[asyncpg.Record]:
+    """Bir yemeğin GÖRÜNÜR yorumları + faydalılık sayaçları (+ isteyenin kendi oyu).
+
+    status='removed' (moderasyon) olanlar listeye GİRMEZ."""
+    order = _COMMENT_SORT.get(sort, _COMMENT_SORT["new"])
+    return await db.fetch(
+        f"""
+        SELECT c.comment_id, c.sender_id, c.comment, c.created_at,
+               COALESCE(v.up, 0)    AS helpful_up,
+               COALESCE(v.down, 0)  AS helpful_down,
+               COALESCE(v.score, 0) AS helpful_score,
+               mv.vote AS my_vote
+        FROM menu_comments c
+        LEFT JOIN LATERAL (
+            SELECT count(*) FILTER (WHERE vote = 1)  AS up,
+                   count(*) FILTER (WHERE vote = -1) AS down,
+                   COALESCE(sum(vote), 0)            AS score
+            FROM menu_comment_votes mvv WHERE mvv.comment_id = c.comment_id
+        ) v ON true
+        LEFT JOIN menu_comment_votes mv
+               ON mv.comment_id = c.comment_id AND mv.voter_id = $4
+        WHERE c.menu_id = $1 AND c.status = 'visible'
+        ORDER BY {order}
+        LIMIT $2 OFFSET $3
+        """,
+        menu_id, limit, offset, viewer_id,
+    )
+
+
+async def upsert_comment_vote(db: DB, comment_id: UUID, voter_id: UUID, vote: int) -> None:
+    """Yararlılık oyu (+1 / -1). Kullanıcı başına tek oy; ters yönde gelirse günceller."""
+    await db.execute(
+        """
+        INSERT INTO menu_comment_votes (comment_id, voter_id, vote)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (comment_id, voter_id) DO UPDATE SET vote = EXCLUDED.vote
+        """,
+        comment_id, voter_id, vote,
+    )
+
+
+async def delete_comment_vote(db: DB, comment_id: UUID, voter_id: UUID) -> None:
+    """Oyu geri çeker (kayıt yoksa da hata yok)."""
+    await db.execute(
+        "DELETE FROM menu_comment_votes WHERE comment_id = $1 AND voter_id = $2",
+        comment_id, voter_id,
+    )
+
+
+async def add_report(db: DB, comment_id: UUID, reporter_id: UUID, reason: str) -> bool:
+    """Yorumu bildirir. Aynı kullanıcı ikinci kez bildirirse False (sayaç şişmez)."""
+    row = await db.fetchrow(
+        """
+        INSERT INTO menu_comment_reports (comment_id, reporter_id, reason)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (comment_id, reporter_id) DO NOTHING
+        RETURNING report_id
+        """,
+        comment_id, reporter_id, reason,
+    )
+    return row is not None
+
+
+async def list_reports(db: DB, status: str, limit: int, offset: int) -> list[asyncpg.Record]:
+    """Moderasyon kuyruğu (internal)."""
+    return await db.fetch(
+        """
+        SELECT r.report_id, r.comment_id, r.reporter_id, r.reason, r.status, r.created_at,
+               c.menu_id, c.sender_id, c.comment, c.status AS comment_status
+        FROM menu_comment_reports r
+        JOIN menu_comments c USING (comment_id)
+        WHERE r.status = $1
+        ORDER BY r.created_at
+        LIMIT $2 OFFSET $3
+        """,
+        status, limit, offset,
+    )
+
+
+async def resolve_report(pool: asyncpg.Pool, report_id: UUID, karar: str) -> bool:
+    """Moderasyon kararı. 'removed' → yorum gizlenir + count_command düşer. İdempotent."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                UPDATE menu_comment_reports SET status = $2
+                WHERE report_id = $1 AND status = 'pending'
+                RETURNING comment_id
+                """,
+                report_id, karar,
+            )
+            if row is None:
+                return False
+            if karar != "removed":
+                return True
+            gizlenen = await conn.fetchrow(
+                """
+                UPDATE menu_comments SET status = 'removed'
+                WHERE comment_id = $1 AND status = 'visible'
+                RETURNING menu_id
+                """,
+                row["comment_id"],
+            )
+            if gizlenen is not None:
+                await conn.execute(
+                    "UPDATE menu_stats SET count_command = GREATEST(count_command - 1, 0)"
+                    " WHERE menu_id = $1",
+                    gizlenen["menu_id"],
+                )
+    return True
+
+
+# ---------------------------------------------------------------------------
+# #24 — Zam takibi ve bölgesel fiyat endeksi
+# ---------------------------------------------------------------------------
+
+async def price_change(db: DB, menu_id: UUID, days: int) -> asyncpg.Record | None:
+    """Bir öğenin son `days` gündeki fiyat değişimi.
+
+    Döner: en eski gözlem (pencerenin BAŞINDAKİ fiyat), güncel fiyat, yüzde değişim.
+    Pencerede hiç kayıt yoksa None → mobil "zam bilgisi yok" der (uydurmaz).
+
+    Pencerenin başındaki fiyat için önce pencere İÇİNDEKİ en eski `old_price`e bakılır;
+    yoksa (o dönemde hiç değişmemişse) pencereden ÖNCEKİ son `new_price` alınır —
+    aksi hâlde "3 ayda %0 zam" ile "3 aydır kayıt yok" karışırdı."""
+    return await db.fetchrow(
+        """
+        WITH pencere AS (
+            SELECT old_price, new_price, changed_at
+            FROM price_history
+            WHERE menu_id = $1 AND changed_at > now() - make_interval(days => $2)
+            ORDER BY changed_at
+        ),
+        onceki AS (
+            SELECT new_price
+            FROM price_history
+            WHERE menu_id = $1 AND changed_at <= now() - make_interval(days => $2)
+            ORDER BY changed_at DESC LIMIT 1
+        )
+        SELECT
+            COALESCE(
+                (SELECT old_price FROM pencere WHERE old_price IS NOT NULL LIMIT 1),
+                (SELECT new_price FROM onceki),
+                (SELECT new_price FROM pencere LIMIT 1)
+            ) AS eski_fiyat,
+            (SELECT food_price FROM menu_items WHERE menu_id = $1) AS guncel_fiyat,
+            (SELECT count(*) FROM pencere) AS degisim_adet
+        """,
+        menu_id, days,
+    )
+
+
+async def record_price(db: DB, menu_id: UUID, old_price: float | None, new_price: float) -> None:
+    """Fiyat geçmişine satır ekler. Öğe oluşturulurken old_price=None (başlangıç fiyatı).
+
+    Trigger yerine uygulama mantığı: fiyat yalnızca TEK yoldan değişiyor ve gizli yan
+    etki yerine görünür kod tercih edildi (bkz. migration başlığı)."""
+    await db.execute(
+        "INSERT INTO price_history (menu_id, old_price, new_price) VALUES ($1, $2, $3)",
+        menu_id, old_price, new_price,
+    )
+
+
+async def regional_price_index(
+    db: DB, category_ids: list[int], business_ids: "list[UUID] | None",
+) -> asyncpg.Record | None:
+    """Bir kategorideki AKTİF öğelerin ortalama/medyan fiyatı (opsiyonel işletme kümesinde).
+
+    ⚠️ İlçe bilgisi business_db'de, fiyat menu_db'de → CROSS-DB JOIN YOK. Çağıran (router)
+    önce Business servisinden ilçedeki işletme id'lerini alır, buraya küme olarak verir.
+    Bu, curated'daki şehir aggregator deseninin aynısı.
+
+    Medyan da döner: birkaç pahalı öğe ortalamayı yukarı çeker, medyan gerçeği daha iyi anlatır."""
+    return await db.fetchrow(
+        """
+        SELECT count(*) AS adet,
+               avg(food_price) AS ortalama,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY food_price) AS medyan,
+               min(food_price) AS en_dusuk,
+               max(food_price) AS en_yuksek
+        FROM menu_items
+        WHERE active
+          AND category_ids && $1::int[]
+          AND ($2::uuid[] IS NULL OR business_id = ANY($2::uuid[]))
+        """,
+        category_ids, business_ids,
+    )
+
+
+# ---------------------------------------------------------------------------
+# #17 — Fotoğrafla arama: kategori + (yakındaki) işletme kümesi
+# ---------------------------------------------------------------------------
+
+async def by_category(
+    db: DB, category_id: int, business_ids: "list[UUID] | None", limit: int,
+    max_price: float | None = None,
+) -> list[asyncpg.Record]:
+    """Bir YOLO kategorisindeki aktif öğeler, en beğenilen önce.
+
+    business_ids: Business servisinin `internal/business-ids-nearby` ucundan gelir
+    (konum orada, kategori burada — cross-DB join yok). None → tüm işletmeler.
+    max_price: #33'ün (bütçe modu) altyapısı; şimdiden parametre olarak duruyor."""
+    if business_ids is not None and len(business_ids) == 0:
+        return []
+    return await db.fetch(
+        f"""
+        SELECT {_CURATED_COLS}
+        FROM menu_items m JOIN menu_stats s USING (menu_id)
+        WHERE m.active
+          AND m.category_ids && ARRAY[$1]::int[]
+          AND ($2::uuid[] IS NULL OR m.business_id = ANY($2::uuid[]))
+          AND ($4::double precision IS NULL OR m.food_price <= $4)
+        ORDER BY s.average_star DESC, s.count_star DESC
+        LIMIT $3
+        """,
+        category_id, business_ids, limit, max_price,
+    )
+
+
+async def by_ids(db: DB, menu_ids: list[UUID]) -> list[asyncpg.Record]:
+    """Toplu okuma (#5'in N+1 çözümü): id listesiyle SABİT menü satırlarını tek sorguda getirir."""
+    if not menu_ids:
+        return []
+    return await db.fetch(
+        f"SELECT {_COLS} FROM menu_items WHERE menu_id = ANY($1::uuid[])",
+        menu_ids,
+    )
+
+
+# ---------------------------------------------------------------------------
+# #32 — Haftalık fiyat/performans şampiyonları
+# ---------------------------------------------------------------------------
+
+async def fp_champions(
+    db: DB, business_ids: "list[UUID] | None", limit: int, max_price: float | None = None,
+) -> list[asyncpg.Record]:
+    """En yüksek fiyat/performanslı aktif öğeler (en az MIN_RATED oy almış).
+
+    curated(best_pp) ile aynı sorgu ailesinden; farkı, sonucun HAFTALIK anahtarla
+    cache'lenmesi ve yeni F/P oyu geldiğinde (event → Rating Worker → recompute) cache'in
+    düşürülmesi. Listeyi üreten hiçbir ZAMANLAYICI (cron) yok — tazeleme olay güdümlü."""
+    if business_ids is not None and len(business_ids) == 0:
+        return []
+    return await db.fetch(
+        f"""
+        SELECT {_CURATED_COLS}
+        FROM menu_items m JOIN menu_stats s USING (menu_id)
+        WHERE m.active AND s.count_price_performance >= {MIN_RATED}
+          AND ($1::uuid[] IS NULL OR m.business_id = ANY($1::uuid[]))
+          AND ($3::double precision IS NULL OR m.food_price <= $3)
+        ORDER BY s.average_price_performance DESC, s.count_price_performance DESC
+        LIMIT $2
+        """,
+        business_ids, limit, max_price,
+    )
+
+
+# ---------------------------------------------------------------------------
+# #18 — Hesap silme (KVKK) — menü tarafı
+# ---------------------------------------------------------------------------
+
+async def delete_menu_data(pool: asyncpg.Pool, sub_id: UUID, anonim_id: UUID) -> list[UUID]:
+    """Bir kimliğin MENÜ tarafındaki izini siler — İDEMPOTENT. Döner: silinen menü id'leri
+    (çağıran cache'lerini düşürsün diye).
+
+    İşletme hesabıysa: kendi menü öğeleri SİLİNİR (stats/yorum/oy CASCADE ile gider).
+    Kullanıcı hesabıysa: verdiği yıldız/fiyat-performans/oy SİLİNİR, yazdığı yorumlar
+    ANONİMLEŞTİRİLİR (silmek menü ortalamalarını geriye dönük bozardı — faz1.md #18).
+
+    ⚠️ Silinen öğelerin ortalamaları yeniden hesaplanmaz: kaynak satırlar gittiği için
+    bir sonraki recompute doğru sonucu zaten üretir; burada senkron hesap yapmak
+    event-driven akışı ikiye bölerdi."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("DELETE FROM menu_stars WHERE sender_id = $1", sub_id)
+            await conn.execute("DELETE FROM price_performance WHERE sender_id = $1", sub_id)
+            await conn.execute("DELETE FROM menu_comment_votes WHERE voter_id = $1", sub_id)
+            await conn.execute("DELETE FROM menu_comment_reports WHERE reporter_id = $1", sub_id)
+            await conn.execute(
+                "UPDATE menu_comments SET sender_id = $2 WHERE sender_id = $1", sub_id, anonim_id,
+            )
+            rows = await conn.fetch(
+                "DELETE FROM menu_items WHERE business_id = $1 RETURNING menu_id", sub_id,
+            )
+    return [r["menu_id"] for r in rows]

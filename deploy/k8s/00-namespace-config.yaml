@@ -1,0 +1,52 @@
+# =============================================================================
+# #F6 — Namespace + ConfigMap (sırsız yapılandırma)
+# =============================================================================
+# NEDEN ConfigMap VE Secret AYRI:
+#   ConfigMap'te ADRES bilgisi var (kim kimi nerede bulur), Secret'ta ise ANAHTAR.
+#   Adresler her ortamda farklıdır ve gizli değildir; anahtarlar gizlidir ve repoya
+#   asla girmez. İkisini ayırmak, "adres değiştirmek için sırra dokunmak" zorunda
+#   kalmayı önler.
+#
+# HARDCODED IP YOK (v1'in hatası): tüm adresler Kubernetes Service DNS adlarıdır.
+#   http://auth:8000  →  "auth" Service'i, aynı namespace'te, ClusterIP üzerinden.
+#   Pod yeniden başlayıp IP değişse bile bu ad değişmez.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lezzet
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lezzet-config
+  namespace: lezzet
+data:
+  # --- Servisler-arası adresler (Service DNS) ---
+  AUTH_SERVICE_URL: "http://auth:8000"
+  USER_SERVICE_URL: "http://user:8000"
+  BUSINESS_SERVICE_URL: "http://business:8000"
+  MENU_SERVICE_URL: "http://menu:8000"
+  MEDIA_SERVICE_URL: "http://media:8000"
+  NLP_SERVICE_URL: "http://nlp:8000"
+  CHATBOT_SERVICE_URL: "http://chatbot:8000"
+
+  # --- Redis: iki AYRI rol (eviction politikaları çakışıyor) ---
+  # cache  → allkeys-lru  (yer dolunca eskiyi at; kayıp sorun değil)
+  # queue  → noeviction + AOF (iş ASLA silinmemeli)
+  # Memorystore kullanılacaksa bu iki değer iki AYRI instance'ın adresi olur.
+  REDIS_CACHE_URL: "redis://redis-cache:6379/0"
+  REDIS_QUEUE_URL: "redis://redis-queue:6379/0"
+
+  # --- Uygulama ayarları ---
+  JWT_ALGORITHM: "HS256"
+  ACCESS_TOKEN_TTL_MIN: "15"
+  REFRESH_TOKEN_TTL_DAYS: "30"
+  DB_POOL_MIN: "1"
+  DB_POOL_MAX: "10"
+  MAX_UPLOAD_MB: "5"
+  LOG_LEVEL: "INFO"
+  SMTP_HOST: "smtp.gmail.com"
+  SMTP_PORT: "587"
+  GCS_BUCKET: "lezzet-kapisi-v2-media"
+  CHROMA_DIR: "/app/chroma"

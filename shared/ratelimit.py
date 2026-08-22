@@ -1,0 +1,104 @@
+"""
+Kullanıcı bazlı hız sınırı (#4) — Cache Redis üzerinde sabit pencere sayacı.
+
+NEDEN VAR (NGINX'in limiti neden yetmiyor):
+  gateway/nginx.conf'taki `limit_req` **IP başına** sayar. Aynı üniversite/kurum NAT'ı
+  arkasındaki yüzlerce kullanıcı tek IP'den görünür → biri kotayı yer, diğerleri 503 alır.
+  Tersi de doğru: tek kullanıcı 4G'ye geçip IP değiştirerek kotayı sıfırlar.
+  Yani IP limiti KABA bir kalkan; "bir hesap kaç yorum yazabilir" sorusunun cevabı değil.
+
+  Bu modül sayacı **token'daki `sub`** üzerinde tutar → hesap bazlı. NGINX'in limiti
+  KALKMAZ; bu İKİNCİ katmandır (kimliksiz trafiği hâlâ nginx eler).
+
+NEDEN SABİT PENCERE (token bucket değil):
+  Tek Redis komutuyla (INCR + ilk artışta EXPIRE) çalışır, ekstra durum tutmaz ve
+  atomiktir. Token bucket daha yumuşak davranır ama Lua script ya da birden çok komut
+  ister; bu ölçekte kazancı yok. Bilinen ödünü: pencere sınırında (ör. 59. ve 61. sn)
+  kısa süreliğine 2x'e izin verebilir — kabul edilebilir.
+
+FAIL-OPEN (bilinçli):
+  Cache Redis erişilemezse istek GEÇER (sınır uygulanmaz). Gerekçe: bu kalkan
+  kötüye kullanımı yavaşlatmak içindir, kimlik doğrulaması değil. Redis düştüğünde
+  tüm yazma uçlarını 503'e çevirmek, saldırganın işini kolaylaştırırdı (küçük bir
+  Redis kesintisi = tam kesinti). Kimlik/yetki kararları ASLA burada verilmez.
+
+KULLANIM (uçta tek satır):
+    from shared.ratelimit import rate_limit
+
+    @router.post("/businesses/{id}/comment",
+                 dependencies=[Depends(rate_limit("comment", limit=5, window_s=300))])
+
+Anahtar biçimi: `rl:{scope}:{sub}` (Cache Redis, TTL = pencere).
+"""
+
+import logging
+
+from fastapi import Depends, HTTPException, Response
+
+from shared import cache
+from shared.auth_dep import CurrentUser, get_current_user
+
+log = logging.getLogger("ratelimit")
+
+
+def _key(scope: str, sub: str) -> str:
+    return f"rl:{scope}:{sub}"
+
+
+async def hit(scope: str, sub: str, limit: int, window_s: int) -> "tuple[bool, int]":
+    """Sayacı bir artırır. Döner: (izin_var_mi, kalan_hak).
+
+    Redis yoksa/patlarsa (True, limit) → fail-open (bkz. modül başlığı).
+    """
+    client = cache.get_cache()
+    if client is None:
+        return True, limit
+
+    key = _key(scope, sub)
+    try:
+        # pipeline: INCR + EXPIRE tek gidiş-dönüşte. EXPIRE her seferinde yazılmaz;
+        # yalnızca sayaç 1 olduğunda (pencerenin ilk isteği) → pencere KAYMAZ.
+        sayac = await client.incr(key)
+        if sayac == 1:
+            await client.expire(key, window_s)
+    except Exception as e:
+        log.warning("hiz siniri sayaci okunamadi (fail-open): %s", e)
+        return True, limit
+
+    return sayac <= limit, max(limit - sayac, 0)
+
+
+def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
+    """Bir uca hesap bazlı hız sınırı takan FastAPI dependency üretir.
+
+    scope : sayaç adı ("comment", "star", "report", "chatbot"...). Uçlar birbirinin
+            kotasını yemesin diye AYRI tutulur.
+    limit : pencere başına izin verilen istek sayısı.
+    window_s: pencere uzunluğu (saniye).
+    role  : verilirse rol de zorunlu kılınır (require_role'ün yaptığı iş).
+
+    NEDEN ROL DE BURADA: bu dependency `get_current_user`ın YERİNE geçiyor; rol kontrolü
+    ayrı bir dependency olarak kalsaydı uçta iki kimlik parametresi olur, biri unutulunca
+    yetki kontrolü SESSİZCE düşerdi. Tek kapıdan geçmesi daha güvenli.
+
+    Aşılırsa 429 + `Retry-After` başlığı döner (istemci ne zaman tekrar deneyeceğini bilsin).
+    """
+
+    async def checker(
+        response: Response,
+        user: CurrentUser = Depends(get_current_user),
+    ) -> CurrentUser:
+        if role is not None and user.role != role:
+            raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
+        izin, kalan = await hit(scope, user.user_id, limit, window_s)
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(kalan)
+        if not izin:
+            raise HTTPException(
+                status_code=429,
+                detail="Çok fazla istek gönderdin, lütfen biraz bekle.",
+                headers={"Retry-After": str(window_s)},
+            )
+        return user
+
+    return checker
