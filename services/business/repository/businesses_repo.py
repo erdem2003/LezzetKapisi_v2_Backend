@@ -281,7 +281,8 @@ async def upsert_star(db: DB, business_id: UUID, sender_id: UUID, star_value: fl
 # --- Yorumlar -----------------------------------------------------------------
 
 _COMMENT_COLS = ("comment_id, sender_id, comment, created_at, reply, replied_at, "
-                 "verified_at_location, verification_level, check_in_id")
+                 "verified_at_location, verification_level, check_in_id, "
+                 "photo_urls, edited_at")
 
 
 async def add_comment(
@@ -292,6 +293,7 @@ async def add_comment(
     lat: float | None = None,
     lng: float | None = None,
     radius_m: int = VERIFY_RADIUS_M,
+    photo_urls: list[str] | None = None,
 ) -> asyncpg.Record:
     """Yorumu ekler + business_stats.count_comments'i 1 artırır (tek transaction). classified=false
     (varsayılan) → NLP Worker sonra labels'ı doldurur. Eklenen yorum satırını döner.
@@ -327,17 +329,19 @@ async def add_comment(
                         false) AS ok
                 )
                 INSERT INTO business_comments
-                    (sender_id, business_id, comment, check_in_id, verification_level, verified_at_location)
+                    (sender_id, business_id, comment, check_in_id, verification_level,
+                     verified_at_location, photo_urls)
                 SELECT $1, $2, $3,
                        (SELECT check_in_id FROM ci),
                        GREATEST(
                            COALESCE((SELECT level FROM ci), 0),
                            CASE WHEN (SELECT ok FROM yakin) THEN 1 ELSE 0 END
                        ),
-                       (SELECT check_in_id FROM ci) IS NOT NULL OR (SELECT ok FROM yakin)
+                       (SELECT check_in_id FROM ci) IS NOT NULL OR (SELECT ok FROM yakin),
+                       $7::text[]
                 RETURNING {_COMMENT_COLS}
                 """,
-                sender_id, business_id, comment, lat, lng, radius_m,
+                sender_id, business_id, comment, lat, lng, radius_m, photo_urls or [],
             )
             # count_comments artımlı (recompute ona dokunmaz); doğrulanmışı AYRICA sayarız
             # ki "40 yorumun 12'si doğrulanmış" diyebilelim.
@@ -350,6 +354,37 @@ async def add_comment(
                 business_id, row["verification_level"],
             )
     return row
+
+
+async def edit_comment(
+    pool: asyncpg.Pool, comment_id: UUID, sender_id: UUID,
+    comment: str, photo_urls: list[str] | None = None,
+) -> asyncpg.Record | None:
+    """#22 — Yorumu düzenler. YALNIZCA yazarı (sender_id koşulu SQL'de).
+
+    ⚠️ `classified = false` YAPILIYOR: metin değişti, eski etiketler artık YANLIŞ.
+    Router bunun ardından `stream:comment`'e yeniden iş bırakır → NLP Worker yeni
+    metne göre etiketleri üretir. Mevcut idempotent akışın doğal kullanımı; yeni
+    tablo, yeni worker, yeni kavram yok.
+
+    labels da SIFIRLANIYOR: eski etiketler dursaydı, worker yeni etiketleri yazana
+    kadar (saniyeler) kullanıcı ESKİ metnin etiketlerini YENİ metinle birlikte görürdü.
+
+    Satır dönmezse: yorum yok ya da düzenleyen kişi yazarı değil (403'ü router verir).
+    """
+    return await pool.fetchrow(
+        f"""
+        UPDATE business_comments
+           SET comment    = $3,
+               photo_urls = COALESCE($4::text[], photo_urls),
+               edited_at  = now(),
+               classified = false,
+               labels     = NULL
+         WHERE comment_id = $1 AND sender_id = $2
+        RETURNING {_COMMENT_COLS}, business_id
+        """,
+        comment_id, sender_id, comment, photo_urls,
+    )
 
 
 # Yorum sıralaması — WHITELIST (değerler SQL'e gömülür; parametre DEĞİL → yalnızca bu
@@ -652,6 +687,41 @@ async def delete_user_check_ins(db: DB, user_id: UUID) -> int:
     Bu satır atlanırsa kişisel konum geçmişi sistemde kalır — atlanmamalı."""
     sonuc = await db.execute("DELETE FROM check_ins WHERE user_id = $1", user_id)
     return int(sonuc.split()[-1]) if sonuc else 0
+
+
+async def user_activity(db: DB, user_id: UUID) -> dict:
+    """#34 — Kullanicinin ISLETME tarafindaki etkinligi.
+
+    NEDEN BURADA HESAPLANIYOR: business_stars/business_comments business_db'de.
+    User Service bu tablolari GOREMEZ (database-per-service) — internal HTTP ile
+    sorar. "Her servis kendi verisini sayar" kurali.
+
+    Tek sorguda uc sayac: ayri sorgular uc gidis-donus demekti ve hicbiri digerine
+    bagimli degil."""
+    row = await db.fetchrow(
+        """
+        SELECT
+            (SELECT count(*) FROM business_comments WHERE sender_id = $1)            AS yorum,
+            (SELECT count(*) FROM business_stars    WHERE sender_id = $1)            AS oy,
+            (SELECT round(avg(star_value)::numeric, 2) FROM business_stars
+              WHERE sender_id = $1)                                                  AS ort_oy,
+            -- "Gezgin" rozeti icin: kac FARKLI ilcede degerlendirme yapmis
+            (SELECT count(DISTINCT b.district)
+               FROM business_stars s JOIN businesses b USING (business_id)
+              WHERE s.sender_id = $1 AND b.district IS NOT NULL)                     AS ilce,
+            -- Dogrulanmis katki: guven ozelliginin kullanici tarafindaki karsiligi
+            (SELECT count(*) FROM business_stars
+              WHERE sender_id = $1 AND verification_level > 0)                       AS dogrulanmis_oy
+        """,
+        user_id,
+    )
+    return {
+        "yorum": int(row["yorum"]),
+        "oy": int(row["oy"]),
+        "ortalama_verilen_puan": float(row["ort_oy"]) if row["ort_oy"] is not None else None,
+        "farkli_ilce": int(row["ilce"]),
+        "dogrulanmis_oy": int(row["dogrulanmis_oy"]),
+    }
 
 
 async def recompute_stats(db: DB, business_id: UUID) -> None:

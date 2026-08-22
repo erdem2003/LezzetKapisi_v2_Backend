@@ -38,6 +38,8 @@ class CommentCreate(BaseModel):
     """Yemeğe yorum yaz — POST /menu-api/menu/{id}/comment."""
     comment: str = Field(min_length=1, max_length=2000)
 
+    # #7 — Media Service'ten dönen GCS URL'leri (dosya buradan geçmez).
+    photo_urls: list[str] = Field(default_factory=list, max_length=3)
 
 class ClassifyRequest(BaseModel):
     """NLP Worker'ın internal yazma isteği — yorumun BERT etiket indeksleri (0–7)."""
@@ -142,6 +144,9 @@ class CommentOut(BaseModel):
     verification_level: int = 0
     verified_at_location: bool = False   # işletme tarafıyla aynı ad (mobil tek bileşen kullansın)
     check_in_id: UUID | None = None
+    # #7 · #22
+    photo_urls: list[str] = Field(default_factory=list)
+    edited_at: datetime | None = None
 
 class PriceChangeOut(BaseModel):
     """#24 — bir öğenin fiyat değişimi.
@@ -171,3 +176,12 @@ class PriceIndexOut(BaseModel):
     max_price: float | None = None
     item_price: float | None = None
     item_diff_pct: float | None = None
+
+
+class CommentEditRequest(BaseModel):
+    """#22 — Yemek yorumu düzenleme (business tarafıyla aynı sözleşme).
+
+    photo_urls None ise mevcut fotoğraflar KORUNUR; boş liste silinmesini ister."""
+
+    comment: str = Field(min_length=1, max_length=2000)
+    photo_urls: list[str] | None = Field(default=None, max_length=3)

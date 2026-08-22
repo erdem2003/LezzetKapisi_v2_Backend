@@ -588,6 +588,56 @@
         }
       }
     },
+    "/user-api/users/me/stats": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "summary": "My Stats",
+        "description": "#34 · #10 — Kullanicinin kendi istatistigi ve rozetleri.\n\nTOPLAYICI UC: sayaclar business_db ve menu_db'de; User Service onlari goremez\n(database-per-service), internal HTTP ile sorar.\n\nFAIL-SOFT: bir servis erisilemezse o kaynagin sayaclari 0 kalir ama uc CALISIR\nve `eksik_kaynak` alaniyla bunu SOYLER. 503 donmek daha \"dogru\" gorunurdu ama\nprofil ekraninin tamamini bir sayac servisi yuzunden karartmak orantisiz —\nayrica kullanici \"verilerim silindi mi?\" diye paniklerdi.\n\nIki cagri PARALEL: sirali olsaydi gecikme iki katina cikardi ve birbirlerine\nbagimli degiller.",
+        "operationId": "my_stats_user_api_users_me_stats_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_UserStatsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user-api/users/{user_id}": {
       "get": {
         "tags": [
@@ -2464,6 +2514,76 @@
         }
       }
     },
+    "/business-api/comments/{comment_id}": {
+      "patch": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Edit Business Comment",
+        "description": "#22 — Yorumu düzenler. Yalnızca YAZARI.\n\nSahiplik kontrolü SQL'de (`WHERE sender_id = $2`): önce okuyup sonra yazmak\nyerine tek sorguda yapılıyor — arada başkası yorumu silerse yarış durumu olmasın.\nSatır dönmezse yorum yok YA DA kullanıcı yazarı değil; ikisini ayırmak için\nikinci bir sorgu gerekirdi ve bu, var olmayan bir yorumun varlığını sızdırırdı.\n\nDüzenlemeden sonra `classified=false` → `stream:comment`'e YENİDEN iş bırakılır:\netiketler ESKİ metne göre kalmasın.",
+        "operationId": "edit_business_comment_business_api_comments__comment_id__patch",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/business_CommentEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/business-api/businesses/{business_id}/comments/{comment_id}": {
       "delete": {
         "tags": [
@@ -3079,6 +3199,76 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/menu_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/comments/{comment_id}": {
+      "patch": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Edit Menu Comment",
+        "description": "#22 — Yemek yorumunu düzenler. Yalnızca YAZARI (sahiplik SQL'de).\n\nDüzenleme sonrası etiketler yeniden hesaplanır (classified=false + event).",
+        "operationId": "edit_menu_comment_menu_api_comments__comment_id__patch",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/menu_CommentEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/menu_CommentOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -4889,6 +5079,44 @@
         "title": "IsFavoriteOut",
         "description": "Tek hedef favoride mi (detay ekranı açılışında kalbi doldurmak için)."
       },
+      "user_RozetOut": {
+        "properties": {
+          "kod": {
+            "type": "string",
+            "title": "Kod"
+          },
+          "ad": {
+            "type": "string",
+            "title": "Ad"
+          },
+          "aciklama": {
+            "type": "string",
+            "title": "Aciklama"
+          },
+          "kazanildi": {
+            "type": "boolean",
+            "title": "Kazanildi"
+          },
+          "ilerleme": {
+            "type": "integer",
+            "title": "Ilerleme"
+          },
+          "hedef": {
+            "type": "integer",
+            "title": "Hedef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kod",
+          "ad",
+          "aciklama",
+          "kazanildi",
+          "ilerleme",
+          "hedef"
+        ],
+        "title": "RozetOut"
+      },
       "user_UserCreate": {
         "properties": {
           "username": {
@@ -4984,6 +5212,86 @@
         ],
         "title": "UserOut",
         "description": "Kullanıcı profili yanıtı. username_lower iç alandır, dışarı verilmez."
+      },
+      "user_UserStatsOut": {
+        "properties": {
+          "toplam_yorum": {
+            "type": "integer",
+            "title": "Toplam Yorum",
+            "default": 0
+          },
+          "toplam_oy": {
+            "type": "integer",
+            "title": "Toplam Oy",
+            "default": 0
+          },
+          "toplam_fiyat_performans": {
+            "type": "integer",
+            "title": "Toplam Fiyat Performans",
+            "default": 0
+          },
+          "ortalama_verilen_puan": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ortalama Verilen Puan"
+          },
+          "farkli_ilce": {
+            "type": "integer",
+            "title": "Farkli Ilce",
+            "default": 0
+          },
+          "dogrulanmis_oy": {
+            "type": "integer",
+            "title": "Dogrulanmis Oy",
+            "default": 0
+          },
+          "en_cok_puanlanan_kategori": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En Cok Puanlanan Kategori"
+          },
+          "seviye": {
+            "type": "integer",
+            "title": "Seviye",
+            "default": 1
+          },
+          "seviye_adi": {
+            "type": "string",
+            "title": "Seviye Adi",
+            "default": "Yeni"
+          },
+          "rozetler": {
+            "items": {
+              "$ref": "#/components/schemas/user_RozetOut"
+            },
+            "type": "array",
+            "title": "Rozetler",
+            "default": []
+          },
+          "eksik_kaynak": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Eksik Kaynak",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "UserStatsOut",
+        "description": "Profil ekranini dolduran sayilar.\n\n`eksik_kaynak`: hangi servisten veri ALINAMADI. Sessizce sifir gostermek yerine\nbunu soylemek onemli — kullanici \"42 yorumum vardi, 0 gorunuyor\" dedi diye\nveri kaybi sanmasin."
       },
       "user_UserUpdate": {
         "properties": {
@@ -6138,6 +6446,14 @@
               }
             ],
             "title": "Longitude"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Photo Urls"
           }
         },
         "type": "object",
@@ -6146,6 +6462,37 @@
         ],
         "title": "CommentCreate",
         "description": "İşletmeye yorum yaz — POST /business-api/businesses/{id}/comment.\n\n#23 — lat/lng OPSİYONELDİR. Gönderilirse sunucu, yorumun işletmenin 150 m yakınından\nyazılıp yazılmadığını kendisi hesaplar (\"yerinde yazıldı\" rozeti). İstemci rozeti\nkendisi İDDİA EDEMEZ; yalnızca ham konumu bildirir."
+      },
+      "business_CommentEditRequest": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment"
+          },
+          "photo_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Urls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "CommentEditRequest",
+        "description": "#22 — Yorum düzenleme. Yalnızca metin ve fotoğraflar değişir.\n\nphoto_urls VERİLMEZSE (None) mevcut fotoğraflar KORUNUR; boş liste gönderilirse\nsilinir. Ayrım önemli: \"fotoğrafa dokunmadım\" ile \"fotoğrafları kaldır\" farklı\nniyetler ve ikisini de ifade edebilmek gerekiyor."
       },
       "business_CommentOut": {
         "properties": {
@@ -6238,6 +6585,25 @@
               }
             ],
             "title": "My Vote"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Photo Urls"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
           }
         },
         "type": "object",
@@ -6660,6 +7026,14 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Comment"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Photo Urls"
           }
         },
         "type": "object",
@@ -6668,6 +7042,37 @@
         ],
         "title": "CommentCreate",
         "description": "Yemeğe yorum yaz — POST /menu-api/menu/{id}/comment."
+      },
+      "menu_CommentEditRequest": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment"
+          },
+          "photo_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Urls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "CommentEditRequest",
+        "description": "#22 — Yemek yorumu düzenleme (business tarafıyla aynı sözleşme).\n\nphoto_urls None ise mevcut fotoğraflar KORUNUR; boş liste silinmesini ister."
       },
       "menu_CommentOut": {
         "properties": {
@@ -6737,6 +7142,25 @@
               }
             ],
             "title": "Check In Id"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Photo Urls"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
           }
         },
         "type": "object",

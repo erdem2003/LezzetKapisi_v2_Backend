@@ -11,9 +11,11 @@ Kimlik doğrulama AUTH servisindedir; burada yalnızca profil tutulur (şifre g�
 Rota sırası önemli: /users/me, /users/{id}'DEN ÖNCE tanımlı (yoksa "me" id sanılır).
 """
 
+import asyncio
 import logging
 from uuid import UUID
 
+import httpx
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -22,12 +24,16 @@ from fastapi import Query
 from shared import event_bus
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.internal_auth import require_internal_token
+from shared.internal_token import internal_headers
 from shared.ratelimit import rate_limit
 
+from services.user import rozetler
+from services.user.config import settings
 from services.user.db import get_pool
 from services.user.repository import favorites_repo as fr
 from services.user.repository import users_repo as ur
 from services.user.schemas import (
+    UserStatsOut,
     FavoriteOut,
     FavoriteRequest,
     IsFavoriteOut,
@@ -91,6 +97,68 @@ async def get_my_user(user: CurrentUser = Depends(get_current_user)):
 # ---------------------------------------------------------------------------
 # detail (herkese açık profil — yorum/aktivite sahibini göstermek için)
 # ---------------------------------------------------------------------------
+@router.get("/users/me/stats", response_model=UserStatsOut)
+async def my_stats(user: CurrentUser = Depends(get_current_user)):
+    """#34 · #10 — Kullanicinin kendi istatistigi ve rozetleri.
+
+    TOPLAYICI UC: sayaclar business_db ve menu_db'de; User Service onlari goremez
+    (database-per-service), internal HTTP ile sorar.
+
+    FAIL-SOFT: bir servis erisilemezse o kaynagin sayaclari 0 kalir ama uc CALISIR
+    ve `eksik_kaynak` alaniyla bunu SOYLER. 503 donmek daha "dogru" gorunurdu ama
+    profil ekraninin tamamini bir sayac servisi yuzunden karartmak orantisiz —
+    ayrica kullanici "verilerim silindi mi?" diye paniklerdi.
+
+    Iki cagri PARALEL: sirali olsaydi gecikme iki katina cikardi ve birbirlerine
+    bagimli degiller.
+    """
+    uid = str(user.user_id)
+    eksik: list[str] = []
+
+    async def _cek(ad: str, temel: str) -> dict:
+        try:
+            async with httpx.AsyncClient(timeout=4) as c:
+                r = await c.get(f"{temel}/{ad}-api/internal/user-activity/{uid}",
+                                headers=internal_headers())
+                r.raise_for_status()
+                return r.json()
+        except Exception as e:
+            logger.warning("%s istatistigi alinamadi: %s", ad, e)
+            eksik.append(ad)
+            return {}
+
+    isletme, menu = await asyncio.gather(
+        _cek("business", settings.business_service_url),
+        _cek("menu", settings.menu_service_url),
+    )
+
+    # Ortalama verilen puan: iki kaynagin AGIRLIKLI ortalamasi.
+    # Duz ortalama alsaydik 1 menu oyu ile 100 isletme oyu esit agirlik tasirdi.
+    toplam_oy = isletme.get("oy", 0) + menu.get("oy", 0)
+    agirlikli = None
+    if toplam_oy:
+        toplamlar = 0.0
+        for kaynak in (isletme, menu):
+            if kaynak.get("ortalama_verilen_puan") is not None:
+                toplamlar += kaynak["ortalama_verilen_puan"] * kaynak.get("oy", 0)
+        agirlikli = round(toplamlar / toplam_oy, 2)
+
+    veri = {
+        "toplam_yorum": isletme.get("yorum", 0) + menu.get("yorum", 0),
+        "toplam_oy": toplam_oy,
+        "toplam_fiyat_performans": menu.get("fiyat_performans", 0),
+        "ortalama_verilen_puan": agirlikli,
+        "farkli_ilce": isletme.get("farkli_ilce", 0),
+        "dogrulanmis_oy": isletme.get("dogrulanmis_oy", 0),
+        "en_cok_puanlanan_kategori": menu.get("en_cok_puanlanan_kategori"),
+        "eksik_kaynak": eksik,
+    }
+    sv, sv_ad = rozetler.seviye(veri)
+    veri["seviye"], veri["seviye_adi"] = sv, sv_ad
+    veri["rozetler"] = [r.__dict__ for r in rozetler.hesapla(veri)]
+    return veri
+
+
 @router.get("/users/{user_id}", response_model=UserOut)
 async def get_user(user_id: UUID, user: CurrentUser = Depends(get_current_user)):
     """Bir kullanıcının herkese açık profili (isim + avatar)."""

@@ -55,6 +55,10 @@ class CommentCreate(BaseModel):
     comment: str = Field(min_length=1, max_length=2000)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+    # #7 — Media Service'ten dönen GCS URL'leri. Dosyanın kendisi BURADAN GEÇMEZ:
+    # yükleme mobil → Media Service, buraya yalnız sonuç adresi gelir. En fazla 3
+    # (DB'de CHECK ile de zorlanıyor — istemciye güvenilmez).
+    photo_urls: list[str] = Field(default_factory=list, max_length=3)
 
 
 class CommentVoteRequest(BaseModel):
@@ -189,7 +193,9 @@ class CommentOut(BaseModel):
     helpful_down: int = 0
     helpful_score: int = 0
     my_vote: int | None = None          # isteği yapanın oyu (yoksa null)
-
+    # #7 · #22
+    photo_urls: list[str] = Field(default_factory=list)
+    edited_at: datetime | None = None
 
 class LabelTrendPoint(BaseModel):
     """#27 — bir haftanın etiket sayıları. Anahtarlar labels[8] adlarıyla birebir aynı."""
@@ -306,3 +312,14 @@ class QrOut(BaseModel):
     business_id: UUID
     payload: str               # lezzetkapisi://checkin?b=..&sig=..
     signature: str
+
+
+class CommentEditRequest(BaseModel):
+    """#22 — Yorum düzenleme. Yalnızca metin ve fotoğraflar değişir.
+
+    photo_urls VERİLMEZSE (None) mevcut fotoğraflar KORUNUR; boş liste gönderilirse
+    silinir. Ayrım önemli: "fotoğrafa dokunmadım" ile "fotoğrafları kaldır" farklı
+    niyetler ve ikisini de ifade edebilmek gerekiyor."""
+
+    comment: str = Field(min_length=1, max_length=2000)
+    photo_urls: list[str] | None = Field(default=None, max_length=3)

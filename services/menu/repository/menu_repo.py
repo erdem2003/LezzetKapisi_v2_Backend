@@ -235,12 +235,14 @@ async def get_user_price_performance(db: DB, menu_id: UUID, sender_id: UUID) -> 
 
 # menu_comments'ten dışarı verilen kolonlar (labels/classified NLP'nin iç alanları — verilmez).
 _COMMENT_COLS = ("comment_id, sender_id, comment, created_at, "
-                 "verification_level, verified_at_location, check_in_id")
+                 "verification_level, verified_at_location, check_in_id, "
+                 "photo_urls, edited_at")
 
 
 async def add_comment(
     pool: asyncpg.Pool, menu_id: UUID, sender_id: UUID, comment: str,
     *, level: int = 0, check_in_id: UUID | None = None,
+    photo_urls: list[str] | None = None,
 ) -> asyncpg.Record:
     """Yorumu ekler + menu_stats.count_command'i 1 artırır (tek transaction) → sayaç ANINDA taze.
     classified=false (varsayılan) → NLP Worker sonra labels'ı doldurur.
@@ -253,11 +255,11 @@ async def add_comment(
                 f"""
                 INSERT INTO menu_comments
                     (sender_id, menu_id, comment, verification_level,
-                     verified_at_location, check_in_id)
-                VALUES ($1, $2, $3, $4, $4::smallint > 0, $5)   -- cast: $4 iki farkli baglamda
+                     verified_at_location, check_in_id, photo_urls)
+                VALUES ($1, $2, $3, $4, $4::smallint > 0, $5, $6::text[])
                 RETURNING {_COMMENT_COLS}
                 """,
-                sender_id, menu_id, comment, level, check_in_id,
+                sender_id, menu_id, comment, level, check_in_id, photo_urls or [],
             )
             await conn.execute(
                 """UPDATE menu_stats
@@ -340,6 +342,46 @@ async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[in
                 menu_id, agg,
             )
     return True
+
+
+async def user_activity(db: DB, user_id: UUID) -> dict:
+    """#34 — Kullanicinin MENU tarafindaki etkinligi (business ikizinin karsiligi).
+
+    En cok puan verilen kategori de burada cikiyor: category_ids menu_items'ta,
+    yani bu bilgi baska hicbir servisten hesaplanamaz."""
+    row = await db.fetchrow(
+        """
+        SELECT
+            (SELECT count(*) FROM menu_comments WHERE sender_id = $1)      AS yorum,
+            (SELECT count(*) FROM menu_stars    WHERE sender_id = $1)      AS oy,
+            (SELECT count(*) FROM price_performance WHERE sender_id = $1)  AS fp,
+            (SELECT round(avg(star_value)::numeric, 2) FROM menu_stars
+              WHERE sender_id = $1)                                        AS ort_oy
+        """,
+        user_id,
+    )
+    # En cok puan verilen kategori: dizi acilir, sayilir, en buyugu alinir.
+    kat = await db.fetchrow(
+        """
+        SELECT c.food_id, c.food_name, count(*) AS n
+          FROM menu_stars s
+          JOIN menu_items m USING (menu_id)
+          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+          JOIN food_categories c ON c.food_id = kid
+         WHERE s.sender_id = $1
+         GROUP BY c.food_id, c.food_name
+         ORDER BY n DESC
+         LIMIT 1
+        """,
+        user_id,
+    )
+    return {
+        "yorum": int(row["yorum"]),
+        "oy": int(row["oy"]),
+        "fiyat_performans": int(row["fp"]),
+        "ortalama_verilen_puan": float(row["ort_oy"]) if row["ort_oy"] is not None else None,
+        "en_cok_puanlanan_kategori": kat["food_name"] if kat else None,
+    }
 
 
 async def checkin_menu_slots(db: DB, check_in_id: UUID) -> set[str]:
@@ -433,6 +475,29 @@ async def stats_for(db: DB, menu_ids: list[UUID]) -> dict[str, asyncpg.Record]:
 # ---------------------------------------------------------------------------
 
 # Yorum sıralaması — WHITELIST (SQL'e gömülür, parametre değil).
+async def edit_comment(
+    pool: asyncpg.Pool, comment_id: UUID, sender_id: UUID,
+    comment: str, photo_urls: list[str] | None = None,
+) -> asyncpg.Record | None:
+    """#22 — Yemek yorumunu düzenler (business tarafındaki ikizinin aynısı).
+
+    `classified = false` + `labels = NULL`: metin değişti, eski etiketler yanlış.
+    Router ardından `stream:comment`'e yeniden iş bırakır."""
+    return await pool.fetchrow(
+        f"""
+        UPDATE menu_comments
+           SET comment    = $3,
+               photo_urls = COALESCE($4::text[], photo_urls),
+               edited_at  = now(),
+               classified = false,
+               labels     = NULL
+         WHERE comment_id = $1 AND sender_id = $2
+        RETURNING {_COMMENT_COLS}, menu_id
+        """,
+        comment_id, sender_id, comment, photo_urls,
+    )
+
+
 _COMMENT_SORT = {
     "new": "c.created_at DESC",
     "helpful": "helpful_score DESC, c.created_at DESC",

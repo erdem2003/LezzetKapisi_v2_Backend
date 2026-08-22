@@ -31,6 +31,7 @@ from services.menu.config import settings
 from services.menu.db import get_pool
 from services.menu.repository import menu_repo
 from services.menu.schemas import (
+    CommentEditRequest,
     ClassifyRequest,
     CommentCreate,
     CommentOut,
@@ -339,6 +340,41 @@ async def vote_menu_comment(
 # ---------------------------------------------------------------------------
 # #3 — yorumu bildir
 # ---------------------------------------------------------------------------
+@router.patch("/comments/{comment_id}", response_model=CommentOut)
+async def edit_menu_comment(
+    comment_id: UUID,
+    body: CommentEditRequest,
+    user: CurrentUser = Depends(YORUM_LIMITI),
+):
+    """#22 — Yemek yorumunu düzenler. Yalnızca YAZARI (sahiplik SQL'de).
+
+    Düzenleme sonrası etiketler yeniden hesaplanır (classified=false + event)."""
+    row = await menu_repo.edit_comment(
+        get_pool(), comment_id, UUID(user.user_id), body.comment, body.photo_urls,
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=404, detail="Yorum bulunamadı ya da bu yorum sana ait değil.",
+        )
+
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_COMMENT,
+            {
+                "source": event_bus.SOURCE_MENU,
+                "target_id": str(row["menu_id"]),
+                "comment_id": str(comment_id),
+                "text": body.comment,
+            },
+        )
+    except Exception as e:
+        logger.warning("stream:comment yayınlanamadı (düzenleme yine de kaydedildi): %s", e)
+
+    yanit = dict(row)
+    yanit.pop("menu_id", None)      # CommentOut taşımıyor
+    return yanit
+
+
 @router.post("/comments/{comment_id}/report", status_code=204)
 async def report_menu_comment(
     comment_id: UUID,
@@ -572,6 +608,12 @@ async def menu_batch(
 # ---------------------------------------------------------------------------
 # internal — #3: moderasyon kuyruğu
 # ---------------------------------------------------------------------------
+@router.get("/internal/user-activity/{user_id}", dependencies=[Depends(require_internal_token)])
+async def internal_user_activity(user_id: UUID):
+    """IC UC — User Service cagirir (#34). Kullanicinin menu tarafindaki sayaclari."""
+    return await menu_repo.user_activity(get_pool(), user_id)
+
+
 @router.get("/internal/reports", dependencies=[Depends(require_internal_token)])
 async def internal_list_menu_reports(
     status: str = Query("pending", pattern="^(pending|reviewed|removed)$"),
@@ -831,7 +873,7 @@ async def add_menu_comment(
     kademe, check_in_id = await _kademe_coz(user.user_id, menu_id, item)
     row = await menu_repo.add_comment(
         pool, menu_id, UUID(user.user_id), body.comment,
-        level=kademe, check_in_id=check_in_id,
+        level=kademe, check_in_id=check_in_id, photo_urls=body.photo_urls,
     )
 
     try:

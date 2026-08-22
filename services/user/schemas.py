@@ -62,3 +62,35 @@ class FavoriteOut(BaseModel):
 class IsFavoriteOut(BaseModel):
     """Tek hedef favoride mi (detay ekranı açılışında kalbi doldurmak için)."""
     is_favorite: bool
+
+
+# --- #34 · #10: kullanici istatistigi ve rozetler ---------------------------
+
+
+class RozetOut(BaseModel):
+    kod: str
+    ad: str
+    aciklama: str
+    kazanildi: bool
+    ilerleme: int
+    hedef: int
+
+
+class UserStatsOut(BaseModel):
+    """Profil ekranini dolduran sayilar.
+
+    `eksik_kaynak`: hangi servisten veri ALINAMADI. Sessizce sifir gostermek yerine
+    bunu soylemek onemli — kullanici "42 yorumum vardi, 0 gorunuyor" dedi diye
+    veri kaybi sanmasin."""
+
+    toplam_yorum: int = 0
+    toplam_oy: int = 0
+    toplam_fiyat_performans: int = 0
+    ortalama_verilen_puan: float | None = None
+    farkli_ilce: int = 0
+    dogrulanmis_oy: int = 0
+    en_cok_puanlanan_kategori: str | None = None
+    seviye: int = 1
+    seviye_adi: str = "Yeni"
+    rozetler: list[RozetOut] = []
+    eksik_kaynak: list[str] = []

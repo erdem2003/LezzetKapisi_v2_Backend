@@ -31,6 +31,7 @@ from shared.auth_dep import CurrentUser, get_current_user, require_role
 from services.business.repository import businesses_repo as br
 from services.business.schemas import (
     CheckInCreate,
+    CommentEditRequest,
     CheckInOut,
     CheckInStatusOut,
     QrOut,
@@ -565,6 +566,12 @@ async def my_check_in(business_id: UUID, user: CurrentUser = Depends(get_current
     }
 
 
+@router.get("/internal/user-activity/{user_id}", dependencies=[Depends(require_internal_token)])
+async def internal_user_activity(user_id: UUID):
+    """IC UC — User Service cagirir (#34). Kullanicinin isletme tarafindaki sayaclari."""
+    return await br.user_activity(get_pool(), user_id)
+
+
 @router.get("/internal/active-check-in", dependencies=[Depends(require_internal_token)])
 async def internal_active_check_in(user_id: UUID, business_id: UUID):
     """İÇ UÇ — Menu servisi çağırır (menu_db'de ne check-in ne konum var).
@@ -666,7 +673,7 @@ async def add_business_comment(
 
     row = await br.add_comment(
         pool, business_id, UUID(user.user_id), body.comment, body.latitude, body.longitude,
-        radius_m=settings.checkin_radius_m,
+        radius_m=settings.checkin_radius_m, photo_urls=body.photo_urls,
     )
 
     try:
@@ -805,6 +812,54 @@ async def reply_business_comment(
             logger.warning("stream:push yayınlanamadı (cevap yine de kaydedildi): %s", e)
 
     return dict(guncel)
+
+
+@router.patch("/comments/{comment_id}", response_model=CommentOut)
+async def edit_business_comment(
+    comment_id: UUID,
+    body: CommentEditRequest,
+    user: CurrentUser = Depends(YORUM_LIMITI),   # #4 — düzenleme de yazma sayılır
+):
+    """#22 — Yorumu düzenler. Yalnızca YAZARI.
+
+    Sahiplik kontrolü SQL'de (`WHERE sender_id = $2`): önce okuyup sonra yazmak
+    yerine tek sorguda yapılıyor — arada başkası yorumu silerse yarış durumu olmasın.
+    Satır dönmezse yorum yok YA DA kullanıcı yazarı değil; ikisini ayırmak için
+    ikinci bir sorgu gerekirdi ve bu, var olmayan bir yorumun varlığını sızdırırdı.
+
+    Düzenlemeden sonra `classified=false` → `stream:comment`'e YENİDEN iş bırakılır:
+    etiketler ESKİ metne göre kalmasın.
+    """
+    pool = get_pool()
+    row = await br.edit_comment(
+        pool, comment_id, UUID(user.user_id), body.comment, body.photo_urls,
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=404, detail="Yorum bulunamadı ya da bu yorum sana ait değil.",
+        )
+
+    # Metin değişti → etiketler yeniden hesaplanmalı (best-effort).
+    # Yayınlanamazsa yorum düzenlenmiş kalır, yalnızca etiketleri boş görünür;
+    # #42 mutabakat taraması bunu sonradan toparlar (classified=false kalmış olur).
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_COMMENT,
+            {
+                "source": event_bus.SOURCE_BUSINESS,
+                "target_id": str(row["business_id"]),
+                "comment_id": str(comment_id),
+                "text": body.comment,
+            },
+        )
+    except Exception as e:
+        logger.warning("stream:comment yayınlanamadı (düzenleme yine de kaydedildi): %s", e)
+
+    # business_id yalnız event'in hedefi için okundu; yanıt şeması onu taşımıyor
+    # (CommentOut'ta yok) — sızdırmamak için çıkarıyoruz.
+    yanit = dict(row)
+    yanit.pop("business_id", None)
+    return yanit
 
 
 @router.delete("/businesses/{business_id}/comments/{comment_id}")
