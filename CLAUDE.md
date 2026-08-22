@@ -67,10 +67,14 @@ Her serviste `repository/` **ham SQL** (asyncpg pool) tutar; `models/`/`alembic/
 
 ---
 
-# Backend Referansı (hafızadan içe aktarıldı)
+## Ayrıntılı Referanslar (gerektiğinde OKU, otomatik yüklenmez)
 
-@hafiza/backend.md
+| Dosya | Ne zaman aç |
+|-------|-------------|
+| `hafiza/backend.md` | Mimari karar sorgulanırken: neden PostgreSQL/Redis Streams/JWT, servis listesi, Redis topolojisi, cache stratejisi, PostGIS tasarımı |
+| `hafiza/mobil.md` | Mobil tarafa dokunulurken: Retrofit/DataStore kurulumu, ekran listesi, DTO'lar, harita/konum akışı |
 
-# Mobil Referansı (hafızadan içe aktarıldı)
-
-@hafiza/mobil.md
+⚠️ Bu iki dosya bir zamanlar `@` ile **otomatik içe aktarılıyordu** ve her konuşmanın
+başında ~14.8k token yüklüyordu — çoğu oturumda hiç kullanılmadan. Referans dosyası her
+zaman gerekmez; gerektiğinde okunur. Yukarıdaki "Zorunlu Kurallar" bölümü, her oturumda
+gerçekten bilinmesi gereken şeyleri zaten taşıyor.
