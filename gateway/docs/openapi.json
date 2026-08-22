@@ -638,6 +638,567 @@
         }
       }
     },
+    "/user-api/collections/public": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Public Collections",
+        "description": "Keşfet: herkese açık koleksiyonlar.",
+        "operationId": "public_collections_user_api_collections_public_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/user_CollectionOut"
+                  },
+                  "title": "Response Public Collections User Api Collections Public Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user-api/collections": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "summary": "My Collections",
+        "operationId": "my_collections_user_api_collections_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/user_CollectionOut"
+                  },
+                  "title": "Response My Collections User Api Collections Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Create Collection",
+        "operationId": "create_collection_user_api_collections_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/user_CollectionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_CollectionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user-api/collections/{collection_id}": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Collection Detail",
+        "description": "Koleksiyon detayı + öğeleri.\n\nGİZLİLİK: özel bir koleksiyonu YALNIZCA sahibi görebilir. Başkası isterse 404\n(403 değil): 403 \"burada bir şey var ama giremezsin\" der ve koleksiyonun\nVARLIĞINI sızdırır — özel bir listenin var olduğunu bilmek bile bilgidir.",
+        "operationId": "collection_detail_user_api_collections__collection_id__get",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_CollectionDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Update Collection",
+        "operationId": "update_collection_user_api_collections__collection_id__patch",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/user_CollectionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_CollectionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Delete Collection",
+        "operationId": "delete_collection_user_api_collections__collection_id__delete",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user-api/collections/{collection_id}/items": {
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Add Collection Item",
+        "description": "Öğe ekler — İDEMPOTENT (aynı öge iki kez eklenirse notu güncellenir).\nSahiplik alt sorguda; yarış durumu olmasın.",
+        "operationId": "add_collection_item_user_api_collections__collection_id__items_post",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/user_CollectionItemIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user-api/collections/{collection_id}/items/{target_type}/{target_id}": {
+      "delete": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Remove Collection Item",
+        "operationId": "remove_collection_item_user_api_collections__collection_id__items__target_type___target_id__delete",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "target_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Target Type"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user-api/collections/{collection_id}/reorder": {
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Reorder Collection",
+        "description": "Öğeleri yeniden sıralar (tek transaction — yarım kalmış sıralama olmasın).",
+        "operationId": "reorder_collection_user_api_collections__collection_id__reorder_post",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collection Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/user_ReorderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/user_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user-api/users/{user_id}": {
       "get": {
         "tags": [
@@ -1696,6 +2257,174 @@
         }
       }
     },
+    "/business-api/businesses/discover": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Discover",
+        "description": "#16 — Birleşik filtre + SIRALAMA ŞEFFAFLIĞI.\n\nMevcut `search`/`nearby`/`curated` uçları duruyor (mobil onları kullanmaya devam\nedebilir); bu uç hepsinin filtrelerini TEK yerde birleştiriyor ve fazladan bir şey\nyapıyor: **neye göre sıralandığını SÖYLÜYOR**.\n\nRakiplerin hiçbirinde sıralama şeffaflığı yok. \"Puana göre sıralı (en az 1 oy)\"\netiketi ucuz ama dürüst: kullanıcı 4.9'luk bir yerin neden 4.7'nin altında\nolduğunu anlayabiliyor.\n\nSıralama adı WHITELIST'ten çözülür (`_SEARCH_SORT`) — asla doğrudan SQL'e girmez.",
+        "operationId": "discover_business_api_businesses_discover_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "İsimde ara",
+              "title": "Q"
+            },
+            "description": "İsimde ara"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(name|rating|comments|verified)$",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "min_rating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 5,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "En az ortalama puan",
+              "title": "Min Rating"
+            },
+            "description": "En az ortalama puan"
+          },
+          {
+            "name": "open_now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Open Now"
+            }
+          },
+          {
+            "name": "price_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Level"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_SearchResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/business-api/businesses/{business_id}": {
       "get": {
         "tags": [
@@ -1810,6 +2539,795 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/questions": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "List Questions",
+        "description": "Sorular + cevapları TEK sorguda (N+1 kırıldı; cevaplar JSON dizisi olarak gömülü).",
+        "operationId": "list_questions_business_api_businesses__business_id__questions_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/business_QuestionOut"
+                  },
+                  "title": "Response List Questions Business Api Businesses  Business Id  Questions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Ask Question",
+        "description": "Soru sorar. İşletmeye bildirim gider (#13).",
+        "operationId": "ask_question_business_api_businesses__business_id__questions_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/business_QuestionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/questions/{question_id}/answers": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Answer Question",
+        "description": "Soruyu cevaplar. HERKES cevaplayabilir (Google Maps Q&A gibi) — ama işletmenin\ncevabı ROZETLİ görünür ve listede önce gelir.\n\nNeden herkes: çoğu soruyu (\"otopark var mı?\") oraya gitmiş bir müşteri\nişletmeden daha hızlı cevaplar. İşletmeyi tek kaynak yapmak, soruların çoğunu\ncevapsız bırakırdı.",
+        "operationId": "answer_question_business_api_questions__question_id__answers_post",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/business_AnswerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_AnswerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/questions/{question_id}": {
+      "delete": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Delete Question",
+        "description": "Soruyu siler — yalnızca SORANI. Cevaplar CASCADE ile gider.",
+        "operationId": "delete_question_business_api_questions__question_id__delete",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/verify/start": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Start Verification",
+        "description": "Doğrulama kodu gönderir (Mail Worker üzerinden).\n\nE-posta ADRESİ auth_db'de; buraya event'te taşınmıyor — Mail Worker onu\nAuth'un internal ucundan çözüyor (mevcut `mail.welcome` deseninin aynısı).",
+        "operationId": "start_verification_business_api_businesses_verify_start_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_VerifyStartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/verify/confirm": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Confirm Verification",
+        "description": "Kodu doğrular ve işletmeyi 'doğrulanmış' işaretler.",
+        "operationId": "confirm_verification_business_api_businesses_verify_confirm_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/business_VerifyConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_VerifyStartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/popular-hours": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Popular Hours",
+        "description": "Gün/saat yoğunluğu (0-100 normalize).\n\n⚠️ Bu İLGİ yoğunluğudur, GERÇEK DOLULUK DEĞİL — sayfa görüntülemelerinden\nüretiliyor. Arayüzde de böyle etiketlenmeli; jürinin ilk soracağı şey bu.\nGoogle check-in'den üretiyor, biz görüntülemeden; farkı söylemek özelliği\nzayıflatmıyor, DÜRÜST kılıyor.",
+        "operationId": "popular_hours_business_api_businesses__business_id__popular_hours_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/business_PopularHourOut"
+                  },
+                  "title": "Response Popular Hours Business Api Businesses  Business Id  Popular Hours Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/campaigns/feed": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Campaign Feed",
+        "description": "Ana akış: şu an yayında olan kampanyalar. İl verilirse ona göre süzülür.\n\nCACHE'LENMEZ: kampanya doğası gereği kısa ömürlü ve \"az önce yayınlandı\" olması\ndeğerinin bir parçası. 60 saniyelik bir cache bile \"18:00'e kadar %20\" duyurusunu\n18:01'de göstermeye devam edebilirdi.",
+        "operationId": "campaign_feed_business_api_campaigns_feed_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/business_CampaignOut"
+                  },
+                  "title": "Response Campaign Feed Business Api Campaigns Feed Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/businesses/{business_id}/campaigns": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Business Campaigns",
+        "description": "İşletme sayfasındaki aktif duyurular.",
+        "operationId": "business_campaigns_business_api_businesses__business_id__campaigns_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/business_CampaignOut"
+                  },
+                  "title": "Response Business Campaigns Business Api Businesses  Business Id  Campaigns Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/campaigns/mine": {
+      "get": {
+        "tags": [
+          "business"
+        ],
+        "summary": "My Campaigns",
+        "description": "İşletmenin kendi kampanyaları — SÜRESİ DOLMUŞLAR DÂHİL.\n\nGeçmişi görebilmek işletme için değerli: \"geçen ay hangi duyuruyu yapmıştım,\nne kadar tuttu\" sorusunun cevabı burada.",
+        "operationId": "my_campaigns_business_api_campaigns_mine_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/business_CampaignOut"
+                  },
+                  "title": "Response My Campaigns Business Api Campaigns Mine Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/campaigns": {
+      "post": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Create Campaign",
+        "description": "Duyuru yayınlar ve daha önce bu işletmeyle ETKİLEŞMİŞ kullanıcılara bildirir.\n\n⚠️ \"Yakındaki herkese\" DEĞİL: kullanıcının konumunu sürekli takip etmiyoruz ve\netmemeliyiz (konum yalnız check-in anında, kullanıcının açık eylemiyle alınıyor).\nBuradaki \"yakınlık\" coğrafi değil İLGİSEL — daha önce bu işletmeye oy vermiş ya da\nyorum yazmış kişi. Hem gizlilik açısından dürüst hem bildirimi alakalı kılıyor;\nrastgele bir reklamdan farkı bu.",
+        "operationId": "create_campaign_business_api_campaigns_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/business_CampaignCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/business_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-api/campaigns/{campaign_id}": {
+      "delete": {
+        "tags": [
+          "business"
+        ],
+        "summary": "Delete Campaign",
+        "description": "Duyuruyu kaldırır. Sahiplik SQL'de (`AND business_id = $2`).",
+        "operationId": "delete_campaign_business_api_campaigns__campaign_id__delete",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3853,6 +5371,111 @@
         }
       }
     },
+    "/menu-api/menu/by-diet": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Menu By Diet",
+        "description": "#11 — Diyet / alerjen filtresi.\n\n⚠️ SAĞLIK NOTU (arayüzde de gösterilir): etiketleri İŞLETME girer, biz doğrulamayız.\nBu bir BEYAN, laboratuvar sonucu değil. Ciddi alerjisi olan kullanıcı işletmeye\ndanışmalı. LLM ile menü açıklamasından çıkarım BİLEREK YAPILMADI: \"muhtemelen\nglutensiz\" diye bir şey yoktur ve yanlış etiket burada tehlikelidir.\n\nBirden çok etiket VE ile birleşir (`@>`): \"vegan,glutensiz\" → ikisini birden\nsağlayanlar. VEYA olsaydı, alerjisi olan biri için yanlış cevap dönerdi.",
+        "operationId": "menu_by_diet_menu_api_menu_by_diet_get",
+        "parameters": [
+          {
+            "name": "tags",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Virgülle ayrılmış etiketler: vegan,glutensiz",
+              "title": "Tags"
+            },
+            "description": "Virgülle ayrılmış etiketler: vegan,glutensiz"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/menu_MenuItemOut"
+                  },
+                  "title": "Response Menu By Diet Menu Api Menu By Diet Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/menu_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/menu-api/menu/{menu_id}": {
       "get": {
         "tags": [
@@ -5005,6 +6628,280 @@
         ],
         "title": "VerifyRequest"
       },
+      "user_CollectionCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "CollectionCreate",
+        "description": "Kullanici listesi (\"Ankara'da 10 TL'ye kahvalti\").\n\nis_public VARSAYILAN FALSE: paylasim kullanicinin ACIK karari olmali.\n\"Yanlislikla herkese acik\" bir gizlilik kazasidir."
+      },
+      "user_CollectionDetailOut": {
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Collection Id"
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "default": 0
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/user_CollectionItemOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "collection_id",
+          "owner_id",
+          "title",
+          "is_public",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CollectionDetailOut",
+        "description": "Detay: ogeler SIRAYLA. Isletme/menu DETAYI burada YOK — baska DB'lerde;\nmobil onlari kendi toplu uclarindan ceker (favorites deseninin aynisi)."
+      },
+      "user_CollectionItemIn": {
+        "properties": {
+          "target_type": {
+            "type": "string",
+            "pattern": "^(business|menu)$",
+            "title": "Target Type"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 280
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id"
+        ],
+        "title": "CollectionItemIn"
+      },
+      "user_CollectionItemOut": {
+        "properties": {
+          "target_type": {
+            "type": "string",
+            "title": "Target Type"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id",
+          "position",
+          "added_at"
+        ],
+        "title": "CollectionItemOut"
+      },
+      "user_CollectionOut": {
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Collection Id"
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "collection_id",
+          "owner_id",
+          "title",
+          "is_public",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CollectionOut"
+      },
+      "user_CollectionUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Public"
+          }
+        },
+        "type": "object",
+        "title": "CollectionUpdate",
+        "description": "Kismi guncelleme: verilmeyen alan DEGISMEZ (repository'de COALESCE)."
+      },
       "user_FavoriteOut": {
         "properties": {
           "target_type": {
@@ -5078,6 +6975,23 @@
         ],
         "title": "IsFavoriteOut",
         "description": "Tek hedef favoride mi (detay ekranı açılışında kalbi doldurmak için)."
+      },
+      "user_ReorderIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/user_CollectionItemIn"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReorderIn",
+        "description": "Yeniden siralama. Siralama koleksiyonun anlaminin parcasi."
       },
       "user_RozetOut": {
         "properties": {
@@ -5399,6 +7313,138 @@
         ],
         "title": "ActivityPoint",
         "description": "#12 — günlük aktivite (yıldız + yorum)."
+      },
+      "business_AnswerCreate": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerCreate"
+      },
+      "business_AnswerOut": {
+        "properties": {
+          "answer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Answer Id"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "answerer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Answerer Id"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner",
+            "default": false
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer_id",
+          "answerer_id",
+          "answer",
+          "created_at"
+        ],
+        "title": "AnswerOut"
+      },
+      "business_AppliedFiltersOut": {
+        "properties": {
+          "sort": {
+            "type": "string",
+            "title": "Sort"
+          },
+          "sort_label": {
+            "type": "string",
+            "title": "Sort Label"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "open_now": {
+            "type": "boolean",
+            "title": "Open Now",
+            "default": false
+          },
+          "price_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Level"
+          },
+          "min_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Rating"
+          },
+          "diet_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diet Tags"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "sort",
+          "sort_label"
+        ],
+        "title": "AppliedFiltersOut",
+        "description": "#16 — Hangi filtreler UYGULANDI. Istemcinin gonderdigi degil, SUNUCUNUN\nuyguladigi: ikisi ayrisabilir (gecersiz deger sessizce dusurulur) ve kullanici\ngorunmeyen bir filtreyle karsilasmamali."
       },
       "business_BusinessCreate": {
         "properties": {
@@ -6202,6 +8248,132 @@
         "title": "BusinessUpdate",
         "description": "Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."
       },
+      "business_CampaignCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "expires_at"
+        ],
+        "title": "CampaignCreate",
+        "description": "İşletmenin kısa duyurusu.\n\nexpires_at ZORUNLU: süresiz kampanya, unutulmuş kampanyadır. Akışta aylarca duran\nölü duyurular hem kullanıcıyı yanıltır hem akışı çöpleştirir."
+      },
+      "business_CampaignOut": {
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Id"
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "aktif": {
+            "type": "boolean",
+            "title": "Aktif",
+            "default": true
+          },
+          "business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
+          "profile_photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Photo"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_id",
+          "business_id",
+          "title",
+          "starts_at",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "CampaignOut"
+      },
       "business_CheckInCreate": {
         "properties": {
           "latitude": {
@@ -6745,6 +8917,30 @@
         "title": "MyStarOut",
         "description": "Kullanıcının BU işletmeye verdiği yıldız — GET .../{id}/my-star.\nstar_value None → kullanıcı henüz oy vermemiş (mobil boş yıldız gösterir)."
       },
+      "business_PopularHourOut": {
+        "properties": {
+          "dow": {
+            "type": "integer",
+            "title": "Dow"
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "yogunluk": {
+            "type": "integer",
+            "title": "Yogunluk"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dow",
+          "hour",
+          "yogunluk"
+        ],
+        "title": "PopularHourOut",
+        "description": "#20 — ⚠️ ILGI YOGUNLUGU, gercek doluluk DEGIL. Arayuzde de boyle etiketlenir."
+      },
       "business_QrOut": {
         "properties": {
           "business_id": {
@@ -6769,6 +8965,66 @@
         ],
         "title": "QrOut",
         "description": "İşletmenin masaya yapıştıracağı QR'ın İÇERİĞİ (görsel değil, metin).\n\nGörseli mobil çizer (ZXing). Backend'e QR görseli üretme yükü bindirilmedi:\nyeni bir bağımlılık + şablon işi demekti, karşılığında hiçbir şey kazandırmıyordu."
+      },
+      "business_QuestionCreate": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QuestionCreate"
+      },
+      "business_QuestionOut": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "asker_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asker Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/business_AnswerOut"
+            },
+            "type": "array",
+            "title": "Answers",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "business_id",
+          "asker_id",
+          "question",
+          "created_at"
+        ],
+        "title": "QuestionOut"
       },
       "business_ReplyRequest": {
         "properties": {
@@ -6819,6 +9075,27 @@
         ],
         "title": "ResolveReportRequest",
         "description": "#3 — moderasyon kararı (internal). 'reviewed' = incelendi, yorum kalsın;\n'removed' = yorum gizlensin."
+      },
+      "business_SearchResultOut": {
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/business_AppliedFiltersOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/business_BusinessOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filters",
+          "items"
+        ],
+        "title": "SearchResultOut",
+        "description": "#16 — Sonuc + NEYE GORE siralandigi.\n\nRakiplerin hicbirinde siralama seffafligi yok; kullanici listeyi neye gore\ngordugunu bilmiyor. Bu, ekleyebilecegimiz ucuz bir durustluk."
       },
       "business_StarBucket": {
         "properties": {
@@ -7001,6 +9278,35 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "business_VerifyConfirmIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "VerifyConfirmIn"
+      },
+      "business_VerifyStartOut": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "VerifyStartOut"
       },
       "menu_ClassifyRequest": {
         "properties": {
@@ -7264,6 +9570,13 @@
             },
             "type": "array",
             "title": "Category Ids"
+          },
+          "diet_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diet Tags"
           }
         },
         "type": "object",
@@ -7419,6 +9732,13 @@
             "type": "string",
             "title": "Display Star Source",
             "default": "none"
+          },
+          "diet_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diet Tags"
           }
         },
         "type": "object",
@@ -7512,6 +9832,20 @@
               }
             ],
             "title": "Active"
+          },
+          "diet_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet Tags"
           }
         },
         "type": "object",

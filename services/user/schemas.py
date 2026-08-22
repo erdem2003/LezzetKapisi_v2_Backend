@@ -94,3 +94,63 @@ class UserStatsOut(BaseModel):
     seviye_adi: str = "Yeni"
     rozetler: list[RozetOut] = []
     eksik_kaynak: list[str] = []
+
+
+# --- #6: paylasilabilir koleksiyon ------------------------------------------
+
+
+class CollectionCreate(BaseModel):
+    """Kullanici listesi ("Ankara'da 10 TL'ye kahvalti").
+
+    is_public VARSAYILAN FALSE: paylasim kullanicinin ACIK karari olmali.
+    "Yanlislikla herkese acik" bir gizlilik kazasidir."""
+
+    title: str = Field(min_length=2, max_length=100)
+    description: str | None = Field(default=None, max_length=500)
+    is_public: bool = False
+
+
+class CollectionUpdate(BaseModel):
+    """Kismi guncelleme: verilmeyen alan DEGISMEZ (repository'de COALESCE)."""
+
+    title: str | None = Field(default=None, min_length=2, max_length=100)
+    description: str | None = Field(default=None, max_length=500)
+    is_public: bool | None = None
+
+
+class CollectionItemIn(BaseModel):
+    target_type: str = Field(pattern="^(business|menu)$")
+    target_id: UUID
+    note: str | None = Field(default=None, max_length=280)
+
+
+class CollectionItemOut(BaseModel):
+    target_type: str
+    target_id: UUID
+    note: str | None = None
+    position: int
+    added_at: datetime
+
+
+class CollectionOut(BaseModel):
+    collection_id: UUID
+    owner_id: UUID
+    title: str
+    description: str | None = None
+    is_public: bool
+    created_at: datetime
+    updated_at: datetime
+    item_count: int = 0
+
+
+class CollectionDetailOut(CollectionOut):
+    """Detay: ogeler SIRAYLA. Isletme/menu DETAYI burada YOK — baska DB'lerde;
+    mobil onlari kendi toplu uclarindan ceker (favorites deseninin aynisi)."""
+
+    items: list[CollectionItemOut] = []
+
+
+class ReorderIn(BaseModel):
+    """Yeniden siralama. Siralama koleksiyonun anlaminin parcasi."""
+
+    items: list[CollectionItemIn]

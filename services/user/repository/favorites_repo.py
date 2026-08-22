@@ -80,4 +80,8 @@ async def delete_user_data(pool: asyncpg.Pool, user_id: UUID) -> None:
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("DELETE FROM favorites WHERE user_id = $1", user_id)
+            # #6 — koleksiyonlar da kişisel veri (öğeleri CASCADE ile gider).
+            # HERKESE AÇIK olanlar da siliniyor: içerik kullanıcının, hesabı silinince
+            # başkasının görmeye devam etmesi KVKK'nın kapsadığı şeyin tam tersi olurdu.
+            await conn.execute("DELETE FROM collections WHERE owner_id = $1", user_id)
             await conn.execute("DELETE FROM users WHERE user_id = $1", user_id)

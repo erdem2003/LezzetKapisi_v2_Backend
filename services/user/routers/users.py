@@ -28,11 +28,18 @@ from shared.internal_token import internal_headers
 from shared.ratelimit import rate_limit
 
 from services.user import rozetler
+from services.user.repository import collections_repo as col_repo
 from services.user.config import settings
 from services.user.db import get_pool
 from services.user.repository import favorites_repo as fr
 from services.user.repository import users_repo as ur
 from services.user.schemas import (
+    CollectionCreate,
+    CollectionDetailOut,
+    CollectionItemIn,
+    CollectionOut,
+    CollectionUpdate,
+    ReorderIn,
     UserStatsOut,
     FavoriteOut,
     FavoriteRequest,
@@ -157,6 +164,115 @@ async def my_stats(user: CurrentUser = Depends(get_current_user)):
     veri["seviye"], veri["seviye_adi"] = sv, sv_ad
     veri["rozetler"] = [r.__dict__ for r in rozetler.hesapla(veri)]
     return veri
+
+
+# ---------------------------------------------------------------------------
+# #6 — Paylaşılabilir koleksiyon
+#
+# Favoriden (#5) farkı ve varlık sebebi: BAŞKASINA GÖSTERİLEBİLİR olması.
+# Favori özeldir; koleksiyon paylaşılır. İkinci fark: SIRALI (`position`).
+# ---------------------------------------------------------------------------
+@router.get("/collections/public", response_model=list[CollectionOut])
+async def public_collections(
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Keşfet: herkese açık koleksiyonlar."""
+    rows = await col_repo.list_public(get_pool(), limit, offset)
+    return [dict(r) for r in rows]
+
+
+@router.get("/collections", response_model=list[CollectionOut])
+async def my_collections(user: CurrentUser = Depends(get_current_user)):
+    rows = await col_repo.list_own(get_pool(), UUID(user.user_id))
+    return [dict(r) for r in rows]
+
+
+@router.post("/collections", status_code=201, response_model=CollectionOut)
+async def create_collection(
+    body: CollectionCreate, user: CurrentUser = Depends(get_current_user),
+):
+    row = await col_repo.create(
+        get_pool(), UUID(user.user_id), body.title, body.description, body.is_public,
+    )
+    return dict(row) | {"item_count": 0}
+
+
+@router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
+async def collection_detail(
+    collection_id: UUID, user: CurrentUser = Depends(get_current_user),
+):
+    """Koleksiyon detayı + öğeleri.
+
+    GİZLİLİK: özel bir koleksiyonu YALNIZCA sahibi görebilir. Başkası isterse 404
+    (403 değil): 403 "burada bir şey var ama giremezsin" der ve koleksiyonun
+    VARLIĞINI sızdırır — özel bir listenin var olduğunu bilmek bile bilgidir."""
+    pool = get_pool()
+    row = await col_repo.get(pool, collection_id)
+    if row is None or (not row["is_public"] and str(row["owner_id"]) != user.user_id):
+        raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
+    ogeler = await col_repo.items(pool, collection_id)
+    return dict(row) | {"item_count": len(ogeler), "items": [dict(o) for o in ogeler]}
+
+
+@router.patch("/collections/{collection_id}", response_model=CollectionOut)
+async def update_collection(
+    collection_id: UUID, body: CollectionUpdate,
+    user: CurrentUser = Depends(get_current_user),
+):
+    row = await col_repo.update(
+        get_pool(), collection_id, UUID(user.user_id),
+        body.title, body.description, body.is_public,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
+    return dict(row)
+
+
+@router.delete("/collections/{collection_id}", status_code=204)
+async def delete_collection(
+    collection_id: UUID, user: CurrentUser = Depends(get_current_user),
+):
+    if not await col_repo.delete(get_pool(), collection_id, UUID(user.user_id)):
+        raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
+
+
+@router.post("/collections/{collection_id}/items", status_code=204)
+async def add_collection_item(
+    collection_id: UUID, body: CollectionItemIn,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Öğe ekler — İDEMPOTENT (aynı öge iki kez eklenirse notu güncellenir).
+    Sahiplik alt sorguda; yarış durumu olmasın."""
+    ok = await col_repo.add_item(
+        get_pool(), collection_id, UUID(user.user_id),
+        body.target_type, body.target_id, body.note,
+    )
+    if not ok:
+        raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
+
+
+@router.delete("/collections/{collection_id}/items/{target_type}/{target_id}", status_code=204)
+async def remove_collection_item(
+    collection_id: UUID, target_type: str, target_id: UUID,
+    user: CurrentUser = Depends(get_current_user),
+):
+    if not await col_repo.remove_item(
+        get_pool(), collection_id, UUID(user.user_id), target_type, target_id,
+    ):
+        raise HTTPException(status_code=404, detail="Öğe bulunamadı.")
+
+
+@router.post("/collections/{collection_id}/reorder", status_code=204)
+async def reorder_collection(
+    collection_id: UUID, body: ReorderIn,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Öğeleri yeniden sıralar (tek transaction — yarım kalmış sıralama olmasın)."""
+    sira = [(o.target_type, o.target_id, i) for i, o in enumerate(body.items)]
+    if not await col_repo.reorder(get_pool(), collection_id, UUID(user.user_id), sira):
+        raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
 
 
 @router.get("/users/{user_id}", response_model=UserOut)

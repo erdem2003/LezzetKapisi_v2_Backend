@@ -69,6 +69,7 @@ SOURCE_BUSINESS = "business"
 EVENT_PUSH_NEW_COMMENT = "push.new_comment"        # işletmeye: yeni yorum geldi
 EVENT_PUSH_COMMENT_REPLY = "push.comment_reply"    # yorum sahibine: işletme cevap verdi
 EVENT_PUSH_LABELS_READY = "push.labels_ready"      # işletmeye: yorum etiketleri hazır
+EVENT_PUSH_CAMPAIGN = "push.campaign"              # #35 — ilgili kullanıcıya: yeni kampanya
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

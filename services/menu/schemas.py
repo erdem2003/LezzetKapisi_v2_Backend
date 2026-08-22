@@ -9,7 +9,33 @@ modellerde YOK — onlar menu_stats tablosunda; menu_items yalnızca SABİT veri
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+# #11 — Gecerli diyet etiketleri. Repository'deki GECERLI_DIYET_ETIKETLERI ve DB'deki
+# CHECK ile AYNI liste; uc yerde de zorlaniyor:
+#   sema     -> kullaniciya duzgun 422 mesaji (500 degil)
+#   DB CHECK -> uygulama atlansa bile veri bozulmaz
+#   repo     -> filtre ucunda gecersiz etiketi erken yakala
+DIYET_ETIKETLERI = frozenset({
+    "vejetaryen", "vegan", "glutensiz", "laktozsuz",
+    "helal", "aci", "findik_iceriyor", "deniz_urunu",
+})
+
+
+def _diyet_dogrula(v):
+    """Gecersiz etiketi ACIKCA soyle. Sessizce dusurmek daha kotu olurdu: isletme
+    "glutensiz" yazdigini sanip etiketsiz kalirdi ve alerjik kullanici yaniltilirdi."""
+    if v is None:
+        return v
+    gecersiz = set(v) - DIYET_ETIKETLERI
+    if gecersiz:
+        raise ValueError(
+            f"Gecersiz diyet etiketi: {', '.join(sorted(gecersiz))}. "
+            f"Gecerli olanlar: {', '.join(sorted(DIYET_ETIKETLERI))}"
+        )
+    return v
+
 
 
 # ---- İstekler --------------------------------------------------------------
@@ -21,6 +47,17 @@ class MenuItemCreate(BaseModel):
     food_price: float = Field(ge=0)
     food_photo_url: str | None = Field(default=None, max_length=500)   # Media (GCS) URL'i
     category_ids: list[int] = Field(default_factory=list)              # food_categories.food_id (YOLO)
+
+    # #11 — Diyet / alerjen etiketleri.
+    # ⚠️ YALNIZCA İŞLETME GİRER. LLM çıkarımı BİLEREK YOK: yanlış etiket alerjik
+    # kullanıcı için TEHLİKELİ. "Muhtemelen glutensiz" diye bir şey yoktur.
+    # Sözlük DB'de CHECK ile de kapalı — serbest metin ("glutensiz"/"GLUTENSIZ")
+    # üç ayrı değer üretip filtreyi sessizce yanıltırdı.
+    diet_tags: list[str] = Field(default_factory=list)
+    @field_validator("diet_tags")
+    @classmethod
+    def _etiket_kontrol(cls, v):
+        return _diyet_dogrula(v)
 
 
 class StarRequest(BaseModel):
@@ -73,6 +110,18 @@ class MenuItemUpdate(BaseModel):
 
 # ---- Yanıtlar --------------------------------------------------------------
 
+    # #11 — Diyet / alerjen etiketleri.
+    # ⚠️ YALNIZCA İŞLETME GİRER. LLM çıkarımı BİLEREK YOK: yanlış etiket alerjik
+    # kullanıcı için TEHLİKELİ. "Muhtemelen glutensiz" diye bir şey yoktur.
+    # Sözlük DB'de CHECK ile de kapalı — serbest metin ("glutensiz"/"GLUTENSIZ")
+    # üç ayrı değer üretip filtreyi sessizce yanıltırdı.
+    diet_tags: list[str] | None = None
+    @field_validator("diet_tags")
+    @classmethod
+    def _etiket_kontrol(cls, v):
+        return _diyet_dogrula(v)
+
+
 class MenuItemOut(BaseModel):
     """Menü öğesi. SABİT alanlar + menu_stats'tan gelen OYNAK istatistikler.
 
@@ -107,6 +156,13 @@ class MenuItemOut(BaseModel):
     display_star: float | None = None
     display_star_count: int = 0
     display_star_source: str = "none"
+
+    # #11 — Diyet / alerjen etiketleri.
+    # ⚠️ YALNIZCA İŞLETME GİRER. LLM çıkarımı BİLEREK YOK: yanlış etiket alerjik
+    # kullanıcı için TEHLİKELİ. "Muhtemelen glutensiz" diye bir şey yoktur.
+    # Sözlük DB'de CHECK ile de kapalı — serbest metin ("glutensiz"/"GLUTENSIZ")
+    # üç ayrı değer üretip filtreyi sessizce yanıltırdı.
+    diet_tags: list[str] = Field(default_factory=list)
 
 class FoodCategoryOut(BaseModel):
     """Yemek kategorisi (YOLO sözlüğü). food_id = YOLO cls + 1."""

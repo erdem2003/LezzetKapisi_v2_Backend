@@ -23,6 +23,7 @@ import socket
 
 from shared.consumer import StreamConsumer
 from shared.event_bus import (
+    EVENT_PUSH_CAMPAIGN,
     EVENT_PUSH_COMMENT_REPLY,
     EVENT_PUSH_LABELS_READY,
     EVENT_PUSH_NEW_COMMENT,
@@ -54,6 +55,10 @@ SABLONLAR = {
     EVENT_PUSH_LABELS_READY: (
         "Yorum analizi hazır",
         "Yeni yorumun etiketleri çıkarıldı.",
+    ),
+    EVENT_PUSH_CAMPAIGN: (
+        "Yeni kampanya",
+        "Değerlendirdiğin bir işletme kampanya açtı.",
     ),
 }
 

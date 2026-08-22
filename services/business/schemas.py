@@ -323,3 +323,105 @@ class CommentEditRequest(BaseModel):
 
     comment: str = Field(min_length=1, max_length=2000)
     photo_urls: list[str] | None = Field(default=None, max_length=3)
+
+
+# --- #35: kampanya / duyuru --------------------------------------------------
+
+
+class CampaignCreate(BaseModel):
+    """İşletmenin kısa duyurusu.
+
+    expires_at ZORUNLU: süresiz kampanya, unutulmuş kampanyadır. Akışta aylarca duran
+    ölü duyurular hem kullanıcıyı yanıltır hem akışı çöpleştirir."""
+
+    title: str = Field(min_length=3, max_length=120)
+    body: str | None = Field(default=None, max_length=500)
+    expires_at: datetime
+
+
+class CampaignOut(BaseModel):
+    campaign_id: UUID
+    business_id: UUID
+    title: str
+    body: str | None = None
+    starts_at: datetime
+    expires_at: datetime
+    created_at: datetime
+    aktif: bool = True
+    # Akışta gösterilirken işletme bilgisi de gelir (kampanya kartı "kim yayınladı"
+    # olmadan anlamsız). İkisi de business_db'de → mikroservis sınırı ihlal edilmiyor.
+    business_name: str | None = None
+    profile_photo: str | None = None
+    city: str | None = None
+
+
+# --- #19: Soru-Cevap · #21: sahiplik · #20: populer saatler ------------------
+
+
+class QuestionCreate(BaseModel):
+    question: str = Field(min_length=5, max_length=500)
+
+
+class AnswerCreate(BaseModel):
+    answer: str = Field(min_length=1, max_length=1000)
+
+
+class AnswerOut(BaseModel):
+    answer_id: UUID
+    question_id: UUID | None = None
+    answerer_id: UUID
+    # is_owner: cevaplayan isletmenin KENDISI mi (rozet icin). Yazma aninda
+    # donduruluyor — isletme el degistirse bile gecmis cevap dogru kalsin.
+    is_owner: bool = False
+    answer: str
+    created_at: datetime
+
+
+class QuestionOut(BaseModel):
+    question_id: UUID
+    business_id: UUID
+    asker_id: UUID
+    question: str
+    created_at: datetime
+    answers: list[AnswerOut] = []
+
+
+class VerifyStartOut(BaseModel):
+    message: str
+
+
+class VerifyConfirmIn(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
+class PopularHourOut(BaseModel):
+    """#20 — ⚠️ ILGI YOGUNLUGU, gercek doluluk DEGIL. Arayuzde de boyle etiketlenir."""
+
+    dow: int
+    hour: int
+    yogunluk: int      # 0-100 normalize
+
+
+class AppliedFiltersOut(BaseModel):
+    """#16 — Hangi filtreler UYGULANDI. Istemcinin gonderdigi degil, SUNUCUNUN
+    uyguladigi: ikisi ayrisabilir (gecersiz deger sessizce dusurulur) ve kullanici
+    gorunmeyen bir filtreyle karsilasmamali."""
+
+    sort: str
+    sort_label: str                     # "F/P'ye gore sirali (en az 1 oy)"
+    city: str | None = None
+    open_now: bool = False
+    price_level: int | None = None
+    min_rating: float | None = None
+    diet_tags: list[str] = Field(default_factory=list)
+    total: int = 0                      # donen sonuc sayisi
+
+
+class SearchResultOut(BaseModel):
+    """#16 — Sonuc + NEYE GORE siralandigi.
+
+    Rakiplerin hicbirinde siralama seffafligi yok; kullanici listeyi neye gore
+    gordugunu bilmiyor. Bu, ekleyebilecegimiz ucuz bir durustluk."""
+
+    filters: AppliedFiltersOut
+    items: list[BusinessOut]

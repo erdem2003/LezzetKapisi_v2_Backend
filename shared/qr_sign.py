@@ -67,7 +67,17 @@ def verify(business_id: str, signature: str | None) -> bool:
 
 
 def build_payload(business_id: str) -> str:
-    """QR'a gomulecek tam metin. Mobil bunu ZXing ile kareye cizer."""
+    """QR'a gomulecek tam metin. Mobil bunu ZXing ile kareye cizer.
+
+    #36 — BU QR IKI ISI BIRDEN YAPAR. Masadaki kod okutuldugunda mobil:
+      1. isletmenin MENU sayfasini puanlariyla acar  (#36 QR menu)
+      2. ayni ekranda "ziyaretini dogrula" teklifini gosterir  (#46 check-in)
+
+    ISLETMEYE IKINCI BIR QR BASTIRMIYORUZ — bilincli. Iki ayri kod (biri menu, biri
+    check-in) masada iki etiket, kullanicida "hangisini okutayim?" tereddudu ve
+    isletmede iki kez baski demekti. Tek kod, iki islev: hangisini isterse onu yapar.
+
+    Deep link olarak da bu adres kullanilir (AndroidManifest intent-filter)."""
     return f"{QR_SCHEME}://{QR_HOST}?b={business_id}&sig={sign(business_id)}"
 
 

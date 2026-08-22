@@ -13,8 +13,16 @@ DB = asyncpg.Pool | asyncpg.Connection
 # MenuItemOut için ortak kolon listesi (SABİT alanlar).
 _COLS = """
     menu_id, business_id, food_name, food_description, food_price,
-    food_photo_url, category_ids, active, created_at, updated_at
+    food_photo_url, category_ids, active, diet_tags, created_at, updated_at
 """
+
+# #11 — Kapali sozluk. Serbest metin ("glutensiz"/"GLUTENSIZ"/"gluten-free") uc ayri
+# deger uretir ve filtreyi SESSIZCE yaniltirdi; alerjik kullanici icin bu tehlikeli.
+# DB'de CHECK ile de zorlaniyor — istemciye guvenilmez.
+GECERLI_DIYET_ETIKETLERI = frozenset({
+    "vejetaryen", "vegan", "glutensiz", "laktozsuz",
+    "helal", "aci", "findik_iceriyor", "deniz_urunu",
+})
 
 
 async def create_menu_item(
@@ -26,6 +34,7 @@ async def create_menu_item(
     food_price: float,
     food_photo_url: str | None,
     category_ids: list[int],
+    diet_tags: list[str] | None = None,
 ) -> asyncpg.Record:
     """menu_items satırını oluşturur + menu_stats'ta 1:1 boş satır açar + fiyat geçmişine
     BAŞLANGIÇ kaydını düşer (tek transaction).
@@ -37,11 +46,13 @@ async def create_menu_item(
             row = await conn.fetchrow(
                 f"""
                 INSERT INTO menu_items
-                    (business_id, food_name, food_description, food_price, food_photo_url, category_ids)
-                VALUES ($1, $2, $3, $4, $5, $6)
+                    (business_id, food_name, food_description, food_price, food_photo_url,
+                     category_ids, diet_tags)
+                VALUES ($1, $2, $3, $4, $5, $6, $7::text[])
                 RETURNING {_COLS}
                 """,
-                business_id, food_name, food_description, food_price, food_photo_url, category_ids,
+                business_id, food_name, food_description, food_price, food_photo_url,
+                category_ids, diet_tags or [],
             )
             await conn.execute("INSERT INTO menu_stats (menu_id) VALUES ($1)", row["menu_id"])
             await conn.execute(
@@ -49,6 +60,39 @@ async def create_menu_item(
                 row["menu_id"], food_price,
             )
     return row
+
+
+async def list_by_diet(
+    db: DB, tags: list[str], limit: int, offset: int,
+    business_ids: list[UUID] | None = None,
+) -> list[asyncpg.Record]:
+    """#11 — Diyet etiketine gore aktif menu ogeleri.
+
+    `diet_tags @> $1`: ISTENEN ETIKETLERIN HEPSINI iceren ogeler ("vegan VE glutensiz").
+    Herhangi birini (`&&`) degil hepsini istiyoruz — alerjisi olan biri icin "ya biri ya
+    digeri" yanlis cevaptir. GIN indeksi @> operatorunu dogrudan kullanir.
+
+    business_ids verilirse sehir/konum filtresiyle birlestirilir (id'ler business
+    servisinden gelir — cross-DB join YOK)."""
+    if business_ids is not None:
+        return await db.fetch(
+            f"""
+            SELECT {_COLS} FROM menu_items
+             WHERE active AND diet_tags @> $1::text[] AND business_id = ANY($2::uuid[])
+             ORDER BY created_at DESC
+             LIMIT $3 OFFSET $4
+            """,
+            tags, business_ids, limit, offset,
+        )
+    return await db.fetch(
+        f"""
+        SELECT {_COLS} FROM menu_items
+         WHERE active AND diet_tags @> $1::text[]
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3
+        """,
+        tags, limit, offset,
+    )
 
 
 async def get_menu_item(db: DB, menu_id: UUID) -> asyncpg.Record | None:
@@ -115,6 +159,7 @@ async def update_menu_item(
     category_ids: list[int],
     active: bool,
     old_price: float | None = None,
+    diet_tags: list[str] | None = None,
 ) -> asyncpg.Record | None:
     """SABİT alanların tamamını yazar (çağıran mevcutla birleştirir → kısmi PATCH etkisi).
     updated_at yenilenir (cache invalidasyonunun tetikleyicisi).
@@ -132,11 +177,18 @@ async def update_menu_item(
                     food_photo_url   = $5,
                     category_ids     = $6,
                     active           = $7,
+                    -- #11 — COALESCE: diet_tags VERİLMEZSE mevcut etiketler KORUNUR.
+                    -- Diğer alanların aksine (çağıran onları mevcutla birleştiriyor)
+                    -- etiketler burada korunuyor; bir düzenlemede unutulan alan yüzünden
+                    -- "glutensiz" işaretinin sessizce kaybolması alerjik kullanıcı için
+                    -- tehlikeli olurdu.
+                    diet_tags        = COALESCE($8::text[], diet_tags),
                     updated_at       = now()
                 WHERE menu_id = $1
                 RETURNING {_COLS}
                 """,
-                menu_id, food_name, food_description, food_price, food_photo_url, category_ids, active,
+                menu_id, food_name, food_description, food_price, food_photo_url,
+                category_ids, active, diet_tags,
             )
             if row is not None and old_price is not None and old_price != food_price:
                 await conn.execute(

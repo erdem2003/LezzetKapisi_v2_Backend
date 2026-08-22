@@ -83,13 +83,14 @@ SERVICES = {
     ),
     "user": (
         "user_test_db",
-        ["favorites", "users"],
+        ["collection_items", "collections", "favorites", "users"],
     ),
     "business": (
         "business_test_db",
         # check_ins businesses'tan ONCE: business_comments.check_in_id ona bakiyor
-        ["business_comment_votes", "business_comment_reports",
-         "business_comments", "business_stars", "check_ins",
+        ["business_comment_votes", "business_comment_reports", "business_answers",
+         "business_questions", "business_view_stats", "business_verifications",
+         "campaigns", "business_comments", "business_stars", "check_ins",
          "business_stats", "businesses"],
     ),
     "menu": (

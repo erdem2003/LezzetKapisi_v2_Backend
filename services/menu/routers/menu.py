@@ -179,7 +179,7 @@ async def create_menu_item(
 async def list_menu(
     business_id: UUID = Query(..., description="İşletme id'si"),
     user: CurrentUser = Depends(get_current_user),
-):
+    ):
     """Bir işletmenin aktif menüsü. Önce cache; miss ise DB'den çek + cache'e yaz."""
     key = _menu_key(str(business_id))
     pool = get_pool()
@@ -672,6 +672,54 @@ async def internal_delete_menu_by_owner(sub_id: UUID):
 # ---------------------------------------------------------------------------
 # detail (tek öğe)
 # ---------------------------------------------------------------------------
+@router.get("/menu/by-diet", response_model=list[MenuItemOut])
+async def menu_by_diet(
+    tags: str = Query(..., description="Virgülle ayrılmış etiketler: vegan,glutensiz"),
+    city: str | None = Query(default=None, max_length=2),
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """#11 — Diyet / alerjen filtresi.
+
+    ⚠️ SAĞLIK NOTU (arayüzde de gösterilir): etiketleri İŞLETME girer, biz doğrulamayız.
+    Bu bir BEYAN, laboratuvar sonucu değil. Ciddi alerjisi olan kullanıcı işletmeye
+    danışmalı. LLM ile menü açıklamasından çıkarım BİLEREK YAPILMADI: "muhtemelen
+    glutensiz" diye bir şey yoktur ve yanlış etiket burada tehlikelidir.
+
+    Birden çok etiket VE ile birleşir (`@>`): "vegan,glutensiz" → ikisini birden
+    sağlayanlar. VEYA olsaydı, alerjisi olan biri için yanlış cevap dönerdi.
+    """
+    istenen = [e.strip() for e in tags.split(",") if e.strip()]
+    if not istenen:
+        raise HTTPException(status_code=422, detail="En az bir etiket gerekli.")
+
+    gecersiz = set(istenen) - menu_repo.GECERLI_DIYET_ETIKETLERI
+    if gecersiz:
+        # Sessizce boş liste dönmek DAHA KÖTÜ olurdu: kullanıcı "glutensiz yemek yok"
+        # sanırdı, oysa etiketi yanlış yazmıştı.
+        raise HTTPException(
+            status_code=422,
+            detail=f"Geçersiz etiket: {', '.join(sorted(gecersiz))}. "
+                   f"Geçerli olanlar: {', '.join(sorted(menu_repo.GECERLI_DIYET_ETIKETLERI))}",
+        )
+
+    pool = get_pool()
+    bids = None
+    if city:
+        try:
+            bids = await _business_ids_for_city(city, None)
+        except Exception as e:
+            # Şehir çözümlenemezse ülke geneli döneriz — filtreyi tamamen kaybetmektense
+            # daha geniş sonuç vermek yeğdir (kullanıcı sonucu görür, uç çalışır).
+            logger.warning("sehir filtresi cozulemedi, ulke geneli donuluyor: %s", e)
+        if bids is not None and not bids:
+            return []
+
+    rows = await menu_repo.list_by_diet(pool, istenen, limit, offset, bids)
+    return await _attach_stats(pool, [_to_json(r) for r in rows])
+
+
 @router.get("/menu/{menu_id}", response_model=MenuItemOut)
 async def get_menu_item(menu_id: UUID, user: CurrentUser = Depends(get_current_user)):
     key = _item_key(str(menu_id))
@@ -712,6 +760,10 @@ async def update_menu_item(
         "food_photo_url":   patch.get("food_photo_url",   current["food_photo_url"]),
         "category_ids":     patch.get("category_ids",     current["category_ids"]),
         "active":           patch.get("active",           current["active"]),
+        # #11 — verilmezse mevcut etiketler korunur. Bir düzenlemede unutulan alan
+        # yüzünden "glutensiz" işaretinin sessizce kaybolması alerjik kullanıcı için
+        # tehlikeli olurdu; repository'de de COALESCE ile ikinci kez korunuyor.
+        "diet_tags":        patch.get("diet_tags",        current["diet_tags"]),
     }
     # ZORUNLU: güncelleme sonrası öğe hâlâ tanınabilir bir fotoğrafa sahip olmalı.
     # Birleştirilmiş (merged) sonucu kontrol ederiz; böylece foto/kategoriyi boşaltan bir PATCH engellenir.

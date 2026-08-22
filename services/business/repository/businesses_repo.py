@@ -924,7 +924,31 @@ _SEARCH_SORT = {
     "name": "b.business_name_lower",                       # varsayılan (alfabetik)
     "rating": "s.average_star DESC, s.count_star DESC",    # puana göre
     "comments": "s.count_comments DESC",                  # yoruma göre
+    # #48 — doğrulanmış puana göre: yalnızca ziyareti kanıtlanmış oylardan hesaplanan
+    # ortalama. Eşik (count_star_verified) burada da geçerli: 1 doğrulanmış 5 yıldız
+    # listeyi ele geçirmesin.
+    "verified": "s.average_star_verified DESC, s.count_star_verified DESC",
 }
+
+# #16 — SIRALAMA ŞEFFAFLIĞI. Rakiplerin hiçbirinde yok: kullanıcı listeyi neye göre
+# gördüğünü ve HANGİ EŞİĞİN uygulandığını bilmiyor.
+#
+# Metin BACKEND'DE duruyor, mobilde değil: sıralama kuralı burada tanımlı, açıklaması
+# da burada olmalı. Ayrı yerlerde dursaydı biri değişip diğeri kalır ve arayüz
+# kullanıcıya YANLIŞ bir kural anlatırdı — şeffaflık özelliğinin kendisi yalan söylerdi.
+_SORT_ACIKLAMA = {
+    "name": "Alfabetik sıralı",
+    "rating": f"Puana göre sıralı (en az {MIN_RATED} oy)",
+    "comments": "Yorum sayısına göre sıralı",
+    "verified": f"Doğrulanmış puana göre sıralı (en az {MIN_RATED} doğrulanmış oy)",
+    "distance": "En yakından uzağa sıralı",
+    "price_performance": "Fiyat/performansa göre sıralı",
+}
+
+
+def sort_aciklama(sort: str) -> str:
+    """Kullanıcıya gösterilecek "neye göre sıralı" etiketi."""
+    return _SORT_ACIKLAMA.get(sort, _SORT_ACIKLAMA["name"])
 
 
 async def search_by_name(
