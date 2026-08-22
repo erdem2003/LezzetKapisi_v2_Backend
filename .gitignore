@@ -134,3 +134,7 @@ CLAUDE.md
 fcm-*.json
 *firebase*.json
 *service-account*.json
+
+# #45 — Veritabani yedekleri. Repoya GIRMEZ: gercek kullanici verisi icerir
+# (e-posta, yorum, konum) ve boyutu hizla buyur.
+backups/

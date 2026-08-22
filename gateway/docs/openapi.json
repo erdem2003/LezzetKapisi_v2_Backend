@@ -5371,6 +5371,153 @@
         }
       }
     },
+    "/menu-api/menu/match": {
+      "post": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Match Menu Lines",
+        "description": "#25 — \"Menüyü kameraya tut\": OCR satırlarını bu işletmenin menüsüyle eşleştirir.\n\nMobil kamerayı menüye tutar, ML Kit CİHAZDA metni okur, satırları buraya yollar;\ndönen puanlar menünün üstüne kaplanır (AR benzeri).\n\nNEDEN GÖRÜNTÜ SUNUCUYA GELMİYOR: (a) gizlilik — fotoğraf cihazda kalıyor,\n(b) maliyet — görsel işlemeyi sunucuya taşımak yeni bir servis demekti,\n(c) hız — cihazda anlık, ağ turu yok.\n\nYelp 2026'da benzerini yaptı (Menu Vision) ama onların YEMEK BAZLI PUANI yok,\nsadece popülerlik. Bizde yemek bazlı yıldız + fiyat/performans var → aynı\nözellik bizde daha fazla şey söylüyor.\n\n⚠️ EŞLEŞMEYEN SATIR DÖNMEZ. Bulanık eşleştirme bilerek yapılmadı: yanlış eşleşme\nkullanıcıya BAŞKA BİR YEMEĞİN puanını gösterir — sessiz ve yanıltıcı bir hata.",
+        "operationId": "match_menu_lines_menu_api_menu_match_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/menu_MenuMatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/menu_MenuMatchOut"
+                  },
+                  "title": "Response Match Menu Lines Menu Api Menu Match Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/menu_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-api/menu/for-you": {
+      "get": {
+        "tags": [
+          "menu"
+        ],
+        "summary": "Recommendations",
+        "description": "#37 — \"Senin için\" yemek önerileri (içerik tabanlı).\n\nBeğendiğin kategorilerde, henüz denemediğin yüksek puanlı yemekler.\n\nSOĞUK BAŞLANGIÇ: hiç oy vermemiş kullanıcıya öneri ÜRETİLEMEZ (beğendiği kategori\nyok). Boş liste dönüyoruz — rastgele yemek göstermek \"kişiselleştirilmiş\" demek\nolmazdı ve kullanıcıyı yanıltırdı. Mobil bu durumda curated rafına düşer.\n\nİşbirlikçi filtreleme neden yapılmadı: repository'deki gerekçeye bak (soğuk\nbaşlangıç + açıklanabilirlik + maliyet).",
+        "operationId": "recommendations_menu_api_menu_for_you_get",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/menu_MenuItemOut"
+                  },
+                  "title": "Response Recommendations Menu Api Menu For You Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/menu_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/menu-api/menu/by-diet": {
       "get": {
         "tags": [
@@ -9851,6 +9998,54 @@
         "type": "object",
         "title": "MenuItemUpdate",
         "description": "Kısmi güncelleme — PATCH. Tüm alanlar opsiyonel; yalnızca gönderilenler değişir."
+      },
+      "menu_MenuMatchOut": {
+        "properties": {
+          "ocr_metni": {
+            "type": "string",
+            "title": "Ocr Metni"
+          },
+          "skor": {
+            "type": "integer",
+            "title": "Skor"
+          },
+          "menu": {
+            "$ref": "#/components/schemas/menu_MenuItemOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ocr_metni",
+          "skor",
+          "menu"
+        ],
+        "title": "MenuMatchOut",
+        "description": "Eslesen yemek + hangi OCR metnine karsilik geldigi + guven skoru.\n\n⚠️ skor ISTEMCIYE DE gonderiliyor: mobil dusuk skorlu eslesmeyi daha soluk\ngosterebilsin. \"Emin degiliz\" demek, yanlis eslesmeyi kesin gibi sunmaktan iyidir."
+      },
+      "menu_MenuMatchRequest": {
+        "properties": {
+          "business_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Business Id"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "business_id",
+          "lines"
+        ],
+        "title": "MenuMatchRequest",
+        "description": "OCR'dan gelen metin satirlari.\n\nOCR MOBILDE yapiliyor (ML Kit, cihazda) — goruntu sunucuya HIC gelmiyor.\nSebep: (a) gizlilik, fotograf cihazda kaliyor; (b) maliyet, gorsel islemeyi\nsunucuya tasimak yeni bir servis demekti; (c) hiz, cihazda anlik."
       },
       "menu_MyPricePerformanceOut": {
         "properties": {

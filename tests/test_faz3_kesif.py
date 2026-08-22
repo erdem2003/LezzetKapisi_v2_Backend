@@ -443,3 +443,185 @@ async def test_min_rating_filtresi_calisir(business_client, auth_header, interna
         headers=auth_header(uuid4(), "user"),
     )
     assert r.json()["filters"]["total"] == 0, "2 puanlı işletme min_rating=4 filtresini geçti"
+
+
+# ---------------------------------------------------------------------------
+# #37 — Kişiselleştirilmiş öneri (içerik tabanlı)
+# ---------------------------------------------------------------------------
+async def test_begenilen_kategoriden_oneri_gelir(menu_client, auth_header, internal_headers):
+    """Kullanıcı Kebap'a 5 verdi → başka Kebap'lar önerilmeli."""
+    bid, uid, baskasi = uuid4(), uuid4(), uuid4()
+
+    async def urun(ad, kategori):
+        r = await menu_client.post(
+            "/menu-api/menu",
+            json={"food_name": ad, "food_description": "t", "food_price": 100.0,
+                  "food_photo_url": "https://o/y.jpg", "category_ids": [kategori]},
+            headers=auth_header(bid, "business"),
+        )
+        return r.json()["menu_id"]
+
+    begendigi = await urun("Adana Kebap", 1)
+    onerilecek = await urun("Urfa Kebap", 1)
+    alakasiz = await urun("Sütlaç", 5)
+
+    # Kullanıcı kebaba 5 verdi
+    await menu_client.post(f"/menu-api/menu/{begendigi}/star", json={"star_value": 5},
+                           headers=auth_header(uid, "user"))
+    # Diğer yemekler de puan almalı (count_star > 0 şartı)
+    for mid in (onerilecek, alakasiz):
+        await menu_client.post(f"/menu-api/menu/{mid}/star", json={"star_value": 5},
+                               headers=auth_header(baskasi, "user"))
+        await menu_client.post(f"/menu-api/internal/menu/{mid}/recompute-stats",
+                               headers=internal_headers)
+
+    r = await menu_client.get("/menu-api/menu/for-you", headers=auth_header(uid, "user"))
+    assert r.status_code == 200, r.text
+    adlar = [m["food_name"] for m in r.json()]
+    assert "Urfa Kebap" in adlar, "beğendiği kategoriden öneri gelmedi"
+    assert "Adana Kebap" not in adlar, "zaten denediği yemek önerildi"
+
+
+async def test_dusuk_puanli_kategoriden_oneri_gelmez(menu_client, auth_header, internal_headers):
+    """"Sevmediğin şeyden daha fazla" en kötü öneri türüdür — eşik (>=4) bunu keser."""
+    bid, uid, baskasi = uuid4(), uuid4(), uuid4()
+
+    async def urun(ad, kategori):
+        r = await menu_client.post(
+            "/menu-api/menu",
+            json={"food_name": ad, "food_description": "t", "food_price": 100.0,
+                  "food_photo_url": "https://o/y.jpg", "category_ids": [kategori]},
+            headers=auth_header(bid, "business"),
+        )
+        return r.json()["menu_id"]
+
+    sevmedigi = await urun("Sevmediğim Çorba", 7)
+    ayni_kategori = await urun("Başka Çorba", 7)
+
+    await menu_client.post(f"/menu-api/menu/{sevmedigi}/star", json={"star_value": 1},
+                           headers=auth_header(uid, "user"))
+    await menu_client.post(f"/menu-api/menu/{ayni_kategori}/star", json={"star_value": 5},
+                           headers=auth_header(baskasi, "user"))
+    await menu_client.post(f"/menu-api/internal/menu/{ayni_kategori}/recompute-stats",
+                           headers=internal_headers)
+
+    r = await menu_client.get("/menu-api/menu/for-you", headers=auth_header(uid, "user"))
+    adlar = [m["food_name"] for m in r.json()]
+    assert "Başka Çorba" not in adlar, "1 puan verdiği kategoriden öneri geldi"
+
+
+async def test_yeni_kullaniciya_bos_liste(menu_client, auth_header):
+    """SOĞUK BAŞLANGIÇ: hiç oy vermemiş kullanıcıya öneri ÜRETİLEMEZ.
+
+    Rastgele yemek göstermek "kişiselleştirilmiş" demek olmazdı ve kullanıcıyı
+    yanıltırdı; mobil bu durumda curated rafına düşer."""
+    r = await menu_client.get("/menu-api/menu/for-you", headers=auth_header(uuid4(), "user"))
+    assert r.status_code == 200
+    assert r.json() == []
+
+
+# ---------------------------------------------------------------------------
+# #25 — Menüyü kameraya tut (OCR eşleştirme)
+# ---------------------------------------------------------------------------
+async def test_ocr_satirlari_menuyle_eslesiyor(menu_client, auth_header):
+    """OCR "Adana Dürüm (Acılı)" okur, menüde "Adana Dürüm" yazar — eşleşmeli."""
+    bid = uuid4()
+    for ad in ("Adana Dürüm", "Mercimek Çorbası"):
+        await menu_client.post(
+            "/menu-api/menu",
+            json={"food_name": ad, "food_description": "t", "food_price": 100.0,
+                  "food_photo_url": "https://o/y.jpg", "category_ids": [1]},
+            headers=auth_header(bid, "business"),
+        )
+
+    r = await menu_client.post(
+        "/menu-api/menu/match",
+        json={"business_id": str(bid),
+              "lines": ["Adana Dürüm (Acılı)", "MERCIMEK ÇORBASI", "Ayran 25 TL"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    assert r.status_code == 200, r.text
+    eslesenler = {e["menu"]["food_name"] for e in r.json()}
+    assert "Adana Dürüm" in eslesenler, "parantezli açıklama eşleşmeyi bozdu"
+    assert "Mercimek Çorbası" in eslesenler, "büyük harf eşleşmeyi bozdu"
+
+
+async def test_eslesmeyen_satir_donmez(menu_client, auth_header):
+    """Bulanık eşleştirme YOK: yanlış eşleşme kullanıcıya BAŞKA bir yemeğin puanını
+    gösterir — sessiz ve yanıltıcı bir hata. Eşleşmeyeni atlamak daha dürüst."""
+    bid = uuid4()
+    await menu_client.post(
+        "/menu-api/menu",
+        json={"food_name": "Lahmacun", "food_description": "t", "food_price": 80.0,
+              "food_photo_url": "https://o/y.jpg", "category_ids": [1]},
+        headers=auth_header(bid, "business"),
+    )
+    r = await menu_client.post(
+        "/menu-api/menu/match",
+        json={"business_id": str(bid), "lines": ["Tavuk Şiş", "Künefe"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    assert r.json() == []
+
+
+async def test_tam_eslesme_daha_yuksek_skor_alir(menu_client, auth_header):
+    """Skor istemciye gidiyor: mobil düşük skorlu eşleşmeyi soluk gösterebilsin.
+    "Emin değiliz" demek, yanlış eşleşmeyi kesin gibi sunmaktan iyidir."""
+    bid = uuid4()
+    await menu_client.post(
+        "/menu-api/menu",
+        json={"food_name": "Pide", "food_description": "t", "food_price": 90.0,
+              "food_photo_url": "https://o/y.jpg", "category_ids": [1]},
+        headers=auth_header(bid, "business"),
+    )
+    tam = await menu_client.post(
+        "/menu-api/menu/match", json={"business_id": str(bid), "lines": ["Pide"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    kismi = await menu_client.post(
+        "/menu-api/menu/match", json={"business_id": str(bid), "lines": ["Kıymalı Pide Porsiyon"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    assert tam.json()[0]["skor"] == 100
+    assert kismi.json()[0]["skor"] < 100
+
+
+async def test_kisa_ocr_curufu_elenir(menu_client, auth_header):
+    """1-2 harflik OCR çöpü ("TL", "x") her şeyle eşleşirdi."""
+    bid = uuid4()
+    await menu_client.post(
+        "/menu-api/menu",
+        json={"food_name": "Su", "food_description": "t", "food_price": 10.0,
+              "food_photo_url": "https://o/y.jpg", "category_ids": [1]},
+        headers=auth_header(bid, "business"),
+    )
+    r = await menu_client.post(
+        "/menu-api/menu/match", json={"business_id": str(bid), "lines": ["TL", "x", "₺"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    assert r.json() == []
+
+
+async def test_eslesen_yemek_puanlariyla_birlikte_doner(menu_client, auth_header,
+                                                        internal_headers):
+    """#25'in değeri bu: Yelp'in Menu Vision'ında yemek bazlı PUAN yok, bizde var."""
+    bid, uid = uuid4(), uuid4()
+    u = await menu_client.post(
+        "/menu-api/menu",
+        json={"food_name": "İskender", "food_description": "t", "food_price": 250.0,
+              "food_photo_url": "https://o/y.jpg", "category_ids": [1]},
+        headers=auth_header(bid, "business"),
+    )
+    mid = u.json()["menu_id"]
+    await menu_client.post(f"/menu-api/menu/{mid}/star", json={"star_value": 5},
+                           headers=auth_header(uid, "user"))
+    await menu_client.post(f"/menu-api/internal/menu/{mid}/recompute-stats",
+                           headers=internal_headers)
+
+    r = await menu_client.post(
+        "/menu-api/menu/match", json={"business_id": str(bid), "lines": ["İskender"]},
+        headers=auth_header(uuid4(), "user"),
+    )
+    menu = r.json()[0]["menu"]
+    assert menu["average_star"] == 5.0
+    assert menu["display_star_source"] in ("verified", "unverified")

@@ -32,6 +32,8 @@ from services.menu.db import get_pool
 from services.menu.repository import menu_repo
 from services.menu.schemas import (
     CommentEditRequest,
+    MenuMatchOut,
+    MenuMatchRequest,
     ClassifyRequest,
     CommentCreate,
     CommentOut,
@@ -672,6 +674,72 @@ async def internal_delete_menu_by_owner(sub_id: UUID):
 # ---------------------------------------------------------------------------
 # detail (tek öğe)
 # ---------------------------------------------------------------------------
+@router.post("/menu/match", response_model=list[MenuMatchOut])
+async def match_menu_lines(
+    body: MenuMatchRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """#25 — "Menüyü kameraya tut": OCR satırlarını bu işletmenin menüsüyle eşleştirir.
+
+    Mobil kamerayı menüye tutar, ML Kit CİHAZDA metni okur, satırları buraya yollar;
+    dönen puanlar menünün üstüne kaplanır (AR benzeri).
+
+    NEDEN GÖRÜNTÜ SUNUCUYA GELMİYOR: (a) gizlilik — fotoğraf cihazda kalıyor,
+    (b) maliyet — görsel işlemeyi sunucuya taşımak yeni bir servis demekti,
+    (c) hız — cihazda anlık, ağ turu yok.
+
+    Yelp 2026'da benzerini yaptı (Menu Vision) ama onların YEMEK BAZLI PUANI yok,
+    sadece popülerlik. Bizde yemek bazlı yıldız + fiyat/performans var → aynı
+    özellik bizde daha fazla şey söylüyor.
+
+    ⚠️ EŞLEŞMEYEN SATIR DÖNMEZ. Bulanık eşleştirme bilerek yapılmadı: yanlış eşleşme
+    kullanıcıya BAŞKA BİR YEMEĞİN puanını gösterir — sessiz ve yanıltıcı bir hata.
+    """
+    pool = get_pool()
+    rows = await menu_repo.match_names(pool, body.business_id, body.lines)
+    if not rows:
+        return []
+
+    sonuc = []
+    for r in rows:
+        d = dict(r)
+        ocr = d.pop("ocr_metni")
+        skor = d.pop("skor")
+        sonuc.append({"ocr_metni": ocr, "skor": skor, "menu": _guven_bindir(_to_json(d))})
+    return sonuc
+
+
+@router.get("/menu/for-you", response_model=list[MenuItemOut])
+async def recommendations(
+    city: str | None = Query(default=None, max_length=2),
+    limit: int = Query(10, ge=1, le=30),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """#37 — "Senin için" yemek önerileri (içerik tabanlı).
+
+    Beğendiğin kategorilerde, henüz denemediğin yüksek puanlı yemekler.
+
+    SOĞUK BAŞLANGIÇ: hiç oy vermemiş kullanıcıya öneri ÜRETİLEMEZ (beğendiği kategori
+    yok). Boş liste dönüyoruz — rastgele yemek göstermek "kişiselleştirilmiş" demek
+    olmazdı ve kullanıcıyı yanıltırdı. Mobil bu durumda curated rafına düşer.
+
+    İşbirlikçi filtreleme neden yapılmadı: repository'deki gerekçeye bak (soğuk
+    başlangıç + açıklanabilirlik + maliyet).
+    """
+    pool = get_pool()
+    bids = None
+    if city:
+        try:
+            bids = await _business_ids_for_city(city, None)
+        except Exception as e:
+            logger.warning("sehir filtresi cozulemedi, ulke geneli: %s", e)
+        if bids is not None and not bids:
+            return []
+
+    rows = await menu_repo.recommend_for_user(pool, UUID(user.user_id), limit, bids)
+    return await _attach_stats(pool, [_to_json(r) for r in rows])
+
+
 @router.get("/menu/by-diet", response_model=list[MenuItemOut])
 async def menu_by_diet(
     tags: str = Query(..., description="Virgülle ayrılmış etiketler: vegan,glutensiz"),

@@ -241,3 +241,30 @@ class CommentEditRequest(BaseModel):
 
     comment: str = Field(min_length=1, max_length=2000)
     photo_urls: list[str] | None = Field(default=None, max_length=3)
+
+
+# --- #25: menuyu kameraya tut ------------------------------------------------
+
+
+class MenuMatchRequest(BaseModel):
+    """OCR'dan gelen metin satirlari.
+
+    OCR MOBILDE yapiliyor (ML Kit, cihazda) — goruntu sunucuya HIC gelmiyor.
+    Sebep: (a) gizlilik, fotograf cihazda kaliyor; (b) maliyet, gorsel islemeyi
+    sunucuya tasimak yeni bir servis demekti; (c) hiz, cihazda anlik."""
+
+    business_id: UUID
+    # 40 satir: bir menu fotografindan cikan makul ust sinir. Sinirsiz birakmak
+    # tek istekte binlerce metinle sorguyu sisirmeye acik birakirdi.
+    lines: list[str] = Field(min_length=1, max_length=40)
+
+
+class MenuMatchOut(BaseModel):
+    """Eslesen yemek + hangi OCR metnine karsilik geldigi + guven skoru.
+
+    ⚠️ skor ISTEMCIYE DE gonderiliyor: mobil dusuk skorlu eslesmeyi daha soluk
+    gosterebilsin. "Emin degiliz" demek, yanlis eslesmeyi kesin gibi sunmaktan iyidir."""
+
+    ocr_metni: str
+    skor: int
+    menu: MenuItemOut

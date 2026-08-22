@@ -16,6 +16,11 @@ _COLS = """
     food_photo_url, category_ids, active, diet_tags, created_at, updated_at
 """
 
+# JOIN'li sorgular icin "m." onekli kolon listesi. menu_items ve menu_stats'ta
+# AYNI ADLI kolonlar var (updated_at) — nitelendirilmezse "column reference is
+# ambiguous" hatasi aliniyor (#37 yazilirken tam da bu oldu).
+_M_COLS = ", ".join("m." + k.strip() for k in _COLS.split(",") if k.strip())
+
 # #11 — Kapali sozluk. Serbest metin ("glutensiz"/"GLUTENSIZ"/"gluten-free") uc ayri
 # deger uretir ve filtreyi SESSIZCE yaniltirdi; alerjik kullanici icin bu tehlikeli.
 # DB'de CHECK ile de zorlaniyor — istemciye guvenilmez.
@@ -434,6 +439,122 @@ async def user_activity(db: DB, user_id: UUID) -> dict:
         "ortalama_verilen_puan": float(row["ort_oy"]) if row["ort_oy"] is not None else None,
         "en_cok_puanlanan_kategori": kat["food_name"] if kat else None,
     }
+
+
+async def recommend_for_user(
+    db: DB, user_id: UUID, limit: int, business_ids: list[UUID] | None = None,
+) -> list[asyncpg.Record]:
+    """#37 — Kullaniciya yemek onerisi (ICERIK TABANLI).
+
+    MANTIK: kullanicinin YUKSEK puan verdigi kategorileri bul → ayni kategorilerde
+    YUKSEK puanli ama HENUZ DENEMEDIGI yemekleri getir.
+
+    NEDEN ISBIRLIKCI FILTRELEME (matris carpanlara ayirma, "sana benzeyen
+    kullanicilar sunu begendi") YAPILMADI — bilincli, ve juriye anlatilacak gerekce:
+      1. SOGUK BASLANGIC: yeni kullanicinin komsusu yok, yeni yemegin oyu yok.
+         Bitirme projesinde gercek kullanici kitlesi olmadigi icin model OGRENECEK
+         VERI BULAMAZ — calistigi bile gosterilemez.
+      2. Bu SQL bugun calisiyor ve ACIKLANABILIR: "Kebap'a 5 verdin, iste bu
+         Kebap'lar." Kullanici oneriyi ANLIYOR; matris carpanlarinin ciktisi
+         aciklanamaz ("neden bu?" sorusunun cevabi yok).
+      3. Maliyet/fayda: model egitimi + servis + yeniden egitim dongusu, bu asamada
+         acikanabilirlikten daha az sey kazandirirdi.
+
+    ESIK (>= 4): kullanicinin BEGENDIGI kategoriler. Tum oylari saysaydik, 1 puan
+    verdigi kategoriden de oneri gelirdi — "sevmedigin seyden daha fazla" en kotu
+    oneri turudur.
+
+    HENUZ DENEMEDIGI: zaten oy verdigi/yorumladigi yemek onerilmez. Bilinen bir seyi
+    onermek oneri degil tekrardir."""
+    return await db.fetch(
+        f"""
+        WITH begenilen AS (
+            -- Kullanicinin 4+ verdigi yemeklerin kategorileri, ne siklikta begendigi
+            SELECT kid AS kategori, count(*) AS agirlik
+              FROM menu_stars s
+              JOIN menu_items m USING (menu_id)
+              CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+             WHERE s.sender_id = $1 AND s.star_value >= 4
+             GROUP BY kid
+        ),
+        denenen AS (
+            SELECT menu_id FROM menu_stars    WHERE sender_id = $1
+            UNION
+            SELECT menu_id FROM menu_comments WHERE sender_id = $1
+        )
+        SELECT {_M_COLS}
+          FROM menu_items m
+          JOIN menu_stats st USING (menu_id)
+          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+          JOIN begenilen b ON b.kategori = kid
+         WHERE m.active
+           AND m.menu_id NOT IN (SELECT menu_id FROM denenen)
+           AND st.count_star > 0
+           AND ($3::uuid[] IS NULL OR m.business_id = ANY($3::uuid[]))
+         GROUP BY {_M_COLS}
+         -- Siralama: kategori agirligi x yemegin ortalamasi. Yalniz ortalamaya
+         -- gore siralasaydik oneri KISISEL olmaktan cikip "en yuksek puanlilar"
+         -- listesine donerdi.
+         ORDER BY max(b.agirlik) * max(st.average_star) DESC, max(st.count_star) DESC
+         LIMIT $2
+        """,
+        user_id, limit, business_ids,
+    )
+
+
+async def match_names(db: DB, business_id: UUID, adaylar: list[str]) -> list[asyncpg.Record]:
+    """#25 — OCR'dan gelen metinleri isletmenin menusuyle eslestirir (TEK SORGU).
+
+    ⚠️ ESLESTIRME NEDEN ZOR: OCR "Adana Durum (Acili)" okur, menude "adana durum"
+    yazar. Turkce karakter, parantezli aciklama, buyuk/kucuk harf, satir kirilmasi —
+    hepsi ayni yemegi FARKLI gosterir. Tam esitlik ariyan bir sorgu hicbir sey bulmazdi.
+
+    UC KADEMELI ESLESME (skor ile):
+      100 → normalize edilmis tam esitlik
+       80 → menu adi OCR metninin ICINDE gecer ("Adana Durum (Acili)" ⊃ "adana durum")
+       60 → OCR metni menu adinin icinde gecer (kisaltilmis okuma: "kebap" ⊂ "adana kebap")
+
+    ⚠️ BULANIK ESLESME (trigram/Levenshtein) BILEREK YOK: pg_trgm kurulu degil ve
+    kurulsa bile "esik ne olmali" sorusu olculmeden cevaplanamaz. Yanlis eslesme
+    kullaniciya BASKA BIR YEMEGIN puanini gosterir — sessiz ve yaniltici bir hata.
+    Eslesmeyeni "eslesmedi" diye dondurmek, yanlis eslestirmekten iyidir.
+
+    N+1 KIRILDI: 20 satirlik bir menu fotografi icin 20 sorgu yerine TEK sorgu
+    (unnest ile aday listesi dizi olarak geciliyor)."""
+    if not adaylar:
+        return []
+    return await db.fetch(
+        f"""
+        WITH aday AS (
+            SELECT DISTINCT _tr_lower(btrim(a)) AS metin
+              FROM unnest($2::text[]) AS a
+             WHERE length(btrim(a)) >= 3          -- 1-2 harflik OCR curufu elenir
+        )
+        SELECT DISTINCT ON (aday.metin)
+               aday.metin AS ocr_metni,
+               {_M_COLS},
+               st.average_star, st.count_star,
+               st.average_price_performance, st.count_price_performance,
+               st.count_command, st.menu_statistic,
+               st.average_star_verified, st.count_star_verified,
+               st.average_price_performance_verified, st.count_price_performance_verified,
+               st.count_command_verified,
+               CASE
+                   WHEN _tr_lower(m.food_name) = aday.metin THEN 100
+                   WHEN aday.metin LIKE '%' || _tr_lower(m.food_name) || '%' THEN 80
+                   ELSE 60
+               END AS skor
+          FROM aday
+          JOIN menu_items m
+            ON m.business_id = $1 AND m.active
+           AND (_tr_lower(m.food_name) = aday.metin
+                OR aday.metin LIKE '%' || _tr_lower(m.food_name) || '%'
+                OR _tr_lower(m.food_name) LIKE '%' || aday.metin || '%')
+          JOIN menu_stats st USING (menu_id)
+         ORDER BY aday.metin, skor DESC, st.count_star DESC
+        """,
+        business_id, adaylar,
+    )
 
 
 async def checkin_menu_slots(db: DB, check_in_id: UUID) -> set[str]:

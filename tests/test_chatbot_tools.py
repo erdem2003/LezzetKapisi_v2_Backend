@@ -306,3 +306,116 @@ async def test_tum_toollar_ayni_bicimi_doner(chatbot_veri):
         r = await cagir(ad, **arg)
         assert {"type", "data", "count"} <= set(r), ad
         assert isinstance(r["data"], list), ad
+
+
+# ---------------------------------------------------------------------------
+# #14 — Kişiselleştirme tool'ları
+#
+# GİZLİLİK: hiçbiri `user_id` PARAMETRESİ almıyor. Kimlik istek bağlamından
+# (contextvar, JWT'den) okunuyor; model onu etkileyemez. Parametre olsaydı
+# kullanıcı "şu id'nin geçmişini göster" yazarak başkasının verisini isteyebilirdi.
+# ---------------------------------------------------------------------------
+KISI = "cccccccc-0000-0000-0000-000000000001"
+
+
+async def _puan_ver(menu_id: str, user_id: str, deger: float):
+    from uuid import UUID
+    from services.chatbot import db
+
+    await db.menu_pool().execute(
+        """INSERT INTO menu_stars (sender_id, menu_id, star_value)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (sender_id, menu_id) DO UPDATE SET star_value = EXCLUDED.star_value""",
+        UUID(user_id), UUID(menu_id), deger,
+    )
+
+
+async def test_kimliksiz_cagri_kisisel_veri_sizdirmaz(chatbot_veri):
+    """Bağlam kurulmamışsa kişiselleştirme ATLANIR ve modele sebebi söylenir.
+
+    Sessizce başka birinin verisini göstermektense hiçbir şey göstermemek doğru."""
+    from services.chatbot import kimlik
+
+    kimlik.ayarla(None)
+    r = await cagir("get_my_taste_profile")
+    assert r["count"] == 0
+    assert "note" in r, "modele sebep söylenmedi (uydurmaya iter)"
+
+
+async def test_damak_profili_begenilen_kategorileri_doner(chatbot_veri):
+    from services.chatbot import kimlik
+
+    kimlik.ayarla(KISI)
+    await _puan_ver(ADANA_KEBAP, KISI, 5)      # kategori 1
+    r = await cagir("get_my_taste_profile")
+
+    assert r["type"] == "taste_profile"
+    assert r["toplam_oy"] == 1
+    assert r["ortalama_verilen_puan"] == 5.0
+    assert r["data"], "beğendiği kategori listelenmedi"
+
+
+async def test_hic_oy_vermemis_kullanicida_profil_bos(chatbot_veri):
+    """Soğuk başlangıç: profil YOK demek, uydurmaktan iyidir."""
+    from services.chatbot import kimlik
+
+    kimlik.ayarla("dddddddd-0000-0000-0000-000000000009")
+    r = await cagir("get_my_taste_profile")
+    assert r["count"] == 0
+    assert "puan vermemiş" in r["note"]
+
+
+async def test_denenen_yemekler_puana_gore_sirali(chatbot_veri):
+    from services.chatbot import kimlik
+
+    kimlik.ayarla(KISI)
+    await _puan_ver(ADANA_KEBAP, KISI, 5)
+    await _puan_ver(CORBA, KISI, 3)
+
+    r = await cagir("get_my_tried_foods")
+    puanlar = [f["verdigi_puan"] for f in r["data"]]
+    assert puanlar == sorted(puanlar, reverse=True), "en yüksek puan başta değil"
+    assert all(f.get("business_name") for f in r["data"]), "işletme adı eklenmemiş"
+
+
+async def test_oneri_denenmemis_yemek_getirir(chatbot_veri):
+    """Bilinen bir şeyi önermek öneri değil tekrardır."""
+    from services.chatbot import kimlik
+
+    kimlik.ayarla(KISI)
+    # Kategori 1'e 5 verdi (Adana Kebap). Aynı kategoride Köfte Ekmek var, denenmedi.
+    await _puan_ver(ADANA_KEBAP, KISI, 5)
+
+    r = await cagir("recommend_for_me")
+    adlar = [f["food_name"] for f in r["data"]]
+    assert "Köfte Ekmek" in adlar, "aynı kategoride denenmemiş yemek önerilmedi"
+    assert "Adana Kebap" not in adlar, "zaten denediği yemek önerildi"
+
+
+async def test_oneri_soguk_baslangicta_sebep_soyler(chatbot_veri):
+    from services.chatbot import kimlik
+
+    kimlik.ayarla("dddddddd-0000-0000-0000-00000000000a")
+    r = await cagir("recommend_for_me")
+    assert r["count"] == 0
+    assert "puanlamamış" in r["note"]
+
+
+def test_kisisel_toollar_kayit_defterinde():
+    """Bu depoda en sık yapılan hata: tool yazılıp listeye eklenmemesi.
+    Kod çalışır, test geçer, MODEL TOOL'U HİÇ GÖRMEZ."""
+    from services.chatbot.tools import TOOLS_BY_NAME
+
+    for ad in ("get_my_taste_profile", "get_my_tried_foods", "recommend_for_me"):
+        assert ad in TOOLS_BY_NAME, f"{ad} kayıt defterinde yok — model göremez"
+
+
+def test_kisisel_toollar_user_id_parametresi_almaz():
+    """GİZLİLİK KİLİDİ: kimlik parametre olsaydı DEĞERİ MODEL üretirdi ve kullanıcı
+    başkasının verisini isteyebilirdi."""
+    from services.chatbot.tools import TOOLS_BY_NAME
+
+    for ad in ("get_my_taste_profile", "get_my_tried_foods", "recommend_for_me"):
+        alanlar = TOOLS_BY_NAME[ad].args_schema.model_fields
+        assert "user_id" not in alanlar, f"{ad} user_id parametresi alıyor — gizlilik açığı"
+        assert "sender_id" not in alanlar

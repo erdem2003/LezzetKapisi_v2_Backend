@@ -129,3 +129,93 @@ async def business_ids_by_category(pool, category_id: int, limit: int = 100) -> 
         category_id, limit,
     )
     return [str(r["business_id"]) for r in rows]
+
+
+# --- #14: kisisellestirme (SALT OKUMA) --------------------------------------
+
+
+async def user_taste_profile(pool, user_id: str) -> dict:
+    """Kullanicinin damak profili: begendigi kategoriler + ortalama verdigi puan.
+
+    SALT OKUMA (chatbot_ro): hicbir yazma yok."""
+    row = await pool.fetchrow(
+        """
+        SELECT count(*) AS oy,
+               round(avg(star_value)::numeric, 2) AS ort
+          FROM menu_stars WHERE sender_id = $1::uuid
+        """,
+        user_id,
+    )
+    kategoriler = await pool.fetch(
+        """
+        SELECT c.food_name AS kategori, count(*) AS kez,
+               round(avg(s.star_value)::numeric, 2) AS ort
+          FROM menu_stars s
+          JOIN menu_items m USING (menu_id)
+          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+          JOIN food_categories c ON c.food_id = kid
+         WHERE s.sender_id = $1::uuid AND s.star_value >= 4
+         GROUP BY c.food_name
+         ORDER BY kez DESC, ort DESC
+         LIMIT 5
+        """,
+        user_id,
+    )
+    return {
+        "toplam_oy": int(row["oy"]) if row else 0,
+        "ortalama_verilen_puan": float(row["ort"]) if row and row["ort"] is not None else None,
+        "begendigi_kategoriler": [dict(k) for k in kategoriler],
+    }
+
+
+async def user_tried_foods(pool, user_id: str, limit: int = 10) -> list[dict]:
+    """Kullanicinin puanladigi yemekler (en yuksek puandan baslayarak)."""
+    rows = await pool.fetch(
+        """
+        SELECT m.menu_id, m.business_id, m.food_name, m.food_price,
+               s.star_value AS verdigi_puan
+          FROM menu_stars s JOIN menu_items m USING (menu_id)
+         WHERE s.sender_id = $1::uuid
+         ORDER BY s.star_value DESC, s.updated_at DESC
+         LIMIT $2
+        """,
+        user_id, limit,
+    )
+    return [dict(r) for r in rows]
+
+
+async def user_recommendations(pool, user_id: str, limit: int = 5) -> list[dict]:
+    """#37'nin chatbot karsiligi: begendigi kategorilerde henuz denemedigi yemekler.
+
+    Ayni mantik iki yerde: menu servisi HTTP ucu icin, burasi chatbot icin.
+    Ortaklastirilmadi cunku chatbot AYRI BIR DB BAGLANTISI (chatbot_ro, salt okuma)
+    kullaniyor ve menu servisinin repository'sini import etmek iki servisi birbirine
+    baglardi (mikroservis siniri)."""
+    rows = await pool.fetch(
+        """
+        WITH begenilen AS (
+            SELECT kid AS kategori, count(*) AS agirlik
+              FROM menu_stars s
+              JOIN menu_items m USING (menu_id)
+              CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+             WHERE s.sender_id = $1::uuid AND s.star_value >= 4
+             GROUP BY kid
+        ), denenen AS (
+            SELECT menu_id FROM menu_stars WHERE sender_id = $1::uuid
+        )
+        SELECT m.menu_id, m.business_id, m.food_name, m.food_price,
+               st.average_star, st.count_star
+          FROM menu_items m
+          JOIN menu_stats st USING (menu_id)
+          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+          JOIN begenilen b ON b.kategori = kid
+         WHERE m.active AND st.count_star > 0
+           AND m.menu_id NOT IN (SELECT menu_id FROM denenen)
+         GROUP BY m.menu_id, m.business_id, m.food_name, m.food_price,
+                  st.average_star, st.count_star
+         ORDER BY max(b.agirlik) * max(st.average_star) DESC
+         LIMIT $2
+        """,
+        user_id, limit,
+    )
+    return [dict(r) for r in rows]

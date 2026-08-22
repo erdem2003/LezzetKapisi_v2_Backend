@@ -20,6 +20,7 @@ from services.chatbot import graph as agent
 from services.chatbot import summary as ozetleyici
 from services.chatbot.config import settings
 from services.chatbot.schemas import PromptRequest, PromptResponse, TranscribeResponse
+from services.chatbot import kimlik
 
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
@@ -47,6 +48,11 @@ async def send_prompt(
     konum = None
     if body.latitude is not None and body.longitude is not None:
         konum = {"latitude": body.latitude, "longitude": body.longitude}
+
+    # #14 — Soruyu soranın kimliği. JWT'den geliyor ve YALNIZCA sunucu belirliyor;
+    # tool parametresi OLARAK GEÇİRİLMİYOR (gerekçe: services/chatbot/kimlik.py).
+    # Model ne yazarsa yazsın bu değeri değiştiremez.
+    kimlik.ayarla(user.user_id)
 
     try:
         cevap = await agent.sor(body.prompt, konum)
