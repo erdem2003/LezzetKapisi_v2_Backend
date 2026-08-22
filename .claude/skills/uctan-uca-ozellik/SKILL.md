@@ -1,9 +1,107 @@
 ---
 name: uctan-uca-ozellik
-description: Bir Lezzet Kapısı v2 özelliğini backend + mobil birlikte, uçtan uca teslim etme akışı — kapsam sözleşmesi → backend dilimi (DB/uç/test) → mobil dilimi (DTO/Repository/VM/ekran) → gerçek cihazda doğrulama → hafıza dosyalarının güncellenmesi. Kullanıcı bir özelliği "uçtan uca", "tam", "hem backend hem mobil" ya da "kullanıcı görsün" diye istediğinde, veya RAKIP_ANALIZI.md'deki Faz 1 maddelerinden biri (#8 etiket gösterimi, #5 favori, #2/#3/#4 güven katmanı, #1 zengin profil, #12 istatistik paneli, #18 hesap silme) çalışılacağında MUTLAKA bu skill'i kullan. İki depo arasındaki sınırı ve teslim tanımını bu skill yönetir.
+description: Yeni bir özellik, servis, endpoint ya da ekran istendiğinde çalışan ANA İŞ AKIŞI. Keşif → plan → fazlara bölme → uygulama → test → denetim → doküman sırasını yönetir. Kullanıcı "şunu ekle", "yeni servis", "yeni endpoint", "X yapabilsin", "şu özelliği yap", "bildirim gönder", "uçtan uca", "hem backend hem mobil" gibi bir istekte bulunduğunda ve iş birden çok dosyaya dokunacaksa MUTLAKA bu skill'i kullan — kullanıcının ajan/skill adı söylemesini BEKLEME. Tek satırlık düzeltmelerde ve salt okuma sorularında kullanma (fazlara bölmek gereksiz sürtünme olur). İki depo arasındaki sınırı, faz sayısını ve "bitti"nin tanımını bu skill yönetir.
 ---
 
-# Uçtan Uca Özellik Teslimi
+# Özellik İş Akışı (uçtan uca teslim)
+
+```
+İSTEK → KEŞİF → PLAN → FAZLAR → UYGULA → TEST → DENETİM → DOKÜMAN → BİTTİ
+```
+
+Bu akış **otomatik** işler; kullanıcının ajan adı söylemesi gerekmez.
+
+---
+
+## Adım A — İşin büyüklüğüne karar ver (ilk ve en önemli karar)
+
+Faz sayısı işin büyüklüğüne göre belirlenir. **Gereksiz faz açmak, iş yapmamanın kibar hâlidir.**
+
+| Büyüklük | Örnek | Akış |
+|---|---|---|
+| **Küçük** | Var olan uca alan ekle, metin düzelt, tek dosyalık düzeltme | Uygula → `pytest` → bitti. Keşif ajanı çağırma, plan sunma. |
+| **Orta** | Yeni uç + mevcut tabloya sütun; mobilde bir ekran değişikliği | Kısa keşif → 1 paragraf plan → Backend → Test → Mobil → Doğrula → Hafıza |
+| **Büyük** | Yeni tablo/servis/worker/stream; birden çok ekran | `ozellik-planlayici` ajanı → plan → 5-9 faz → her fazdan sonra doğrulama → `kod-denetci` → hafıza |
+
+Yanlış tarafa düşmenin bedeli asimetrik: küçük işi fazlara bölmek zaman kaybı, **büyük işi
+tek seferde yapmak yarım kalmış özellik.** Şüphedeysen bir üst kademeyi seç.
+
+---
+
+## Adım B — Keşif (yalnız orta/büyük işlerde)
+
+`ozellik-planlayici` ajanını çağır. O ajan kod yazmaz; nereye dokunulacağını bulur ve faz
+planı döndürür. **Keşfi ana konuşmada yapma** — onlarca dosya okuması context'i doldurur.
+
+Zaten bildiğin bir şeyi keşfettirme: `../LezzetKapisiv2Hafiza/DURUM.md` ve `veri_modeli.md`
+mimariyi anlatıyor.
+
+---
+
+## Adım C — Planı göster, sonra devam et
+
+Planı **kısa** sun (özet + dokunulacaklar + fazlar) ve **devam et**. Onay bekleme.
+
+**Onay bekle** — yalnız bu üç durumda:
+1. Yeni **ekran/önyüz tasarımı** var (`rule.md` KURAL 1: önce 3 seçenek).
+2. **Mimari değişiklik**: yeni servis, yeni stream, veri başka DB'ye taşınıyor, mevcut
+   sözleşme kırılıyor.
+3. **Geri alınamaz** bir şey: veri silme, migration'da `DROP`, üretim verisine dokunma.
+
+Bunun dışında her adımda durup onay istemek, sistemin amacını bozar.
+
+---
+
+## Adım D — Fazları sırayla uygula
+
+**Bir faz doğrulanmadan sonrakine geçme.** Bu kuralın sebebi somut: bu depoda "yazıldı,
+commit'lendi, hiç çalıştırılmadı" bir kez oldu ve haftalarca açık madde olarak durdu.
+
+Faz bitiminde ölçülebilir bir kanıt üret:
+
+| Faz | Kanıt |
+|---|---|
+| DB | `docker compose run --rm migrate` → "uygulandı" |
+| Backend | `python -m pytest -q` → sayı söyle |
+| API | gateway'den `curl` → beklenen durum kodu |
+| Mobil | `gradlew assembleDebug` → BUILD SUCCESSFUL **ve** `grep -cE "^e: "` = 0 |
+| Entegrasyon | canlı yığında uçtan uca akış |
+
+Faz kırıldıysa **dur ve sebebini söyle.** Kırık fazın üstüne inşa etmek, hatayı iki kat
+pahalı hâle getirir. Teşhis belirsizse `test-ajani`.
+
+---
+
+## Adım E — Denetim (orta/büyük işlerde)
+
+`kod-denetci` ajanını çağır — yalnız bu özellikte değişenlere bakar. Bulguları ciddiyet
+sırasına göre raporlar, kodu değiştirmez. 🔴 bulgular düzeltilmeden özellik bitmiş sayılmaz.
+
+---
+
+## Adım F — Hafıza (atlanmaz)
+
+`hafiza-senkron` skill'i. Ne kaydedileceğine dair tek ölçüt: **gelecekteki bir özellikte
+gerçekten gerekecek mi?** Kodun kendisinin anlattığı şeyi yazma; **kararı ve gerekçesini** yaz.
+
+---
+
+## Bağlam ekonomisi (bu akışın her adımında geçerli)
+
+| Kural | Gerekçe |
+|---|---|
+| Tüm projeyi tarama | Özellik adından hangi servis olduğu bellidir |
+| Önce `grep`, sonra `Read` | Dosyayı açmadan içinde olduğunu doğrula |
+| Büyük dosyada yalnız ilgili aralık | `Read` + `offset`/`limit`, `sed -n` |
+| Aynı dosyayı iki kez okuma | Okuduğunu hatırla |
+| Büyük araştırmayı **subagent'a** yaptır | Onun okuduğu senin context'ine girmez |
+| Ana konuşmaya yalnız sonuç dön | Kod dökme; dosya:satır + tek cümle |
+| `cat` yerine `head`/`sed`/`grep` | Bash çıktısı context'in en büyük tüketicisi |
+| Biten özelliğin ayrıntısını taşıma | Kararı hafızaya yaz, ayrıntıyı bırak |
+
+---
+
+# Uçtan Uca Özellik Teslimi (ayrıntı)
 
 Bu proje iki depoda yaşıyor:
 

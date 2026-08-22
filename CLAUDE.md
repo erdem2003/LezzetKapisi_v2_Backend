@@ -29,6 +29,25 @@ ile değerlendirdiği bir platformdur. Bu repo, platformun **mikroservis backend
 - İş mantığı (ortalama, etiket) **event-driven worker** ile; polling/cronjob değil.
 - Detaylı kurallar: `../LezzetKapisiv2Hafiza/rule.md`.
 
+## Özellik İş Akışı (otomatik)
+
+Yeni bir **özellik / servis / endpoint / ekran** istendiğinde `uctan-uca-ozellik` skill'i
+çalışır — kullanıcının ajan ya da skill adı söylemesi **gerekmez**.
+
+`KEŞİF → PLAN → FAZLAR → UYGULA → TEST → DENETİM → DOKÜMAN`
+
+Faz sayısı işin büyüklüğüne göre: küçük iş 2 adım, büyük iş 5-9 faz. Bir faz doğrulanmadan
+sonrakine geçilmez. Onay yalnız üç durumda beklenir: yeni ekran tasarımı (3 seçenek kuralı),
+mimari değişiklik, geri alınamaz işlem.
+
+**Ajan sorumlulukları:** `ozellik-planlayici` (keşif+plan, kod yazmaz) · `backend-mikroservis`
+(backend) · `mobil-compose` (Android, diğer depo) · `test-ajani` (test+teşhis) ·
+`kod-denetci` (denetim, kod değiştirmez) · `veri-sql` · `yapay-zeka` · `dagitim-devops` ·
+`urun-rakip` (ne yapılmalı — *nasıl* değil).
+
+**Bağlam ekonomisi:** tüm projeyi tarama · önce `grep` sonra `Read` · büyük dosyada yalnız
+ilgili aralık · büyük araştırmayı subagent'a yaptır · ana konuşmaya kod değil sonuç dön.
+
 ## Referans Dokümanlar (Hafıza)
 
 - Mimari şema: `../LezzetKapisiv2Hafiza/mimari.md`
