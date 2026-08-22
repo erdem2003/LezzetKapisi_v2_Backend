@@ -28,6 +28,25 @@ tek seferde yapmak yarım kalmış özellik.** Şüphedeysen bir üst kademeyi s
 
 ---
 
+## Adım A2 — UI var mı? (varsa Figma akışına dallan)
+
+```
+İş → UI içeriyor mu? → EVET → figma-ui-workflow (3 Figma alternatifi → seçim)
+                     → HAYIR → doğrudan Adım B
+```
+
+| Durum | Nereye |
+|---|---|
+| Backend-only (uç, migration, worker, event) | Bu akış devam — Figma'ya gitme |
+| Var olan bileşene rozet/satır ekleme | `ekran-tasarim-3-secenek` (ASCII, hızlı) |
+| **Yeni ekran** ya da ekranın **görünümü değişiyor** | **`figma-ui-workflow`** |
+
+⚠️ UI dalı seçilirse **kullanıcı seçim yapmadan Compose kodu yazılmaz** (`rule.md` KURAL 1).
+Ama bu, backend'i beklemek anlamına gelmez: kullanıcı tasarımı seçerken backend dilimi
+yazılabilir — iki iş paraleldir.
+
+---
+
 ## Adım B — Keşif (yalnız orta/büyük işlerde)
 
 `ozellik-planlayici` ajanını çağır. O ajan kod yazmaz; nereye dokunulacağını bulur ve faz

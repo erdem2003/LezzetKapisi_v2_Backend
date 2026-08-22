@@ -36,6 +36,10 @@ Yeni bir **özellik / servis / endpoint / ekran** istendiğinde `uctan-uca-ozell
 
 `KEŞİF → PLAN → FAZLAR → UYGULA → TEST → DENETİM → DOKÜMAN`
 
+**UI içeren iş** (yeni ekran / görünüm değişikliği) bu akışın içinden `figma-ui-workflow`'a
+dallanır: 3 gerçek Figma alternatifi → **kullanıcı seçer** → seçilen çerçeve tek doğruluk
+kaynağı → Compose. Backend-only işlerde Figma'ya gidilmez.
+
 Faz sayısı işin büyüklüğüne göre: küçük iş 2 adım, büyük iş 5-9 faz. Bir faz doğrulanmadan
 sonrakine geçilmez. Onay yalnız üç durumda beklenir: yeni ekran tasarımı (3 seçenek kuralı),
 mimari değişiklik, geri alınamaz işlem.
