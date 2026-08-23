@@ -225,6 +225,11 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
 
 ## 3. Açık kalan kararlar
 
+- **Çekiliş iptal + erken çekiliş mobil arayüzü** — 3 Figma alternatifi hazır (A/B/C),
+  **KULLANICI SEÇİMİ BEKLENİYOR.** Backend uçları hazır (`/iptal`, `/simdi-cek`), mobilde
+  karşılığı yok. Figma: `4Xgb6kXcquwIrhgyHZtjUB` · işletme satırı, node `98:2` / `100:2` / `101:2`.
+  Seçim sonrası: `mobil-compose`.
+
 - **Faz 3 mobil tasarım dili: Bilgi Yoğun** *(2026-08-22, kullanıcı seçimi — 3 alternatiften "B" etiketliydi)*
   Kampanya akışında üç alternatif sunuldu, bilgi yoğun düzen seçildi: filtre çipleri,
   kompakt kartlar, meta satırı (puan · mesafe), ilerleme çubuğu, aciliyette kırmızı.
