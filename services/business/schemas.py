@@ -353,6 +353,14 @@ class CampaignOut(BaseModel):
     business_name: str | None = None
     profile_photo: str | None = None
     city: str | None = None
+    # #35 genişlemesi (Figma "B — Bilgi yoğun"): kart üzerinde işletmenin puanı da
+    # gösteriliyor. #48 deseninin aynısı — iki takım sayaç birlikte döner, hangisinin
+    # GÖSTERİLECEĞİNE mobil/istemci karar verir (display_star gibi bir eşik burada YOK,
+    # kampanya kartı basit — ikisi de ham döner). Stats satırı yoksa (yeni işletme) None.
+    average_star: float | None = None
+    average_star_verified: float | None = None
+    # mesafe_m yalnızca /campaigns/yakinimda ucunda dolar; /feed'de her zaman None.
+    mesafe_m: float | None = None
 
 
 # --- #19: Soru-Cevap · #21: sahiplik · #20: populer saatler ------------------

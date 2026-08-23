@@ -108,6 +108,97 @@ async def test_baskasinin_kampanyasi_silinemez(business_client, auth_header):
     assert sil.status_code == 404
 
 
+async def test_kampanya_ortalama_puan_ve_mesafe_alanlari_dogru_doner(
+    business_client, auth_header, internal_headers,
+):
+    """Figma 'B — Bilgi yoğun' kart tasarımı puan + mesafe gösteriyor; ikisi de repository
+    JOIN'inden gelmeli. mesafe_m yalnızca /yakinimda ucunda dolar, /feed'de None kalır."""
+    bid = uuid4()
+    await isletme_ac(business_client, auth_header, bid, business_name="Puanlı Kampanya Yeri")
+    await business_client.post(f"/business-api/businesses/{bid}/star", json={"star_value": 4},
+                               headers=auth_header(uuid4(), "user"))
+    await business_client.post(
+        f"/business-api/internal/businesses/{bid}/recompute-stats", headers=internal_headers,
+    )
+    await business_client.post(
+        "/business-api/campaigns",
+        json={"title": "Puanlı kampanya", "expires_at": gelecek()},
+        headers=auth_header(bid, "business"),
+    )
+
+    akis = await business_client.get("/business-api/campaigns/feed",
+                                     headers=auth_header(uuid4(), "user"))
+    kayit = next(k for k in akis.json() if k["title"] == "Puanlı kampanya")
+    assert kayit["average_star"] == 4
+    assert kayit["mesafe_m"] is None, "feed'de mesafe_m None olmalı, yalnızca /yakinimda dolar"
+
+    yakin = await business_client.get(
+        f"/business-api/campaigns/yakinimda?lat={LAT}&lng={LNG}&radius_m=5000",
+        headers=auth_header(uuid4(), "user"),
+    )
+    kayit2 = next(k for k in yakin.json() if k["title"] == "Puanlı kampanya")
+    assert kayit2["average_star"] == 4
+    assert kayit2["mesafe_m"] is not None and kayit2["mesafe_m"] < 100
+
+
+async def test_kampanya_yakinimdaki_mesafeye_gore_siralanir(business_client, auth_header):
+    """Yakınımda sekmesi: cekilis_repo.nearby() ile aynı desen, en yakın önce sıralanmalı."""
+    yakin_id, uzak_id = uuid4(), uuid4()
+    await isletme_ac(business_client, auth_header, yakin_id, business_name="Yakın İşletme",
+                     latitude=LAT, longitude=LNG)
+    await isletme_ac(business_client, auth_header, uzak_id, business_name="Uzak İşletme",
+                     latitude=LAT + 0.05, longitude=LNG + 0.05)
+    await business_client.post(
+        "/business-api/campaigns", json={"title": "Yakın kampanya", "expires_at": gelecek()},
+        headers=auth_header(yakin_id, "business"),
+    )
+    await business_client.post(
+        "/business-api/campaigns", json={"title": "Uzak kampanya", "expires_at": gelecek()},
+        headers=auth_header(uzak_id, "business"),
+    )
+
+    r = await business_client.get(
+        f"/business-api/campaigns/yakinimda?lat={LAT}&lng={LNG}&radius_m=100000",
+        headers=auth_header(uuid4(), "user"),
+    )
+    basliklar = [k["title"] for k in r.json()]
+    assert basliklar.index("Yakın kampanya") < basliklar.index("Uzak kampanya")
+
+
+async def test_kampanya_bugun_biten_filtresi_dogru_kayitlari_doner(business_client, auth_header):
+    """bugun_biten=true → yalnızca expires_at bugün içinde kalan kampanyalar döner."""
+    from services.business import db
+
+    bid = uuid4()
+    await isletme_ac(business_client, auth_header, bid)
+    bugun = await business_client.post(
+        "/business-api/campaigns", json={"title": "Bugün bitecek", "expires_at": gelecek()},
+        headers=auth_header(bid, "business"),
+    )
+    yarin = await business_client.post(
+        "/business-api/campaigns", json={"title": "Yarın bitecek", "expires_at": gelecek(30)},
+        headers=auth_header(bid, "business"),
+    )
+    bugun_id, yarin_id = bugun.json()["campaign_id"], yarin.json()["campaign_id"]
+
+    await db.get_pool().execute(
+        "UPDATE campaigns SET expires_at = CURRENT_DATE + interval '23 hours' "
+        "WHERE campaign_id = $1", bugun_id,
+    )
+    await db.get_pool().execute(
+        "UPDATE campaigns SET expires_at = now() + interval '2 days' WHERE campaign_id = $1",
+        yarin_id,
+    )
+
+    akis = await business_client.get(
+        "/business-api/campaigns/feed?bugun_biten=true",
+        headers=auth_header(uuid4(), "user"),
+    )
+    basliklar = [k["title"] for k in akis.json()]
+    assert "Bugün bitecek" in basliklar
+    assert "Yarın bitecek" not in basliklar
+
+
 # ---------------------------------------------------------------------------
 # #6 — Koleksiyon
 # ---------------------------------------------------------------------------

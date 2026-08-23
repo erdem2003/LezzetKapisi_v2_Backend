@@ -226,6 +226,19 @@ yolu. **İtiraz:** #5 bitmeden başlama.
 sayfasında görünür, süresi dolunca kaybolur (`expires_at`). **#13** ile birleşince "yakınındaki
 işletme kampanya açtı" bildirimi olur.
 
+**Genişleme (2026-08-23):** Mobil "B — Bilgi yoğun" Figma tasarımı kart üzerinde işletme
+puanı, kullanıcıya mesafe ve üç sekme (Tümü/Yakınımda/Bugün biten) gösteriyordu; backend
+yalnızca ana akışı destekliyordu. `campaigns_repo.feed()` `business_stats` ile JOIN'lenip
+`average_star`/`average_star_verified` eklendi (OYNAK sayaç, cache'lenmez — feed zaten
+cache'siz), `bugun_biten` query param'ı eklendi (`expires_at::date = CURRENT_DATE`).
+Yeni uç `GET /campaigns/yakinimda` — `cekilis_repo.nearby()`/`cekilis_yakinimdaki` deseninin
+birebir aynısı (ST_MakePoint(lng, lat), ST_DWithin + ST_Distance). `CampaignOut`'a
+`mesafe_m: float | None` eklendi (yalnızca `/yakinimda`'da dolu, `/feed`'de her zaman None —
+BusinessNearbyOut/CekilisNearbyOut'taki alt-tip deseninden BİLEREK sapıldı, çünkü aynı kart
+şekli hem akışta hem yakınımdaki'de kullanılıyor, iki ayrı response_model mobilde gereksiz
+dallanma yaratırdı). Migration gerekmedi (`business_stats.average_star*` zaten vardı).
+3 yeni test (`tests/test_faz3_kesif.py`), 278 test yeşil.
+
 ---
 
 ## #36 — QR menü 🟢 ✅ *(eski B10)*

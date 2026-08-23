@@ -3,7 +3,7 @@
 > "Şu an neredeyiz, hangi karar neden verildi" dosyası.
 > Sıradaki işler ve madde ayrıntıları burada değil: `RAKIP_ANALIZI.md` (pano) ve `faz0–4.md`.
 >
-> **Son güncelleme:** 2026-08-22
+> **Son güncelleme:** 2026-08-23
 
 ---
 
@@ -22,6 +22,13 @@
 > `businesses`'a 5 yeni sütun, `business_comments`'e 4 yeni sütun, yeni `stream:account_deleted`
 > + **Account Worker**, hesap bazlı hız sınırı, yapılandırılmış JSON log + uçtan uca request-id,
 > tam compose yığını, `deploy/k8s/` manifest seti, 41 yeni test.
+
+> **Son tur (2026-08-23):** #35 Kampanya/duyuru genişletildi — mobil "B — Bilgi yoğun"
+> Figma tasarımı puan/mesafe/üç-sekme gösteriyordu, backend'de yoktu. `campaigns_repo.feed()`
+> `business_stats` JOIN'iyle `average_star`/`average_star_verified` kazandı, `bugun_biten`
+> filtresi eklendi, yeni uç `GET /business-api/campaigns/yakinimda` (`cekilis_repo.nearby()`
+> deseninin aynısı). Migration YOK (sütunlar zaten vardı). Ayrıntı: `faz3.md` §#35.
+> Test paketi: **278 test yeşil** (3 yeni kampanya testi dâhil).
 
 ### 1.1 ✅ Tamamlanmış
 

@@ -57,31 +57,57 @@ async def list_own(db: DB, business_id: UUID, limit: int, offset: int) -> list[a
     )
 
 
-async def feed(db: DB, limit: int, city: str | None = None) -> list[asyncpg.Record]:
+async def feed(
+    db: DB, limit: int, city: str | None = None, *, bugun_biten: bool = False,
+) -> list[asyncpg.Record]:
     """Ana akış: tüm aktif kampanyalar, en yeni önce. İl verilirse ona göre süzülür.
 
-    İşletme adı JOIN ile geliyor — kampanya kartı "kim yayınladı" olmadan anlamsız
-    ve ikisi de business_db'de, yani mikroservis sınırı ihlal edilmiyor."""
-    if city:
-        return await db.fetch(
-            f"""
-            SELECT c.{', c.'.join(_COLS.split(', '))}, b.business_name, b.profile_photo, b.city
-              FROM campaigns c JOIN businesses b USING (business_id)
-             WHERE now() BETWEEN c.starts_at AND c.expires_at AND b.city = $2
-             ORDER BY c.created_at DESC
-             LIMIT $1
-            """,
-            limit, city,
-        )
+    İşletme adı + puanı JOIN ile geliyor — kampanya kartı "kim yayınladı" ve "kaç yıldız"
+    olmadan anlamsız, üçü de business_db'de, yani mikroservis sınırı ihlal edilmiyor.
+    average_star/average_star_verified business_stats'tan (OYNAK sayaç) gelir; bu uç zaten
+    CACHE'LENMİYOR (kısa ömürlü kampanya), o yüzden businesses_repo'daki gibi ayrı bir
+    _attach_stats çağrısına gerek yok — tek JOIN'de taze gelir.
+
+    bugun_biten: expires_at'ı BUGÜN içinde kalan kampanyalar (mobil "Bugün biten" sekmesi);
+    search_by_name'deki ($N::type IS NULL OR ...) opsiyonel filtre desenin aynısı."""
     return await db.fetch(
         f"""
-        SELECT c.{', c.'.join(_COLS.split(', '))}, b.business_name, b.profile_photo, b.city
-          FROM campaigns c JOIN businesses b USING (business_id)
+        SELECT c.{', c.'.join(_COLS.split(', '))},
+               b.business_name, b.profile_photo, b.city,
+               s.average_star, s.average_star_verified
+          FROM campaigns c
+          JOIN businesses b USING (business_id)
+          JOIN business_stats s USING (business_id)
          WHERE now() BETWEEN c.starts_at AND c.expires_at
+           AND ($2::text IS NULL OR b.city = $2)
+           AND (NOT $3::boolean OR c.expires_at::date = CURRENT_DATE)
          ORDER BY c.created_at DESC
          LIMIT $1
         """,
-        limit,
+        limit, city, bugun_biten,
+    )
+
+
+async def nearby(db: DB, lat: float, lng: float, radius_m: int, limit: int) -> list[asyncpg.Record]:
+    """Yakınımdaki kampanyalar — cekilis_repo.nearby() ile birebir aynı desen:
+    ST_DWithin filtreler (GIST index), ST_Distance mesafeyi ölçer.
+    ST_MakePoint(lng, lat) — ÖNCE BOYLAM. Konumsuz işletmenin kampanyası listede yer almaz."""
+    return await db.fetch(
+        f"""
+        SELECT c.{', c.'.join(_COLS.split(', '))},
+               b.business_name, b.profile_photo, b.city,
+               s.average_star, s.average_star_verified,
+               ST_Distance(b.location, ST_MakePoint($2, $1)::geography) AS mesafe_m
+          FROM campaigns c
+          JOIN businesses b USING (business_id)
+          JOIN business_stats s USING (business_id)
+         WHERE now() BETWEEN c.starts_at AND c.expires_at
+           AND b.location IS NOT NULL
+           AND ST_DWithin(b.location, ST_MakePoint($2, $1)::geography, $3)
+         ORDER BY mesafe_m
+         LIMIT $4
+        """,
+        lat, lng, radius_m, limit,
     )
 
 

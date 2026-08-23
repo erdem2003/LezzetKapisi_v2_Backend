@@ -675,14 +675,33 @@ async def popular_hours(business_id: UUID, user: CurrentUser = Depends(get_curre
 async def campaign_feed(
     limit: int = Query(20, ge=1, le=50),
     city: str | None = Query(default=None, max_length=2),
+    bugun_biten: bool = Query(False, description="Yalnızca bugün süresi dolacak kampanyalar"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """Ana akış: şu an yayında olan kampanyalar. İl verilirse ona göre süzülür.
+    bugun_biten=true → mobil "Bugün biten" sekmesi (expires_at bugün içinde kalanlar).
 
     CACHE'LENMEZ: kampanya doğası gereği kısa ömürlü ve "az önce yayınlandı" olması
     değerinin bir parçası. 60 saniyelik bir cache bile "18:00'e kadar %20" duyurusunu
     18:01'de göstermeye devam edebilirdi."""
-    rows = await c_repo.feed(get_pool(), limit, city)
+    rows = await c_repo.feed(get_pool(), limit, city, bugun_biten=bugun_biten)
+    return [dict(r) for r in rows]
+
+
+@router.get("/campaigns/yakinimda", response_model=list[CampaignOut])
+async def campaign_yakinimda(
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    radius_m: int = Query(10_000, ge=100, le=100_000),
+    limit: int = Query(20, ge=1, le=50),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Yakınımdaki kampanyalar — mobil "Yakınımda" sekmesi. PostGIS mesafesi,
+    `cekilis_yakinimdaki` deseninin aynısı (cekilis.py). Salt-okunur bir liste ucu;
+    check-in'deki gibi konum doğruluğu kritik değil, yalnızca sıralama için kullanılır.
+
+    CACHE'LENMEZ (feed'in aynı gerekçesi) — kısa ömürlü kampanya, taze mesafe."""
+    rows = await c_repo.nearby(get_pool(), lat, lng, radius_m, limit)
     return [dict(r) for r in rows]
 
 
