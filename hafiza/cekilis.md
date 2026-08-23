@@ -389,6 +389,39 @@ Eylem kartları `durum != 'katilima_acik'` ya da pencere kapalıysa **hiç çizi
 backend zaten 409 döndürüyor, ekran kullanıcıyı boşuna hataya göndermiyor.
 `assembleDebug`: 0 hata + BUILD SUCCESSFUL.
 
+### Dilim E — kaybeden kullanıcının sonucu ve kanıtı (2026-08-23)
+
+**Bulunan boşluk (kullanıcı sordu):** çekilen çekiliş `feed`ten düşüyordu
+(`durum='katilima_acik'` filtresi) ve `cekilis_katilimlar` tablosunu okuyan **hiçbir
+dışa açık uç yoktu**. Kazanan kuponunu "Kuponlarım"da görüyordu; **kaybeden hiçbir şey
+göremiyordu** — ne sonucu, ne de doğrulama ekranını.
+
+Bu yalnızca bir eksik ekran değildi: bu projenin farklılaştığı iddia **kanıtlanabilir
+adalet**. Commit-reveal, drand, bağımsız doğrulayıcı script — hepsi vardı ama **kanıtı
+görmesi gereken kişi (kaybeden) ona ulaşamıyordu**. Kazananın kanıta ihtiyacı yok,
+zaten kazandı.
+
+**Yapılanlar:**
+- Yeni uç `GET /cekilisler/katildiklarim` — katılım geçmişi + `taahhut`/`seed_aciklandi`
+  (kanıta giden yol) + `katilimci_sayisi` ("kaç kişiyle yarıştım"). `kazandi` ayrı bayrak
+  değil, **kupon satırının varlığından** türetiliyor: kupon zaten yalnızca kazananlara
+  açılıyor, tek doğruluk kaynağı o. Rota `/{cekilis_id}`ten ÖNCE tanımlı (regresyon
+  testi var).
+- Yeni olay `EVENT_PUSH_CEKILIS_SONUC` — çekiliş anında **katılan herkese** bildirim.
+  Kazanana `_KAZANDIN`, kazanamayana `_SONUC`. İkisi ayrı tür: kaybedene "Kazandın!"
+  göndermek yanlış, hiç göndermemek ise onu sonuçtan habersiz bırakıyordu. Metin
+  bilerek "kaybettin" demiyor — bildirim kanıta giden kapı, kötü haberin kendisi değil.
+- Mobil: `Kuponlarım` ekranı **iki üst sekme** kazandı (Figma **B — Bilgi yoğun**,
+  kullanıcı seçti). Katıldıklarım sekmesinde özet şeridi (katıldım/kazandım/bekliyor)
+  ve her kartta **kanıt satırı** — taahhüt, drand round'u, katılımcı sayısı — artı
+  "Adalet kanıtını doğrula" bağlantısı.
+
+**Neden ayrı VM açılmadı:** iki sekme tek ekranın parçası ve durumları birbirine bağlı
+(kupon kullanılınca katılım kaydının kupon durumu da değişir). İki VM, tek ekranda iki
+ayrı yaşam döngüsü demekti.
+
+8 yeni test, **301 test yeşil**. `assembleDebug` 0 hata + BUILD SUCCESSFUL.
+
 ### Dilim D notu — erken çekiliş kanıtı nasıl korundu
 
 Naif çözüm ("`/cek` ucunu hemen çağır") **kanıt katmanını sessizce düşürürdü.**

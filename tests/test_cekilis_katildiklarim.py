@@ -178,6 +178,11 @@ async def test_kaybeden_cekilisten_sonra_da_gorur_ve_kanita_ulasir(
     assert kayit_k["kupon_id"] is not None
     assert kayit_k["kupon_durum"] == "olusturuldu"
 
+    # Kanıt satırının parçası: kaç kişiyle yarıştığı. Bu sayı olmadan "adil seçildin"
+    # cümlesi soyut kalıyor — iki katılımcı vardı, ikisi de bunu görebilmeli.
+    assert kayit["katilimci_sayisi"] == 2
+    assert kayit_k["katilimci_sayisi"] == 2
+
 
 async def test_baskasinin_katilimi_gorunmez(
     business_client, auth_header, sahte_menu_ozet,

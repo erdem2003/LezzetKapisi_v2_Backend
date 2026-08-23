@@ -195,7 +195,12 @@ async def my_participations(db: DB, user_id: UUID, limit: int, offset: int) -> l
                b.business_name, b.profile_photo,
                k.created_at AS katilim_at,
                (kup.kupon_id IS NOT NULL) AS kazandi,
-               kup.kupon_id, kup.durum AS kupon_durum, kup.gecerli_bitis
+               kup.kupon_id, kup.durum AS kupon_durum, kup.gecerli_bitis,
+               -- "N katılımcı arasından" — kanıt satırının parçası: kullanıcı kaç
+               -- kişiyle yarıştığını görmeden "adil seçildi" cümlesi soyut kalıyor.
+               -- Alt sorgu, katılımcı listesini taşımadan yalnız sayıyı getirir.
+               (SELECT count(*) FROM cekilis_katilimlar kk
+                 WHERE kk.cekilis_id = c.cekilis_id) AS katilimci_sayisi
           FROM cekilis_katilimlar k
           JOIN cekilisler c USING (cekilis_id)
           JOIN businesses b ON b.business_id = c.business_id

@@ -504,6 +504,8 @@ class KatildigimCekilisOut(BaseModel):
     # Sonuç: çekiliş yapılmadıysa False — ekran bunu "kaybettin" değil "bekliyor"
     # diye gösterir, ayrımı `durum` alanından yapar.
     kazandi: bool = False
+    # "N katılımcı arasından seçildin" — kanıt satırının parçası.
+    katilimci_sayisi: int = 0
     kupon_id: UUID | None = None
     kupon_durum: str | None = None
     gecerli_bitis: datetime | None = None
