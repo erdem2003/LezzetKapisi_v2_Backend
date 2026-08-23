@@ -57,6 +57,32 @@ os.environ.setdefault("SMTP_PORT", "1025")
 os.environ.setdefault("SMTP_USER", "test@lezzetkapisi.local")
 os.environ.setdefault("SMTP_PASSWORD", "test")
 
+# --- #46-#49 / #51: kademeli güven ayarları — TESTLERDE SABİTLENİR -----------
+# ⚠️ Bunlar buraya 2026-08-24'te, CI KIRMIZI YANDIĞI İÇİN eklendi ve testlerin
+# gizli bir bağımlılığını ortaya çıkardılar.
+#
+# Ne oldu: `test_promosyon_ziyaretinin_yildizi_ortalamayi_etkilemez` yerelde geçip
+# CI'da düştü. Sebep `CHECKIN_DWELL_MINUTES`: yereldeki `.env` bunu **0** yapıyordu,
+# ama `.env` .gitignore'da olduğu için CI'da yok → `config.py`'nin varsayılanı (**5**)
+# devreye girdi. O zaman `create_check_in` satırı `usable_from = now() + 5 dk` ile
+# açılıyor, `upsert_star`ın "aktif check-in" penceresi (`now() >= usable_from`) hiçbir
+# şey bulamıyor ve `promosyon_ziyareti` damgası basılmıyor.
+#
+# Yani test, ürün kodunda değil **takip edilmeyen bir dosyada** duran bir değere
+# bağlıydı. Ayar farkının davranışı değiştirmesi doğru (bu bir SAHA ayarı, kod sabiti
+# değil — config.py notu); yanlış olan testin onu sabitlememesiydi. DB URL'leri,
+# JWT_SECRET ve INTERNAL_TOKEN zaten burada sabitleniyordu; bunlar da öyle olmalıydı.
+#
+# `setdefault` DEĞİL doğrudan atama: `.env` yerelde bu değerleri farklı verirse test
+# sonucu makineden makineye değişirdi — testin bütün amacı bunun tersi.
+os.environ["CHECKIN_DWELL_MINUTES"] = "0"      # bekleme yok: test anında oy verebilmeli
+os.environ["CHECKIN_RADIUS_M"] = "150"
+os.environ["CHECKIN_WINDOW_HOURS"] = "24"
+os.environ["CHECKIN_MENU_QUOTA"] = "5"
+os.environ["CHECKIN_MAX_ACCURACY_M"] = "100"
+os.environ["TRUST_MIN_VERIFIED"] = "3"
+os.environ.setdefault("QR_SIGNING_SECRET", "test-qr-imza-sirri")
+
 # --- 2) Artık proje modülleri güvenle import edilebilir --------------------
 import asyncio  # noqa: E402
 
@@ -361,6 +387,38 @@ def sent_mails(monkeypatch):
 
     monkeypatch.setattr(eb, "publish", fake_publish)
     return box
+
+
+@pytest.fixture(autouse=True)
+def drand_agsiz(monkeypatch):
+    """#51 — drand ağ çağrılarını keser: HİÇBİR TEST GERÇEK İNTERNETE ÇIKMAZ.
+
+    `test_cekilis_drand.py` bunu zaten kendi içinde yapıyordu ve dosya başlığında
+    "CI'de dış servise bağımlılık YASAK" yazıyordu — ama kural yalnızca o dosyada
+    uygulanmıştı. Çekiliş açan DİĞER bütün testler (`test_cekilis_katilim`,
+    `_dogrulama`, `_iptal`, `_katildiklarim`, `_odul_kazanan`) gerçekten
+    `api.drand.sh`'a çıkıyordu. CI loglarında görünen kanıt:
+    `GET https://api.drand.sh/public/6403148 "HTTP/1.1 425 Too Early"` — çağrı
+    gerçekten ağa gitmiş.
+
+    İki bedeli vardı: her çekiliş açılışına ~2.5 sn ağ turu bindiriyordu ve CI'yi
+    dış bir servisin erişilebilirliğine bağlıyordu.
+
+    Varsayılan `None`: drand erişilemez sayılır, kod `drand_kullanildi=False` ile
+    **tohum-tek moduna** düşer — zaten kodun tasarlanmış davranışı (best-effort,
+    cekilis.md §5.3). drand davranışını SINAYAN testler bu fixture'dan SONRA kendi
+    yamalarını uyguladığı için onları etkilemez.
+    """
+    from shared import drand
+
+    async def _round_yok(target_unix: float):
+        return None
+
+    async def _rastgelelik_yok(round_no: int):
+        return None
+
+    monkeypatch.setattr(drand, "round_for_time", _round_yok)
+    monkeypatch.setattr(drand, "fetch_randomness", _rastgelelik_yok)
 
 
 @pytest.fixture
