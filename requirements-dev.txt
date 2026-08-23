@@ -10,3 +10,4 @@ pytest==9.1.1
 pytest-asyncio==1.4.0     # async test/fixture desteği (asyncio_mode=auto)
 httpx==0.28.1             # ASGITransport ile FastAPI app'ine AĞ OLMADAN istek
 asyncpg==0.30.0           # test veritabanlarını kurmak/temizlemek için
+pytest-cov==7.1.0         # kapsam ölçümü — ayar `.coveragerc`'de (CI'da eşik YOK)

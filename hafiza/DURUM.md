@@ -89,6 +89,38 @@
 | **Olcum sonuclari** (2026-08-22) | `docs/olcumler.md`: cache hipotezi CURUDU (bu olcekte gecikme kazanci yok, durustce yazildi); worker replika x2 = **2.5x** (iki bagimsiz kosum); stream izolasyonu sayisal kanitla dogrulandi. Ölçüm 3 gercek hata buldu (bkz. faz4.md). |
 | **Ozellik is akisi** (2026-08-22) | `.claude/agents/` 5 -> 8: `ozellik-planlayici` (kesif, KOD YAZMAZ) · `test-ajani` · `kod-denetci` (KOD DEGISTIRMEZ). Yetki tarifle degil **arac listesiyle** kisitli. `uctan-uca-ozellik` skill'i workflow yoneticisi oldu. |
 
+### 1.1b 📊 Test kapsamı (2026-08-23'te İLK KEZ ölçüldü)
+
+**%76** (4.684 satırın 3.560'ı). Ayar `.coveragerc`, CI her koşumda yazdırıyor (eşik YOK).
+
+| Paket | Kapsam | Not |
+|---|---|---|
+| `services/auth` | %91 | en iyi kapsanan servis |
+| `services/business` | %84 | en büyük yüzey (1.442 satır) |
+| `services/user` | %81 | |
+| `services/chatbot` | %76 | |
+| `services/menu` | %71 | |
+| `workers/cekilis_worker` · `workers/push_worker` | %65 · %68 | testleri var |
+| **`workers/rating_worker` · `mail_worker` · `nlp_worker` · `account_worker`** | **%0** | **234 satır hiç test edilmemiş** |
+
+> **Ölçümün kendisi bir hata yakaladı.** İlk çalıştırma **%80** dedi; rakam YANILTICIYDI —
+> coverage yalnızca *import edilen* dosyaları görüyor, hiçbir testin dokunmadığı 4 worker
+> rapora **hiç girmiyordu**. Yani "%80" aslında "ölçülebilenin %80'i"ydi. `.coveragerc`'de
+> `source` ile o dosyalar zorla görünür yapılınca gerçek rakam **%76**'ya düştü ve asıl
+> bulgu ortaya çıktı. Bu, `docs/olcumler.md`'deki "cache hipotezi çürüdü" kaydıyla aynı
+> cinsten: ölçüm, ölçtüğü şey hakkında değil KENDİSİ hakkında bir hata gösterdi.
+>
+> ⚠️ **4 worker'ın %0 olması gerçek bir boşluk.** Bunlar yıldız ortalamasını hesaplayan,
+> mail gönderen, BERT etiketlerini yazan ve KVKK silmesini yürüten worker'lar — sistemin
+> sessiz ama kritik kısmı. `shared/consumer.py` (ortak döngü, retry/DLQ/XAUTOCLAIM) **%77**
+> kapsanıyor, yani ortak altyapı test altında; kapsanmayan her worker'ın kendi `handle()`
+> fonksiyonu ve `service_client`'ı. Bu 4 worker'a `__init__.py` eklendi (ölçüme girsinler
+> diye); `cekilis_worker`/`push_worker`'da zaten vardı.
+>
+> `services/nlp` ve `services/yolo_food_classification` ölçüm DIŞI (`.coveragerc` omit):
+> CI'da torch kurulmuyor, bilinçli karar. Bu bir muafiyet değil **bilinen bir boşluk** —
+> model çıkarım yolu CI'da hiç koşmuyor.
+
 ### 1.2 🔴 Kalan eksikler
 
 - ~~Gerçek cihaz doğrulaması yapılmadı.~~ **2026-08-22'de kapandı:** kullanıcı Faz 1 ve

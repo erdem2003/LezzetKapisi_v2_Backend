@@ -1,0 +1,34 @@
+# Test kapsami olcumu (#38 kardesi -- "278 test" bir kapsam iddiasi DEGILDI).
+#
+# NEDEN AYRI DOSYA: pytest.ini'ye gomulebilirdi ama kapsam ayari testten bagimsiz
+# olarak da kullaniliyor (`coverage run`, CI'daki esik kontrolu). Ayri dosya,
+# ayari tek yerde tutar.
+
+[run]
+# `source` (source_pkgs DEGIL): boylece HIC IMPORT EDILMEYEN dosyalar da %0 olarak
+# rapora girer. Bu ayar olmadan olcum yalanci bir sekilde iyi cikiyordu -- hicbir
+# testin dokunmadigi 4 worker (rating/mail/nlp/account) rapora HIC girmiyordu, yani
+# "%80 kapsam" aslinda "olculebilen kismin %80'i" demekti. Kapsam olcumunun kendisi
+# yaniltiyorsa olcmemekten daha kotudur.
+source =
+    services
+    shared
+    workers
+
+omit =
+    */__pycache__/*
+    */migrations/*
+    # AI servisleri CI'da hic kosmuyor (torch kurulmuyor, bilincli karar) --
+    # kapsam sayisini surekli asagi cekmeleri yaniltici olurdu. Bu bir MUAFIYET
+    # degil bilinen bir bosluk: model cikarim yolu CI'da test EDILMIYOR.
+    services/nlp/*
+    services/yolo_food_classification/*
+
+[report]
+# Tam kapsanan dosyalari listeleme -- rapor okunabilir kalsin.
+skip_covered = True
+# `if TYPE_CHECKING:` gibi calismayan satirlar kapsam disidir.
+exclude_also =
+    if TYPE_CHECKING:
+    raise NotImplementedError
+    if __name__ == .__main__.:

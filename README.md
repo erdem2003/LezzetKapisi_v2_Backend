@@ -512,7 +512,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**293 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
+**293 test · %76 kapsam.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
 geliştirme verisine dokunmaz (DSN'in `_test_db` ile bittiğini doğrulayan bir
 güvenlik kilidi vardır).
 
