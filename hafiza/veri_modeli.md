@@ -458,6 +458,7 @@ CREATE TABLE cekilisler (
     business_id          UUID NOT NULL REFERENCES businesses(business_id) ON DELETE CASCADE,
     menu_id              UUID NOT NULL,           -- menu_db'de; cross-DB FK YOK (ev kuralı)
     odul_adi             TEXT NOT NULL,           -- SNAPSHOT: işletme ürün adını değiştirebilir
+    odul_foto            TEXT,                    -- SNAPSHOT (menu_db'den kopya, NULL olabilir)
     odul_adet            INT  NOT NULL CHECK (odul_adet > 0),
     durum                TEXT NOT NULL DEFAULT 'katilima_acik'
                          CHECK (durum IN ('katilima_acik','cekildi','iptal')),

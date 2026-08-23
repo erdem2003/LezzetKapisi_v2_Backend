@@ -376,6 +376,30 @@ async def is_favorite(
 # ---------------------------------------------------------------------------
 # internal — #18: hesap silindiğinde kullanıcı tarafını temizle (Account Worker çağırır)
 # ---------------------------------------------------------------------------
+@router.get("/internal/users/batch", dependencies=[Depends(require_internal_token)])
+async def internal_users_batch(ids: str = Query(..., max_length=2000)):
+    """IC UC — Business servisi cagirir: cekilis kazananlarini isim+fotografla
+    gosterebilmek icin (#51). Cross-DB JOIN yerine tek satirlik ozetler tasinir.
+
+    En fazla 50 id: kazanan sayisi (`odul_adet`) zaten kucuk, sinir kotuye kullanima
+    karsi. Bulunamayan id sessizce atlanir (hesap silinmis olabilir) — cagiran taraf
+    eksik profili ham UUID ile gosterir."""
+    parcalar = [p.strip() for p in ids.split(",") if p.strip()][:50]
+    try:
+        uuidler = [UUID(p) for p in parcalar]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Gecersiz kullanici kimligi.")
+    rows = await ur.get_users_by_ids(get_pool(), uuidler)
+    return [
+        {
+            "user_id": str(r["user_id"]),
+            "username": r["username"],
+            "profile_photo": r["profile_photo"],
+        }
+        for r in rows
+    ]
+
+
 @router.delete(
     "/internal/users/{user_id}",
     status_code=204,

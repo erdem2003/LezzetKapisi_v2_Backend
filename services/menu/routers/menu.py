@@ -631,6 +631,10 @@ async def internal_menu_ozet(menu_id: UUID):
         "menu_id": str(row["menu_id"]),
         "business_id": str(row["business_id"]),
         "food_name": row["food_name"],
+        # #51 — cekilis odulunun gorseli. Bu uc once yalnizca "sahiplik + aktiflik"
+        # dogrulamasi icin yazilmisti; odul karti gorselsiz kaliyordu. Fotograf
+        # business tarafinda SNAPSHOT'lanir (JOIN degil) — gerekce migration'da.
+        "food_photo_url": row["food_photo_url"],
         "active": row["active"],
     }
 

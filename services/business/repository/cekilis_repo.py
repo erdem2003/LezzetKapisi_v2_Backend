@@ -13,7 +13,7 @@ import asyncpg
 
 DB = asyncpg.Pool | asyncpg.Connection
 
-_COLS = ("cekilis_id, business_id, menu_id, odul_adi, odul_adet, durum, taahhut, "
+_COLS = ("cekilis_id, business_id, menu_id, odul_adi, odul_foto, odul_adet, durum, taahhut, "
          "seed_aciklandi, katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, "
          "katilim_yaricap_m, created_at, drand_round, drand_kullanildi, "
          "iptal_sebebi, iptal_edildi_at, erken_cekildi")
@@ -26,7 +26,7 @@ async def create(
     db: DB, business_id: UUID, menu_id: UUID, odul_adi: str, odul_adet: int,
     taahhut: str, katilim_baslangic: datetime, katilim_bitis: datetime,
     kupon_gecerlilik_gun: int, katilim_yaricap_m: int,
-    drand_round: int | None = None,
+    drand_round: int | None = None, odul_foto: str | None = None,
 ) -> asyncpg.Record:
     """Çekiliş satırını açar. Tohum BURADA yazılmaz — `save_seed` ile AYNI transaction'da,
     router tarafından ayrıca çağrılır (ikisi tek bütün, ama tohum ayrı tabloda).
@@ -40,13 +40,13 @@ async def create(
         INSERT INTO cekilisler
             (business_id, menu_id, odul_adi, odul_adet, taahhut,
              katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, katilim_yaricap_m,
-             drand_round)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             drand_round, odul_foto)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING {_COLS}
         """,
         business_id, menu_id, odul_adi, odul_adet, taahhut,
         katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, katilim_yaricap_m,
-        drand_round,
+        drand_round, odul_foto,
     )
 
 
@@ -189,7 +189,7 @@ async def my_participations(db: DB, user_id: UUID, limit: int, offset: int) -> l
     Üç tablo da `business_db`'de, cross-DB JOIN yok."""
     return await db.fetch(
         """
-        SELECT c.cekilis_id, c.business_id, c.odul_adi, c.odul_adet, c.durum,
+        SELECT c.cekilis_id, c.business_id, c.odul_adi, c.odul_foto, c.odul_adet, c.durum,
                c.taahhut, c.seed_aciklandi, c.katilim_bitis, c.erken_cekildi,
                c.iptal_sebebi, c.drand_round, c.drand_kullanildi,
                b.business_name, b.profile_photo,

@@ -423,6 +423,9 @@ class CekilisOut(BaseModel):
     business_id: UUID
     menu_id: UUID
     odul_adi: str
+    # Ödülün görseli — çekiliş AÇILDIĞI ANDA menüden kopyalanır (snapshot). İşletme
+    # ürünü sonradan değiştirse/silse bile geçmiş çekilişin ödülü olduğu gibi kalır.
+    odul_foto: str | None = None
     odul_adet: int
     durum: str
     taahhut: str
@@ -497,6 +500,7 @@ class KatildigimCekilisOut(BaseModel):
     business_name: str | None = None
     profile_photo: str | None = None
     odul_adi: str
+    odul_foto: str | None = None
     odul_adet: int
     durum: str
     katilim_bitis: datetime
@@ -540,6 +544,19 @@ class KatilResponse(BaseModel):
     katildi: bool = True
 
 
+class KazananProfilOut(BaseModel):
+    """Kazananin GORUNUR kimligi — dogrulama ekraninda ham UUID yerine gosterilir.
+
+    `kazananlar` (UUID listesi) YERINE GECMEZ, yanina eklenir: skor hesabi
+    `HMAC(seed, "cekilis_id:user_id")` oldugu icin bagimsiz dogrulama UUID'lere
+    ihtiyac duyar (`scripts/cekilis_dogrula.py`). Insan icin isim, matematik icin
+    kimlik — ikisi birlikte durur."""
+
+    user_id: str
+    username: str | None = None
+    profile_photo: str | None = None
+
+
 class CekilisDogrulaOut(BaseModel):
     """Bağımsız doğrulanabilirlik — herkes çağırabilir, herkes yeniden hesaplayabilir.
 
@@ -551,6 +568,10 @@ class CekilisDogrulaOut(BaseModel):
     seed_aciklandi: str | None
     katilimcilar: list[str]
     kazananlar: list[str]
+    # Kazananların görünür kimliği — `kazananlar` ile AYNI SIRADA. Bağımsız doğrulayıcı
+    # (scripts/cekilis_dogrula.py) bu alanı OKUMAZ, `kazananlar`ı okur: kriptografi
+    # UUID ile çalışır, bu alan yalnızca insan içindir.
+    kazanan_profilleri: list[KazananProfilOut] = []
     # drand katmanı (cekilis.md §5.3) — bağımsız doğrulayıcı `drand_kullanildi=True`
     # ise `drand_round`un rastgeleliğini kendi başına çekip final_seed'i yeniden üretir.
     drand_round: int | None = None

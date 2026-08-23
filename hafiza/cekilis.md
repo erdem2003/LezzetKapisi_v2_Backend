@@ -422,6 +422,41 @@ ayrı yaşam döngüsü demekti.
 
 8 yeni test, **301 test yeşil**. `assembleDebug` 0 hata + BUILD SUCCESSFUL.
 
+### Dilim F — ödül görseli + kazananın görünür kimliği (2026-08-23)
+
+İki ayrı boşluk, **ortak sebep**: veri başka veritabanındaydı ve kimse taşımıyordu.
+
+**1) Ödül fotoğrafı.** Kart "5 × Erdo Bulgur" yazıp görsel göstermiyordu. Fotoğraf
+`menu_items.food_photo_url`'de (menu_db); `internal/menu/{id}/ozet` ucu yalnızca
+`business_id`/`food_name`/`active` döndürüyordu — o uç "sahiplik + aktiflik doğrula"
+için yazılmıştı, kart çizmek için değil. Uca `food_photo_url` eklendi ve çekiliş
+açılırken `odul_foto` olarak **snapshot**'landı.
+
+**Neden snapshot, JOIN değil:** `odul_adi` de aynı sebeple kopyalanıyordu. İşletme
+ürünü değiştirebilir, fotoğrafını güncelleyebilir ya da silebilir; geçmiş bir çekilişin
+ödülü **açıldığı andaki** hâliyle kalmalı — aksi hâlde kullanıcı "ben buna
+katılmamıştım" der ve haklı olur.
+
+**2) Kazananın kimliği.** Doğrulama ekranı kazananları 64 karakterlik UUID olarak
+listeliyordu; işletme sahibi kimin kazandığını anlayamıyordu. `kazanan_profilleri`
+alanı eklendi (username + foto), User servisinin yeni `internal/users/batch` ucundan
+çözülüyor.
+
+> ⚠️ **`kazananlar` alanı DEĞİŞMEDİ, yanına eklendi.** Bağımsız doğrulayıcı
+> (`scripts/cekilis_dogrula.py`) skoru `HMAC(seed, "cekilis_id:user_id")` ile
+> hesaplıyor — matematik UUID'siz çalışmaz. İsimler insan için, kimlikler kanıt için;
+> ikisi yan yana durur. Ekranda da öyle: isim büyük puntoda, kısaltılmış kimlik altında.
+>
+> Profil çözümü **best-effort**: User servisi erişilemezse ekran ham UUID'ye düşer ve
+> **doğrulanabilirlik bundan etkilenmez** — regresyon testi bunu sınıyor.
+
+**Gizlilik kararı:** yalnız KAZANANLARIN adı çözülür, katılımcı listesinin değil.
+Katılımcıları isimle yayınlamak "şu kullanıcı şu işletmenin yakınındaydı" bilgisini
+herkese açardı — bir konum sinyali. Proje aynı gerekçeyle `business_view_stats`'te
+kimin baktığını hiç kaydetmiyor. Kazananlar ise çekilişin **ilan edilen** sonucudur.
+
+7 yeni test, **308 test yeşil**. `assembleDebug` 0 hata + BUILD SUCCESSFUL.
+
 ### Dilim D notu — erken çekiliş kanıtı nasıl korundu
 
 Naif çözüm ("`/cek` ucunu hemen çağır") **kanıt katmanını sessizce düşürürdü.**

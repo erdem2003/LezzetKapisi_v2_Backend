@@ -37,6 +37,7 @@ from services.business.schemas import (
     CekilisOut,
     CekilisSimdiCekOut,
     KatildigimCekilisOut,
+    KazananProfilOut,
     KatilResponse,
     KuponKullanRequest,
     KuponOut,
@@ -73,6 +74,32 @@ async def _menu_ozet(menu_id: UUID) -> dict | None:
         return None
     resp.raise_for_status()
     return resp.json()
+
+
+async def _kazanan_profilleri(user_ids: list[str]) -> list[dict]:
+    """Kazananların görünür kimliğini (username + foto) User servisinden çözer.
+
+    NEDEN YALNIZCA KAZANANLAR: katılımcı listesi yüzlerce kişi olabilir ve o listeyi
+    isimle yayınlamak "şu kullanıcı şu işletmenin yakınındaydı" bilgisini herkese
+    açardı — bu bir konum sinyalidir. Proje aynı gerekçeyle `business_view_stats`'te
+    kimin baktığını hiç kaydetmiyor. Kazananlar ise çekilişin İLAN EDİLEN sonucudur;
+    orada isim göstermek beklenen davranış.
+
+    BEST-EFFORT: User servisi erişilemezse boş liste döner ve ekran ham UUID'lere
+    düşer. Doğrulamanın kendisi bundan ETKİLENMEZ — matematik `kazananlar`
+    alanındaki UUID'lerle yapılıyor, isimler yalnızca insan okusun diye."""
+    if not user_ids:
+        return []
+    url = f"{settings.user_service_url}/user-api/internal/users/batch"
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.get(url, params={"ids": ",".join(user_ids)},
+                                    headers=internal_headers())
+        resp.raise_for_status()
+        return resp.json()
+    except Exception as e:
+        logger.warning("kazanan profilleri cozulemedi (ham kimlik gosterilecek): %s", e)
+        return []
 
 
 # ---------------------------------------------------------------------------
@@ -115,7 +142,7 @@ async def create_cekilis(
             row = await cr.create(
                 conn, UUID(user.user_id), body.menu_id, ozet["food_name"], body.odul_adet,
                 taahhut, simdi, katilim_bitis, body.kupon_gecerlilik_gun, body.katilim_yaricap_m,
-                drand_round=drand_round,
+                drand_round=drand_round, odul_foto=ozet.get("food_photo_url"),
             )
             # Tohum, taahhütle AYNI transaction'da yazılır: taahhüt yayınlandıktan sonra
             # tohumsuz bir çekiliş asla var olmamalı (cekilis.md §5.1).
@@ -593,12 +620,22 @@ async def dogrula_cekilis(cekilis_id: UUID, user: CurrentUser = Depends(get_curr
     katilimcilar = await cr.participant_ids(pool, cekilis_id)
     kazananlar = await cr.winner_ids(pool, cekilis_id) if row["seed_aciklandi"] else []
 
+    # Kazananların adı/fotoğrafı — `kazananlar` UUID listesinin YERİNE DEĞİL YANINA.
+    # İşletme sahibi 64 karakterlik hash'lerden kimin kazandığını anlayamıyordu.
+    profiller = await _kazanan_profilleri(kazananlar)
+    profil_haritasi = {p["user_id"]: p for p in profiller}
+
     return {
         "cekilis_id": cekilis_id,
         "taahhut": row["taahhut"],
         "seed_aciklandi": row["seed_aciklandi"],
         "katilimcilar": katilimcilar,
         "kazananlar": kazananlar,
+        # Sıra `kazananlar` ile AYNI — arayüz ikisini yan yana gösterebilsin.
+        # Profili çözülemeyen (hesap silinmiş / servis erişilemez) yalnız UUID döner.
+        "kazanan_profilleri": [
+            profil_haritasi.get(uid, {"user_id": uid}) for uid in kazananlar
+        ],
         # drand katmanı (cekilis.md §5.3) — round taahhüt edildi mi + çekiliş ANINDA
         # gerçekten kullanıldı mı. Bağımsız doğrulayıcı (scripts/cekilis_dogrula.py)
         # `drand_kullanildi=True` ise final_seed'i BU round'un rastgeleliğiyle kendi

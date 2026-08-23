@@ -20,6 +20,13 @@ class BusinessConfig(BaseConfig):
     # internal HTTP.
     menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
 
+    # #51 — çekiliş doğrulama ekranı kazananları ham UUID olarak listeliyordu; işletme
+    # sahibi 64 karakterlik kimliklerden kimin kazandığını anlayamıyordu. Kullanıcı adı
+    # ve fotoğrafı user_db'de, çekiliş business_db'de → aynı gerekçe, aynı çözüm:
+    # cross-DB JOIN yerine User servisinin internal ucu. BEST-EFFORT çağrılır
+    # (erişilemezse ekran ham kimliğe düşer, doğrulama matematiği etkilenmez).
+    user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:8006")
+
     # --- #46-#49 Kademeli güven ayarları ---
     # Hepsi env'den: bunlar SAHA ayarıdır, kod sabiti değil. Yarıçap şehir dokusuna
     # (İstanbul'da 150 m ≠ Konya'da 150 m), pencere kullanıcı alışkanlığına göre değişir.

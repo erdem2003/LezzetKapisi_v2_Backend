@@ -52,6 +52,24 @@ async def get_user_by_id(db: DB, user_id: UUID) -> asyncpg.Record | None:
     )
 
 
+async def get_users_by_ids(db: DB, user_ids: list[UUID]) -> list[asyncpg.Record]:
+    """Birden cok kullanicinin GORUNUR profili (username + foto) — tek sorguda.
+
+    #51 icin eklendi: cekilis dogrulama ekrani kazananlari ham UUID olarak
+    listeliyordu, kimse kimi tanimiyordu. Kullanici verisi user_db'de, cekilis
+    business_db'de → cross-DB JOIN yok, business servisi bunu internal HTTP ile
+    sorar (`/menu/{id}/ozet` deseninin ayni yonu).
+
+    `= ANY($1)` ile TEK sorgu: id basina ayri istek N+1 olurdu.
+    E-posta DONMEZ — o auth_db'de ve burada isi yok."""
+    if not user_ids:
+        return []
+    return await db.fetch(
+        "SELECT user_id, username, profile_photo FROM users WHERE user_id = ANY($1::uuid[])",
+        user_ids,
+    )
+
+
 async def update_user(
     db: DB,
     user_id: UUID,
