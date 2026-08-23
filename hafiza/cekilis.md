@@ -6,7 +6,7 @@
 >
 > **Hiç para akmaz.** İşletme kendi ürününü pazarlama amacıyla verir.
 >
-> **Durum:** tasarım (kod yazılmadı). Karar tarihi: 2026-08-23.
+> **Durum:** **kodlandı** (dilim A·B·C·D tamam, bkz. §9). Karar tarihi: 2026-08-23.
 > **Bu doküman ne değil:** uygulama planı değil — *neden böyle* dokümanı.
 
 ---
@@ -141,7 +141,7 @@ gerekiyor (§6.3).
 | `menu_id` | menu_db'de — **cross-DB FK yok** (ev kuralı) |
 | `odul_adi` | **snapshot** — işletme ürün adını değiştirebilir |
 | `odul_adet` | `CHECK (> 0)` — kaç kişi kazanacak |
-| `durum` | `katilima_acik` → `cekildi` → `tamamlandi` / `iptal` |
+| `durum` | `katilima_acik` → `cekildi` **ya da** `iptal` (ikisi de terminal). ⚠️ Bu doküman bir ara `tamamlandi` diye dördüncü bir durumdan söz ediyordu — şemaya **hiç girmedi**, CHECK üç değerli: `CHECK (durum IN ('katilima_acik','cekildi','iptal'))` |
 | `katilim_bitis` | çekilişin çekileceği an |
 | `kupon_gecerlilik_gun` | **donmuş** |
 | `katilim_yaricap_m` | **donmuş** |
@@ -363,6 +363,32 @@ aynı yüzle. Getiri kendini sınırlıyor.
 | **B — ✅ TAMAMLANDI (2026-08-23)** | `workers/cekilis_worker/` (zamanlayıcı — `cekilis:zamanlayici` ZSET'ini periyodik yoklar, süresi geçmiş çekilişler için `internal/cek` ucunu POST eder, sonra ZREM eder) · "yeni çekiliş" ve "kazandın" bildirimleri (`EVENT_PUSH_CEKILIS_YENI`/`_KAZANDIN`, **`STREAM_PUSH` üzerinden** — bkz. not) · 7 test (`test_cekilis_zamanlayici.py`, tam suite 272/272 yeşil — drand katmanı [§5.3] bu turda paralel ilerledi, sayı onu da içeriyor) | Otomasyon; A'da çekiliş elle/`internal` uçla tetikleniyordu |
 | **C — ✅ TAMAMLANDI (2026-08-23)** | **Mobil** (ayrı depo, Figma "B — Bilgi yoğun" seçildi): 6 ekran (akış, detay+katılım, doğrulama, kuponlarım, işletme oluşturma, işletmelerim) + 6 ViewModel + network katmanı + nav girişleri, `assembleDebug` BUILD SUCCESSFUL. **`drand` katmanı** (`shared/drand.py`, `20260823100000_cekilis_drand.sql`): öğütme saldırısı kapatıldı — bkz. §5.3, 4 test (`test_cekilis_drand.py`). **Ek:** mobil için gereken iki uç sonradan eklendi — `GET /cekilisler/{id}` (işletme JOIN'i eksikti, düzeltildi) ve `GET /cekilisler/kuponlarim`, 3 test | Vitrin katmanı ve platformun kendi öğütme saldırısına karşı kapanan boşluk |
 
+| **D — ✅ TAMAMLANDI (2026-08-23)** | **İptal + erken çekiliş.** Migration `20260823180000_cekilis_iptal.sql` (`iptal_sebebi`, `iptal_edildi_at`, `erken_cekildi`) · `cancel_by_owner` / `schedule_early` / `restore_schedule` · iki uç (`POST /cekilisler/{id}/iptal`, `POST /cekilisler/{id}/simdi-cek`) · `EVENT_PUSH_CEKILIS_IPTAL` · KVKK boşluğu kapatıldı · 15 test (`test_cekilis_iptal.py`, tam suite **293/293** yeşil) | İşletmenin çekilişi geri alması ya da öne çekmesi için hiçbir yol yoktu; ikisi de gerçek ihtiyaç. Zor kısım kod değil, **kanıtın korunması** — bkz. aşağıdaki not |
+
+### Dilim D notu — erken çekiliş kanıtı nasıl korundu
+
+Naif çözüm ("`/cek` ucunu hemen çağır") **kanıt katmanını sessizce düşürürdü.**
+`drand_round` açılışta `katilim_bitis`e göre taahhüt edilmişti; erken çekilirse o round
+**henüz üretilmemiş** olur, `fetch_randomness` None döner ve sistem tohum-tek moduna
+düşer. Daha kötüsü: round'u "şimdi"ye göre yeniden hesaplamak, değeri **zaten bilinebilir**
+bir round'a taahhüt etmek demektir — kriptografik olarak sahte bir güvence.
+
+**Seçilen çözüm:** çekiliş tuşa basılınca değil **~90 sn sonra** yapılır. Round,
+gelecekteki o ana göre yeniden taahhüt edilir (içeriği hâlâ kimsenin bilemeyeceği bir
+değer), ZSET skoru öne çekilir ve çekilişi **mevcut `cekilis-worker`** yapar. Yeni bir
+mekanizma yok; erken çekiliş toplam ~30 satır. 90 sn'nin kaynağı: drand periyodu ~30 sn +
+worker yoklama aralığı 30 sn, iki tarafa da bir periyot pay.
+
+`taahhut` (= `sha256(seed)`) katmanına **hiç dokunulmaz** — açılışta yayınlandı, erken
+çekilişten etkilenmez. `erken_cekildi` ayrı bir sütun: `drand_kullanildi=false` bugüne
+kadar hem "drand erişilemedi" hem "round üretilmemişti" demekti, ikisini tek bayrakta
+ezmemek için.
+
+**İptalin sınırı:** yalnızca katılım penceresi **açıkken**. Pencere kapandıktan sonra
+iptal bilerek yasak — katılımcı listesi kesinleştikten sonra iptal edebilmek,
+"istemediğim kişiler var" diye çekilişten kaçmayı mümkün kılar ve §5.1'in adalet
+iddiasını zedelerdi. İptalde tohum **açıklanmaz** (katılımcısız iptalle aynı gerekçe).
+
 ### Dilim B notu — iki mimari karar
 
 **`STREAM_CEKILIS` açılmadı, `STREAM_PUSH` kullanıldı.** §2.3'ün gerekçesi
@@ -425,8 +451,20 @@ kullanıcılar — coğrafi değil **ilgisel** yakınlık, gizlilik gereği). Mo
 `CampaignFeedScreen` genişletilir.
 
 **KVKK:** çekiliş verisi promosyon verisidir; işletme silinince CASCADE ile gider. Kullanıcı
-silinince `cekilis_katilimlar` satırı **silinir**, kullanılmış kupon kaydı `ANONIM_KULLANICI`ya
-devredilir (`shared/kvkk.py` deseni).
+silinince `cekilis_katilimlar` **ve** `cekilis_kuponlar` satırları **silinir**
+(`businesses_repo.delete_business_data`).
+
+> ⚠️ **Bu satır 2026-08-23'te düzeltildi.** Doküman önce "kullanılmış kupon kaydı
+> `ANONIM_KULLANICI`ya devredilir" diyordu (yorumlardaki anonimleştirme deseninden
+> genellenerek). **Uygulanamaz:** `cekilis_kuponlar`'da `UNIQUE (cekilis_id, user_id)`
+> var — aynı çekilişte kazanmış iki kullanıcı hesabını silerse ikisi de aynı anonim
+> kimliğe düşer ve ikinci UPDATE kısıtı ihlal eder. Yorumda bu sorun yok, çünkü
+> `business_comments.sender_id` üzerinde tekillik kısıtı yok.
+>
+> Silmek ayrıca `check_ins` davranışıyla **tutarlı**: kuponun açtığı check-in zaten
+> siliniyordu, kuponu tek başına tutmanın anlamı kalmıyor. Promosyon puanının
+> ortalamadan dışlanması bundan **etkilenmez** — o, anonimleştirilen yorumun üstündeki
+> `promosyon_ziyareti` bayrağına bakar, kupona değil.
 
 ---
 

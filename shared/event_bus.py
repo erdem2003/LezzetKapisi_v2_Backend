@@ -82,6 +82,10 @@ EVENT_PUSH_CAMPAIGN = "push.campaign"              # #35 — ilgili kullanıcıy
 # (RAKIP_ANALIZI.md §5'teki "Notification Service gereksiz" kararıyla aynı ruhta).
 EVENT_PUSH_CEKILIS_YENI = "push.cekilis_yeni"          # ilgili kullanıcıya: yeni çekiliş açıldı
 EVENT_PUSH_CEKILIS_KAZANDIN = "push.cekilis_kazandin"  # kazanana: kupon hazır
+# Katılana: işletme çekilişi iptal etti. Bu bildirim "iyi haber" taşımadığı için AYRI
+# bir tür: kullanıcı katıldığı bir çekilişin sessizce kaybolmasıyla karşılaşmamalı —
+# iptal ancak katılım penceresi açıkken mümkün olduğundan alıcı kümesi hep küçüktür.
+EVENT_PUSH_CEKILIS_IPTAL = "push.cekilis_iptal"        # katılana: çekiliş iptal edildi
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

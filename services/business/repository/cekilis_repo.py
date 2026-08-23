@@ -15,7 +15,8 @@ DB = asyncpg.Pool | asyncpg.Connection
 
 _COLS = ("cekilis_id, business_id, menu_id, odul_adi, odul_adet, durum, taahhut, "
          "seed_aciklandi, katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, "
-         "katilim_yaricap_m, created_at, drand_round, drand_kullanildi")
+         "katilim_yaricap_m, created_at, drand_round, drand_kullanildi, "
+         "iptal_sebebi, iptal_edildi_at, erken_cekildi")
 
 _KUPON_COLS = ("kupon_id, cekilis_id, user_id, durum, gecerli_bitis, kullanildi_at, "
                "kullanim_mesafe_m, created_at")
@@ -201,10 +202,91 @@ async def set_drand_kullanildi(db: DB, cekilis_id: UUID, kullanildi: bool) -> No
 
 
 async def mark_cancelled(db: DB, cekilis_id: UUID) -> None:
-    """Katılımcısı olmayan çekiliş — çekilecek kimse yok, iptal edilir (tohum açıklanmaz)."""
+    """SİSTEM yolundan iptal: zamanlayıcıya yazılamadı ya da katılımcı yok — çekilecek
+    kimse/imkân yok, iptal edilir (tohum açıklanmaz).
+
+    `iptal_sebebi` BİLEREK NULL bırakılır: sebep alanı işletmenin kullanıcıya vereceği
+    gerekçe içindir (bkz. `cancel_by_owner`), sistemin kendi kararı değil. NULL sebep,
+    "bunu işletme iptal etmedi" demenin kaydıdır."""
     await db.execute(
-        "UPDATE cekilisler SET durum = 'iptal' WHERE cekilis_id = $1 AND durum = 'katilima_acik'",
+        "UPDATE cekilisler SET durum = 'iptal', iptal_edildi_at = now() "
+        " WHERE cekilis_id = $1 AND durum = 'katilima_acik'",
         cekilis_id,
+    )
+
+
+async def cancel_by_owner(db: DB, cekilis_id: UUID, business_id: UUID, sebep: str) -> bool:
+    """İŞLETME kendi çekilişini iptal eder. `mark_cancelled`'dan üç farkı var ve üçü de
+    kasıtlı: (1) `business_id` koşulu — sahiplik SQL'de ikinci kez doğrulanır
+    (`campaigns_repo.delete` deseni), router'daki kontrolün yarış durumuna karşı
+    ikinci katmanı; (2) `sebep` zorunlu olarak yazılır — katılana bildirim gidiyorsa
+    gerekçe saklanmalı; (3) `katilim_bitis > now()` koşulu — katılım penceresi
+    kapandıktan sonra iptal YASAK, çünkü o noktada kullanıcılar sonucu bekliyor.
+
+    Satır dönmezse (False) çekiliş başkasına ait, zaten çekilmiş/iptal edilmiş ya da
+    katılım penceresi kapanmıştır — router 403/409 ayrımını kendi okuduğu satıra göre
+    yapar, buradaki False yalnızca yarış durumunu yakalar."""
+    row = await db.fetchrow(
+        """
+        UPDATE cekilisler
+           SET durum = 'iptal', iptal_sebebi = $3, iptal_edildi_at = now()
+         WHERE cekilis_id = $1 AND business_id = $2
+           AND durum = 'katilima_acik' AND katilim_bitis > now()
+        RETURNING cekilis_id
+        """,
+        cekilis_id, business_id, sebep,
+    )
+    return row is not None
+
+
+async def schedule_early(
+    db: DB, cekilis_id: UUID, business_id: UUID,
+    yeni_bitis: datetime, drand_round: int | None,
+) -> bool:
+    """Çekilişi ERKENE alır: katılım penceresini `yeni_bitis`e çeker ve drand round'unu
+    o ana denk gelen GELECEKTEKİ round'a yeniden taahhüt eder.
+
+    `katilim_bitis`in de güncellenmesi şart: aksi hâlde çekiliş çekildikten sonra
+    `/katil` ucu hâlâ "pencere açık" görür ve kimse kazanamayacağı bir çekilişe
+    katılım kabul ederdi.
+
+    drand_round'u yeniden yazmak KANITI BOZMAZ — çünkü `yeni_bitis` GELECEKTE ve o
+    round'un içeriği henüz üretilmemiştir (cekilis.md §5.3). Round'u GEÇMİŞTEKİ bir
+    değere çekmek kanıtı sahte hâle getirirdi; router bu yüzden `yeni_bitis`i
+    her zaman now()'ın ilerisine koyar.
+
+    `taahhut` (sha256(seed)) katmanına HİÇ dokunulmaz — o, açılışta yayınlandı ve
+    erken çekilişten etkilenmez."""
+    row = await db.fetchrow(
+        """
+        UPDATE cekilisler
+           SET katilim_bitis = $3, drand_round = $4, erken_cekildi = true
+         WHERE cekilis_id = $1 AND business_id = $2
+           AND durum = 'katilima_acik' AND katilim_bitis > now()
+        RETURNING cekilis_id
+        """,
+        cekilis_id, business_id, yeni_bitis, drand_round,
+    )
+    return row is not None
+
+
+async def restore_schedule(
+    db: DB, cekilis_id: UUID, katilim_bitis: datetime, drand_round: int | None,
+) -> None:
+    """`schedule_early`'nin TELAFİ EYLEMİ: zamanlayıcıya (Redis ZSET) yazılamazsa
+    DB'deki değişiklik geri alınır.
+
+    Gerekçe `create_cekilis`'teki `mark_cancelled` telafisiyle aynı: DB "erkene alındı"
+    derken ZSET eski zamanı taşırsa, katılım penceresi erken kapanır ama çekiliş geç
+    yapılır — kullanıcıya açıklanamayan bir tutarsızlık. Yarım kalmış durum bırakmaktansa
+    işlemi hiç yapmamış sayarız; işletme 503 alır ve tekrar dener."""
+    await db.execute(
+        """
+        UPDATE cekilisler
+           SET katilim_bitis = $2, drand_round = $3, erken_cekildi = false
+         WHERE cekilis_id = $1 AND durum = 'katilima_acik'
+        """,
+        cekilis_id, katilim_bitis, drand_round,
     )
 
 

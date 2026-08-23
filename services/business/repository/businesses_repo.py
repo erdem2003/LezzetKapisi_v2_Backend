@@ -1148,5 +1148,20 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
                 "UPDATE business_comments SET sender_id = $2 WHERE sender_id = $1",
                 business_id, anonim_id,
             )
+            # #51 KVKK — çekiliş katılımı ve kuponları da kişisel veridir (kim nereye
+            # gitti, ne kazandı). Kendi işletmesinin çekilişleri aşağıdaki CASCADE ile
+            # gider; bunlar BAŞKA işletmelerin çekilişlerine katılımı.
+            #
+            # ⚠️ Kupon ANONİMLEŞTİRİLMİYOR, SİLİNİYOR — cekilis.md §KVKK "kullanılmış
+            # kupon ANONIM_KULLANICI'ya devredilir" diyor ama bu UYGULANAMAZ:
+            # cekilis_kuponlar'da UNIQUE (cekilis_id, user_id) var, aynı çekilişte
+            # kazanmış iki kullanıcı hesabını silerse ikisi de aynı anonim kimliğe
+            # düşer ve ikinci UPDATE kısıtı ihlal ederdi. Silmek ayrıca yukarıdaki
+            # check_ins davranışıyla TUTARLI: kuponun açtığı check-in zaten siliniyor,
+            # kuponu tutmanın tek başına bir anlamı kalmıyor. Promosyon puanının
+            # ortalamadan dışlanması bundan ETKİLENMEZ — o, anonimleştirilen yorumun
+            # üstündeki `promosyon_ziyareti` bayrağına bakar, kupona değil.
+            await conn.execute("DELETE FROM cekilis_katilimlar WHERE user_id = $1", business_id)
+            await conn.execute("DELETE FROM cekilis_kuponlar WHERE user_id = $1", business_id)
             # Kendi profili (varsa): stats/stars/comments CASCADE ile birlikte gider.
             await conn.execute("DELETE FROM businesses WHERE business_id = $1", business_id)

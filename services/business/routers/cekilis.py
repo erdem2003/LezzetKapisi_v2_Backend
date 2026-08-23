@@ -30,9 +30,12 @@ from services.business.repository import cekilis_repo as cr
 from services.business.schemas import (
     CekilisCreate,
     CekilisDogrulaOut,
+    CekilisIptalOut,
+    CekilisIptalRequest,
     CekilisKatilRequest,
     CekilisNearbyOut,
     CekilisOut,
+    CekilisSimdiCekOut,
     KatilResponse,
     KuponKullanRequest,
     KuponOut,
@@ -44,6 +47,15 @@ logger = logging.getLogger("business")
 # CHECKIN_LIMITI'nden AYRI scope: aynı kullanıcı hem check-in hem çekilişe katılabilir,
 # biri diğerinin kotasını yemesin (businesses.py'deki desenin aynısı).
 CEKILIS_KATIL_LIMITI = rate_limit("cekilis_katil", limit=10, window_s=3600)
+
+# Erken çekiliş, tuşa basılır basılmaz DEĞİL bu kadar saniye SONRA yapılır.
+# Sebep kriptografik, keyfî değil: drand round'unun İÇERİĞİ ancak üretildiğinde bilinir
+# (shared/drand.py). "Şimdi çek" derken GEÇMİŞTEKİ bir round'a taahhüt etseydik değeri
+# zaten bilinebilir olurdu ve kanıt sahteye dönerdi. Bu yüzden gelecekteki bir round'a
+# taahhüt edip onu bekliyoruz. 90 sn: drand ana zincirinin periyodu ~30 sn, üstüne
+# cekilis-worker'ın yoklama aralığı (CEKILIS_POLL_INTERVAL_S, varsayılan 30 sn) biniyor —
+# iki tarafa da bir periyot pay bırakır. Gerçek çekiliş ~90-120 sn içinde olur.
+ERKEN_CEKILIS_GECIKME_S = 90
 
 
 async def _menu_ozet(menu_id: UUID) -> dict | None:
@@ -254,6 +266,182 @@ async def katil_cekilis(
         raise HTTPException(status_code=409, detail="Bu çekilişe zaten katıldın.")
 
     return {"cekilis_id": cekilis_id, "mesafe_m": round(mesafe, 1), "katildi": True}
+
+
+# ---------------------------------------------------------------------------
+# İşletme kontrolü — iptal ve erken çekiliş
+#
+# İkisi de 3 segmentli yol (`/cekilisler/{id}/xxx`), yani yukarıdaki
+# `/cekilisler/{cekilis_id}` ile ÇAKIŞMAZ — `/katil` ve `/dogrula` ile aynı gerekçe.
+# ---------------------------------------------------------------------------
+async def _sahibi_olunan_cekilis(cekilis_id: UUID, user: CurrentUser) -> dict:
+    """İptal ve erken çekilişin ORTAK ön koşulları — ikisinde de birebir aynı olduğu
+    için tek yerde: çekiliş var mı, bu işletmenin mi, hâlâ katılıma açık mı.
+
+    Sahiplik 403 döner (skill'deki üç katmanlı yetki deseni: kimlik 401 · rol 403 ·
+    sahiplik 403) — 404 ile gizlemiyoruz, çünkü çekilişin varlığı zaten `feed` ve
+    `/cekilisler/{id}` uçlarından herkese açık; 404 dönmek bilgi saklamaz, yalnızca
+    işletmeye yanlış teşhis verirdi."""
+    row = await cr.get(get_pool(), cekilis_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Çekiliş bulunamadı.")
+    if str(row["business_id"]) != user.user_id:
+        raise HTTPException(status_code=403, detail="Yalnızca kendi çekilişini yönetebilirsin.")
+    if row["durum"] != "katilima_acik":
+        raise HTTPException(
+            status_code=409,
+            detail="Bu çekiliş zaten çekilmiş ya da iptal edilmiş.",
+        )
+    if row["katilim_bitis"] <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=409,
+            detail="Katılım penceresi kapandı; çekiliş birazdan otomatik yapılacak.",
+        )
+    return dict(row)
+
+
+@router.post("/cekilisler/{cekilis_id}/iptal", response_model=CekilisIptalOut)
+async def iptal_cekilis(
+    cekilis_id: UUID,
+    body: CekilisIptalRequest,
+    user: CurrentUser = Depends(require_role("business")),
+):
+    """Çekilişi iptal et — YALNIZCA katılım penceresi açıkken.
+
+    Katılım kapandıktan sonra iptal BİLEREK yasak: o noktada kullanıcılar sonucu
+    bekliyor ve çekiliş zaten zamanlayıcıda. "Katılımcı listesini görüp iptal etmek"
+    commit-reveal'in adalet iddiasını zedelerdi — pencere kapandıktan sonra tek çıkış
+    çekilişin yapılmasıdır.
+
+    Tohum AÇIKLANMAZ: çekilmemiş bir çekilişin tohumunu yayınlamak, açıklanmış ama hiç
+    kullanılmamış bir sır bırakırdı (`cek_cekilis`'teki katılımcısız iptalle aynı gerekçe)."""
+    row = await _sahibi_olunan_cekilis(cekilis_id, user)
+    pool = get_pool()
+
+    # Katılımcılar iptalden ÖNCE okunur — iptal sonrası da okunabilirdi (satırlar
+    # silinmiyor) ama bildirimin kime gideceğini işlemin kendisinden ayırmamak,
+    # ileride "iptalde katılımları temizle" denirse bu kodu sessizce bozmaz.
+    katilimcilar = await cr.participant_ids(pool, cekilis_id)
+
+    if not await cr.cancel_by_owner(pool, cekilis_id, UUID(user.user_id), body.sebep):
+        # Yarış durumu: yukarıdaki okumayla UPDATE arasında çekiliş çekildi/iptal edildi.
+        raise HTTPException(status_code=409, detail="Çekiliş bu sırada çekildi ya da iptal edildi.")
+
+    # --- Zamanlayıcıdan düş — best-effort ---------------------------------------
+    # `create_cekilis`teki ZADD'in aksine bu KRİTİK DEĞİL: ZREM başarısız olsa bile
+    # sistem kendini toparlar — worker vakti gelince /cek'i çağırır, uç `durum='iptal'`
+    # görüp 409 döner, worker 5xx olmadığı için üyeyi ZSET'ten siler. Yani en kötü
+    # ihtimalle bir turluk gereksiz istek olur, veri bozulmaz. Bu yüzden 503 dönmüyoruz:
+    # iptal DB'de çoktan gerçekleşti, kullanıcıya "olmadı" demek yanlış olurdu.
+    try:
+        await event_bus.get_queue().zrem(event_bus.CEKILIS_ZAMANLAYICI_KEY, str(cekilis_id))
+    except Exception as e:
+        logger.warning("iptal edilen cekilis zamanlayicidan silinemedi (worker temizler): %s", e)
+
+    # --- Katılana bildirim — best-effort (create_campaign deseni) -----------------
+    try:
+        for katilimci_id in katilimcilar:
+            await event_bus.publish(
+                event_bus.STREAM_PUSH,
+                {
+                    "type": event_bus.EVENT_PUSH_CEKILIS_IPTAL,
+                    "recipient_id": katilimci_id,
+                    "title": "Çekiliş iptal edildi",
+                    "body": f"{row['odul_adi']} çekilişi iptal edildi: {body.sebep}",
+                    "cekilis_id": str(cekilis_id),
+                    "business_id": str(row["business_id"]),
+                },
+            )
+    except Exception as e:
+        logger.warning("iptal bildirimi yayinlanamadi (cekilis yine de iptal): %s", e)
+
+    guncel = await cr.get(pool, cekilis_id)
+    return {
+        "cekilis_id": cekilis_id,
+        "durum": guncel["durum"],
+        "iptal_sebebi": guncel["iptal_sebebi"],
+        "iptal_edildi_at": guncel["iptal_edildi_at"],
+        "bildirilen_katilimci": len(katilimcilar),
+    }
+
+
+@router.post("/cekilisler/{cekilis_id}/simdi-cek", status_code=202,
+             response_model=CekilisSimdiCekOut)
+async def simdi_cek_cekilis(
+    cekilis_id: UUID,
+    user: CurrentUser = Depends(require_role("business")),
+):
+    """Çekilişi planlanandan ERKEN yap — 202: hemen değil, ~90 sn içinde.
+
+    Neden anında değil (cekilis.md §5.3): drand round'u açılışta `katilim_bitis`e göre
+    taahhüt edilmişti. Şimdi çekersek o round henüz üretilmemiş olur ve sistem sessizce
+    tohum-tek moduna düşerdi — kanıt katmanı kaybolurdu. Bunun yerine GELECEKTEKİ bir
+    round'a yeniden taahhüt edip onu bekliyoruz: içeriği hâlâ kimsenin bilemeyeceği bir
+    değer olduğu için öğütme koruması aynen korunur.
+
+    Çekilişin kendisi yeni bir mekanizmayla değil, MEVCUT zamanlayıcıyla yapılır:
+    ZSET skoru öne çekilir, `cekilis-worker` her zamanki gibi `/internal/.../cek`
+    ucunu çağırır. Erken çekiliş bu yüzden ~30 satır kod."""
+    row = await _sahibi_olunan_cekilis(cekilis_id, user)
+    pool = get_pool()
+
+    katilimcilar = await cr.participant_ids(pool, cekilis_id)
+    if not katilimcilar:
+        raise HTTPException(
+            status_code=409,
+            detail="Bu çekilişe kimse katılmadı. Erken çekmek yerine iptal edebilirsin.",
+        )
+
+    yeni_zaman = datetime.now(timezone.utc) + timedelta(seconds=ERKEN_CEKILIS_GECIKME_S)
+    if row["katilim_bitis"] <= yeni_zaman:
+        raise HTTPException(
+            status_code=409,
+            detail="Çekilişin zamanı zaten çok yakın; otomatik olarak yapılmasını bekle.",
+        )
+
+    # Yeni round GELECEK bir ana taahhüt edilir — `schedule_early` docstring'i bunun
+    # neden kanıtı bozmadığını anlatıyor. Best-effort: drand erişilemezse None kalır ve
+    # çekiliş tohum-tek modunda yapılır (açılıştaki davranışın aynısı).
+    yeni_round = None
+    try:
+        yeni_round = await drand.round_for_time(yeni_zaman.timestamp())
+    except Exception as e:
+        logger.warning("erken cekilis icin drand round hesaplanamadi: %s", e)
+
+    if not await cr.schedule_early(pool, cekilis_id, UUID(user.user_id), yeni_zaman, yeni_round):
+        raise HTTPException(status_code=409, detail="Çekiliş bu sırada çekildi ya da iptal edildi.")
+
+    # --- Zamanlayıcı skorunu öne çek — KRİTİK -----------------------------------
+    # Redis ZADD var olan üyenin skorunu ÜZERİNE YAZAR, yeni üye eklemez. Bu yazma
+    # başarısız olursa DB "erkene alındı" derken ZSET eski zamanı taşır: katılım erken
+    # kapanır ama çekiliş geç yapılır — açıklanamayan bir tutarsızlık. `create_cekilis`
+    # aynı durumda çekilişi iptal ediyordu; burada iptal AŞIRI olur (çekiliş geçerli),
+    # o yüzden telafi eylemi geri alma: eski zaman ve round geri yazılır, işletme 503
+    # alır ve tekrar dener.
+    try:
+        await event_bus.get_queue().zadd(
+            event_bus.CEKILIS_ZAMANLAYICI_KEY,
+            {str(cekilis_id): yeni_zaman.timestamp()},
+        )
+    except Exception as e:
+        logger.warning("erken cekilis zamanlayiciya yazilamadi, geri aliniyor: %s", e)
+        await cr.restore_schedule(pool, cekilis_id, row["katilim_bitis"], row["drand_round"])
+        raise HTTPException(
+            status_code=503, detail="Çekiliş zamanlayıcıya yazılamadı, tekrar dene.",
+        )
+
+    uyari = None
+    if len(katilimcilar) <= row["odul_adet"]:
+        uyari = (f"Katılımcı sayısı ({len(katilimcilar)}) ödül adedinden ({row['odul_adet']}) "
+                 f"az ya da ona eşit — katılan herkes kazanacak.")
+
+    return {
+        "cekilis_id": cekilis_id,
+        "cekilis_zamani": yeni_zaman,
+        "katilimci_sayisi": len(katilimcilar),
+        "odul_adet": row["odul_adet"],
+        "uyari": uyari,
+    }
 
 
 # ---------------------------------------------------------------------------

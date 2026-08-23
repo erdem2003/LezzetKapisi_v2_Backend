@@ -440,7 +440,13 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
     `boundingBox`) kaplama olarak çiziliyor — `BoxWithConstraints` ile piksel→dp ölçekleme.
   `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0.
 
-- **#51 İşletme Çekilişi — TASARLANDI, kodlanmadı** *(2026-08-23, tasarım: `cekilis.md`)*
+- **#51 İşletme Çekilişi — ✅ KODLANDI (dilim A·B·C·D)** *(2026-08-23, tasarım: `cekilis.md`)*
+  > Bu başlık bir süre "TASARLANDI, kodlanmadı" diyordu; kod (router, repo, worker, drand,
+  > 2+1 migration, 37 test) çoktan yazılmıştı. **Dilim D** (2026-08-23): işletme çekilişi
+  > **iptal edebiliyor** (yalnızca katılım penceresi açıkken, gerekçe zorunlu, katılana
+  > bildirim) ve **erken çektirebiliyor** (~90 sn sonra, drand round'u gelecekteki bir
+  > round'a yeniden taahhüt edilerek — kanıt katmanı korunur). Ayrıntı: `cekilis.md` §9
+  > "Dilim D notu". Tam suite **293 test yeşil**.
   İşletme kendi menüsünden bir ürünü N kişiye çekilişle verir ("5 kişiye kek"). Kazananlar
   **commit-reveal** ile kanıtlanabilir bir çekilişle seçilir; kupon masadaki QR (#47)
   okutularak kullanılır. **Hiç para akmaz** — işletme kendi ürününü pazarlama amacıyla verir.

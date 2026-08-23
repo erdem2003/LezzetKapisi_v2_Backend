@@ -443,6 +443,45 @@ class CekilisOut(BaseModel):
     # round taahhüt edilmiş olsa bile draw anında drand'a erişilemezse False kalır.
     drand_round: int | None = None
     drand_kullanildi: bool = False
+    # --- İptal / erken çekiliş kaydı ------------------------------------------
+    # iptal_sebebi yalnızca İŞLETME iptal ettiyse dolu; sistem yolundan iptalde
+    # (zamanlayıcı yazılamadı / kimse katılmadı) NULL kalır — ayrım kasıtlı.
+    # erken_cekildi: çekiliş planlanan `katilim_bitis`ten önce, işletmenin isteğiyle
+    # yapıldı mı. drand_kullanildi'dan AYRI tutulur; ikisi farklı olguyu anlatır.
+    iptal_sebebi: str | None = None
+    iptal_edildi_at: datetime | None = None
+    erken_cekildi: bool = False
+
+
+class CekilisIptalRequest(BaseModel):
+    """Çekilişi iptal et. Gerekçe ZORUNLU: katılan herkese bildirim gidiyor, bildirimin
+    açıklaması olmadan kullanıcı ne olduğunu anlayamaz."""
+
+    sebep: str = Field(min_length=3, max_length=500)
+
+
+class CekilisIptalOut(BaseModel):
+    cekilis_id: UUID
+    durum: str
+    iptal_sebebi: str | None = None
+    iptal_edildi_at: datetime | None = None
+    # Kaç katılımcıya bildirim yayınlandı — işletme kimin etkilendiğini görsün.
+    bildirilen_katilimci: int = 0
+
+
+class CekilisSimdiCekOut(BaseModel):
+    """Erken çekiliş yanıtı — 202: çekiliş HENÜZ yapılmadı, zamanlayıcıya alındı.
+
+    Anında çekmiyoruz çünkü drand kanıt katmanı gelecekteki bir round'un içeriğini
+    bekler (cekilis.md §5.3); `cekilis_zamani` o round'un üretileceği andır."""
+
+    cekilis_id: UUID
+    cekilis_zamani: datetime
+    katilimci_sayisi: int
+    odul_adet: int
+    # Katılımcı sayısı ödül adedinden azsa herkes kazanır — engellemiyoruz (işletmenin
+    # kararı) ama sessiz de geçmiyoruz.
+    uyari: str | None = None
 
 
 class CekilisNearbyOut(CekilisOut):
