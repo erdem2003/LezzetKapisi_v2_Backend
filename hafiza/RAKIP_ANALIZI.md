@@ -52,7 +52,7 @@ skill'ler eski atıfları çözebilsin.
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#45`.
 
-**Son güncelleme:** 2026-08-22
+**Son güncelleme:** 2026-08-23
 
 ---
 
@@ -151,6 +151,13 @@ skill'ler eski atıfları çözebilsin.
 | **#43** | Birleşik OpenAPI (gateway) | D7 | 🟢 | ✅ |
 | **#44** | Idempotency-Key (yazma yolu) | D8 | 🟢 | ✅ |
 | **#45** | Yedekleme / geri yükleme | D9 | 🟢 | ✅ |
+| **#51** | İşletme çekilişi (commit-reveal + drand, QR kupon, iptal/erken çekiliş) | — | 🟡 | ✅ |
+
+> **#51 notu (2026-08-23):** bu satır panoya bir süre HİÇ eklenmemişti; özellik kodda
+> tamamen vardı (11 uç, worker, drand, 3 migration, 37 test) ama pano onu bilmiyordu.
+> Tasarım ve dilim dökümü `cekilis.md`'de. **Para akmaz** — işletme kendi ürününü
+> pazarlama amacıyla verir, bu yüzden §5'teki "sipariş/ödeme yapılmayacak" kararını
+> ihlal etmez.
 
 ### ⛔ Yapılmayacaklar
 
@@ -197,8 +204,19 @@ jürinin soracağı ilk soruya cevap üretir.
 **En ucuz beş madde (🟢, yarım gün civarı):** #8 · #4 · #22 · #26 · #31
 
 **Mimariyi ispatlayanlar** (yeni stream/worker ekleyerek *"iş türü başına ayrı stream"* kuralının
-işlediğini gösterenler): **#13** (`stream:push`) · **#18** (`stream:account_deleted`) ·
-**#20** (`stream:view`) · **#24** (`stream:price_index`)
+işlediğini gösterenler): **#13** (`stream:push`) · **#18** (`stream:account_deleted`)
+
+> ⚠️ **Düzeltme (2026-08-23):** bu satır bir süre **#20** (`stream:view`) ve **#24**
+> (`stream:price_index`) stream'lerini de sayıyordu. **İkisi de kodda yok** — planlanmışlar
+> ama uygulanırken ikisi de stream'siz çözülmüş: #20 toplulaştırılmış tabloyla (`business_view_stats`),
+> #24 senkron yazımla. Kodda gerçekten var olan altı stream: `stream:mail` · `stream:star` ·
+> `stream:price` · `stream:comment` · `stream:push` · `stream:account_deleted`
+> (`shared/event_bus.py`). Jüri bu satırdaki bir stream'i kodda arayıp bulamazsa dokümanın
+> tamamının güvenilirliği sarsılır; bu yüzden iddia daraltıldı.
+>
+> #51 çekilişi de burada **sayılmaz**: bilerek yeni stream açmadı, `STREAM_PUSH` üzerinden
+> event türü olarak akıyor (`cekilis.md` §9 "Dilim B notu"). Zamanlayıcısı stream değil
+> Redis ZSET (`cekilis:zamanlayici`).
 
 ---
 

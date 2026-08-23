@@ -9,8 +9,13 @@
 
 ## 1. Şu an neredeyiz (snapshot)
 
-**Backend:** **8 servis + gateway + 4 worker**, **89 endpoint** (16'sı internal → 73'ü dışa açık),
-**135 test yeşil**. Yazılmamış servis kalmadı.
+**Backend:** **8 servis + gateway + 6 worker**, **146 route** (22'si internal → 124'ü dışa açık),
+**293 test yeşil**, **35 migration**. Yazılmamış servis kalmadı.
+
+> Sayılar 2026-08-23'te KODDAN yeniden sayıldı. Önceki değerler (4 worker / 89 uç / 135 test)
+> aylar önce doğruydu ve güncellenmemişti; README de 246 test / 3 worker / 16 migration diyordu.
+> Üçü de aynı turda düzeltildi — bir jüri README'deki sayıyı kodda doğrulayamazsa dokümanın
+> tamamının güvenilirliği sarsılır, bu proje dokümanla övündüğü için bedeli daha ağır.
 **Mobil:** 84 Kotlin dosyası, Compose + MVVM + Retrofit, Firebase tamamen temizlenmiş.
 İkisi de git altında; `./gradlew compileDebugKotlin` yeşil.
 **Puan:** mimari tasarım **8/10** · teslim edilebilirlik **7/10**
@@ -30,6 +35,27 @@
 > deseninin aynısı). Migration YOK (sütunlar zaten vardı). Ayrıntı: `faz3.md` §#35.
 > Test paketi: **278 test yeşil** (3 yeni kampanya testi dâhil).
 
+> **Son tur (2026-08-23, ikinci):** **#51 dilim D** — çekiliş artık **iptal edilebiliyor**
+> (yalnız katılım penceresi açıkken, gerekçe zorunlu, katılana `EVENT_PUSH_CEKILIS_IPTAL`,
+> ZSET'ten ZREM) ve **erken çektirilebiliyor** (`/simdi-cek` → drand round'u GELECEKTEKİ bir
+> round'a yeniden taahhüt + ZSET skoru öne çekilir → çekilişi mevcut worker ~90 sn içinde
+> yapar, **kanıt katmanı korunur**). Yeni migration `20260823180000_cekilis_iptal.sql`
+> (`iptal_sebebi`, `iptal_edildi_at`, `erken_cekildi`). **KVKK boşluğu kapatıldı:** hesap
+> silinince `cekilis_katilimlar` + `cekilis_kuponlar` da siliniyordu — `delete_business_data`
+> onlara hiç dokunmuyordu. **293 test yeşil** (15 yeni).
+>
+> Aynı turda kapatılan iki gizli hata: **push-worker ve cekilis-worker** ne CI imaj
+> matrisinde ne `deploy/k8s/40-workers.yaml`'daydı — GKE'ye çıkılsa bildirimler ve
+> çekilişler **sessizce** çalışmazdı (hata bile vermezdi: iş kuyrukta/ZSET'te birikir,
+> kimse tüketmez).
+>
+> **Mobil:** "Menüyü kameraya tut" ekranı canlı kamera (CameraX `ImageAnalysis`)
+> mimarisinden **tek atışa** döndürüldü ("Menüden yemek bul": fotoğraf çek **ya da**
+> galeriden seç → OCR bir kez → sonuç **donar**). Kök neden: `ImageAnalysis` kareleri
+> ~640×480 geliyordu (basılı menü yazısı bu çözünürlükte güvenilir okunmuyor) ve sonuç
+> listesi 1.2 sn'de bir değişiyordu. Backend **hiç değişmedi** — `menu/match` zaten
+> görüntüyü değil, cihazda okunan METNİ alıyor. `assembleDebug` 0 hata + BUILD SUCCESSFUL.
+
 ### 1.1 ✅ Tamamlanmış
 
 | Parça | Durum |
@@ -42,7 +68,7 @@
 | **Menu Service** | CRUD, yıldız, fiyat/performans, yorum, curated |
 | **Media Service** | GCS upload + eski foto silme |
 | **NLP (BERT)** + **YOLO** | ikisi de `ready=200`, modeller yükleniyor |
-| **3 Worker** | Rating · NLP · Mail — `XREADGROUP` + `XAUTOCLAIM` + `XACK`, izole consumer group'lar |
+| **6 Worker** | Rating · NLP · Mail · Account · Push (stream tüketiciler) + Çekiliş (ZSET yoklayıcı, istisna) — `XREADGROUP` + `XAUTOCLAIM` + `XACK`, izole consumer group'lar |
 | **A1 — Git** | Backend + mobil versiyon kontrolü altında. Sırlar ve 473 MB model ağırlığı repo dışında. |
 | **E1 — API Gateway (NGINX)** | `:8080` tek kapı. Tek regex 7 internal ucu kapatır; varsayılan kapalı (`location /` → 404). Rate-limit: auth 1r/s, genel 10r/s. **Mobil buna geçti, telefonda doğrulandı.** |
 | **C1 — Internal token** | `shared/internal_auth.py`. 7 uç korundu, 5 çağıran güncellendi. `compare_digest` (timing attack) + fail-closed. |
@@ -52,7 +78,7 @@
 | **C4 — Refresh rotation** | Her yenilemede refresh token değişir; harcanmış token tekrar gelirse tüm oturumlar kapanır. `/auth/logout-all`. refresh JWT'sine **`jti`** eklendi (yoksa rotasyon kendi yeni token'ını iptal ederdi). `logout` **siler**, rotasyon **işaretler**. |
 | **D1 — Tekrarları ortaklaştır** | `shared/db.py` → `Database` sınıfı; dört servisin `db.py`'si 61 → **14 satır**. 55 çağrı yeri hiç değişmedi. `services/business/deps.py` silindi. Net **-297/+37 satır**. |
 | **F1 — Dockerfile** | 7 servis + 3 worker, multi-stage + non-root `appuser`. Build bağlamı proje **kökü**. AI imajlarında torch **CPU indeksinden**, HF taban modeli build sırasında indirilip `HF_HUB_OFFLINE=1`. **Konteyner 3 gizli hata yakaladı** (Anaconda host'ta maskeliyormuş): auth'ta `redis`, menu'de `httpx` eksik; worker'lar fastapi çekiyordu → `shared/internal_token.py` ayrıldı. |
-| **CHATBOT** | LangGraph + RAG + **30 tool** · salt okunur `chatbot_ro` (INSERT/UPDATE/DELETE yetkisi Postgres seviyesinde yok, canlı doğrulandı). Akış: `rag_check → model ⇄ tools → response_generator`. v1'in 49 tool'unun tamamının yeteneği 30 tool'da. v2'ye özel: `get_nearby_businesses` (PostGIS), `get_businesses_by_district`, `get_business_labels`, `get_businesses_by_category`. `/chatbot/send_prompt` + `/chatbot/transcribe` (Whisper). **+37 test.** |
+| **CHATBOT** | LangGraph + RAG + **33 tool** · salt okunur `chatbot_ro` (INSERT/UPDATE/DELETE yetkisi Postgres seviyesinde yok, canlı doğrulandı). Akış: `rag_check → model ⇄ tools → response_generator`. v1'in 49 tool'unun tamamının yeteneği 30 tool'da karşılandı; #14 ile 3 kişiselleştirme tool'u eklenip 33'e çıktı. v2'ye özel: `get_nearby_businesses` (PostGIS), `get_businesses_by_district`, `get_business_labels`, `get_businesses_by_category`. `/chatbot/send_prompt` + `/chatbot/transcribe` (Whisper). **+37 test.** |
 
 | **F2 — Compose doğrulaması** (2026-08-22) | **16 konteyner healthy.** Tek kapı 200 · servis portları 8001–8005 host'a kapalı · dışarıdan internal 404 · tokensiz 401 · `/geo/cities` 81 il · hız sınırı 6 istek sonra 503 · LAN IP'den 200. Gerçek bellek **~1,9 GB** (Docker VM 5,5 GB). |
 | **F3 — Çalıştırma profilleri** (2026-08-22) | Ağır servisler `profiles:` ile ayrıldı: `ai` (nlp + nlp-worker + food-classification) ve `chatbot`. `docker compose up -d` yalnız çekirdeği kaldırır (~410 MB). Her servise `mem_limit` (tavan, rezervasyon değil). |

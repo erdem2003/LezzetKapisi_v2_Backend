@@ -6,7 +6,7 @@
 > (Tek istisna **#8** — tamamı mobilde olduğu için Faz 0 sürerken paralel yapılabilir.)
 >
 > **Devir:** `backend-mikroservis` + `backend-dilim`; backend+mobil birlikte ise `uctan-uca-ozellik`.
-> **Durum:** 8/8 ele alındı — 1 ✅ + 7 🔄 (cihaz doğrulaması bekliyor) · **Son güncelleme:** 2026-08-21
+> **Durum:** **8/8 ✅** (cihaz doğrulaması yapıldı) · **Son güncelleme:** 2026-08-23
 
 
 > **Durum işaretleri (2026-08-21 güncellemesi):**

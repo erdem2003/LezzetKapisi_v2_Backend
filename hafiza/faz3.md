@@ -11,7 +11,7 @@
 >
 > **Devir:** `backend-mikroservis` + `backend-dilim`; #14 için `yapay-zeka` + `ai-katmani`;
 > backend+mobil birlikte ise `uctan-uca-ozellik`.
-> **Durum:** 0/16 · **Tahmini süre:** ~20+ gün (tamamı) · **Son güncelleme:** 2026-08-21
+> **Durum:** **16/16 ✅** · **Son güncelleme:** 2026-08-23
 
 ---
 

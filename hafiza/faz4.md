@@ -8,7 +8,7 @@
 >
 > **Devir:** `dagitim-devops` + `k8s-dagitim` (#39, #41) · `yapay-zeka` + `model-olcum` (#38) ·
 > `yuk-testi` skill'i (#40) · `backend-mikroservis` + `backend-dilim` (#42, #43, #44, #45).
-> **Durum:** 0/8 · **Tahmini süre:** ~4–5 gün · **Son güncelleme:** 2026-08-21
+> **Durum:** **6/8 ✅** · açık: **#38** BERT ölçümü (⬜ hiç başlanmadı, rapor bloklayıcı) · **#41** Prometheus+Grafana (⏸) · **Son güncelleme:** 2026-08-23
 
 ---
 

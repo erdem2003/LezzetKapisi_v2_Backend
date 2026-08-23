@@ -8,7 +8,7 @@
 > *Dağıtılamayan bir projeye özellik eklemek, özellik eklemek değildir.*
 >
 > **Devir:** `dagitim-devops` ajanı + `k8s-dagitim` skill'i (#F3 hariç — o senin cihaz testin).
-> **Durum:** 2 ✅ · 3 🔄 (doğrulama kullanıcıda) · 1 ⬜ (#F3 = senin cihaz testin) · **Son güncelleme:** 2026-08-21
+> **Durum:** **5/6 ✅** · 1 🔄 (#F6 GKE — manifest'ler yazıldı, hiçbir kümeye uygulanmadı) · **Son güncelleme:** 2026-08-23
 
 ---
 

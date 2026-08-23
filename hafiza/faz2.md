@@ -10,7 +10,7 @@
 >
 > **Devir:** `backend-mikroservis` + `backend-dilim`; yapay zekâ maddeleri (#15 · #17 · #26 · #28)
 > `yapay-zeka` + `ai-katmani`; backend+mobil birlikte ise `uctan-uca-ozellik`.
-> **Durum:** 7/7 aktif madde ele alındı — hepsi 🔄 (cihaz doğrulaması bekliyor) · (+4 ⏸) · **Son güncelleme:** 2026-08-21
+> **Durum:** **7/7 aktif madde ✅** (+4 ⏸: #28 · #31 · #33 · #30) · Faz 2.5 **5/5 ✅** · **Son güncelleme:** 2026-08-23
 
 
 > **Durum işaretleri (2026-08-21 güncellemesi):**

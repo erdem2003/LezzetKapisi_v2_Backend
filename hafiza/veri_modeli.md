@@ -442,6 +442,97 @@ yoğun" demek için gün/saat şart.
 Düzenleme `classified = false` + `labels = NULL` yapıyor: metin değişti, eski etiketler
 artık yanlış. Router ardından `stream:comment`'e yeniden iş bırakıyor.
 
+#### #51 — İşletme çekilişi (4 tablo, hepsi `business_db`'de)
+
+**Neden `business_db` ve neden yeni bir servis/DB değil:** kupon kullanımı **tek
+transaction**'da üç şey yapıyor — QR imzasını doğrula, PostGIS ile mesafe ölç
+(`businesses.location`), kuponu işaretle. Üçü de bu veritabanında. Ayrı bir servis, bunu
+kullanıcının yüzüne bakan senkron bir işlemde iç HTTP çağrısına çevirirdi. Ayrıca çekiliş
+**promosyon verisidir** (kampanya ile aynı cinsten), mali kayıt değil — hiç para akmıyor,
+o yüzden yasal saklama zorunluluğu da yok; işletme silinince CASCADE ile gitmesi doğru.
+Tam gerekçe: `cekilis.md` §1–§2.
+
+```sql
+CREATE TABLE cekilisler (
+    cekilis_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    business_id          UUID NOT NULL REFERENCES businesses(business_id) ON DELETE CASCADE,
+    menu_id              UUID NOT NULL,           -- menu_db'de; cross-DB FK YOK (ev kuralı)
+    odul_adi             TEXT NOT NULL,           -- SNAPSHOT: işletme ürün adını değiştirebilir
+    odul_adet            INT  NOT NULL CHECK (odul_adet > 0),
+    durum                TEXT NOT NULL DEFAULT 'katilima_acik'
+                         CHECK (durum IN ('katilima_acik','cekildi','iptal')),
+    taahhut              CHAR(64) NOT NULL,       -- sha256(seed), katılım açılmadan ÖNCE yayınlanır
+    seed_aciklandi       CHAR(64),                -- çekilişten SONRA dolar
+    katilim_baslangic    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    katilim_bitis        TIMESTAMPTZ NOT NULL,
+    kupon_gecerlilik_gun INT NOT NULL CHECK (> 0),-- DONMUŞ (ayar değişse de bu satır sabit)
+    katilim_yaricap_m    INT NOT NULL CHECK (> 0),-- DONMUŞ
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    drand_round          BIGINT,                  -- taahhüt anında rezerve edilen round
+    drand_kullanildi     BOOLEAN NOT NULL DEFAULT false,
+    iptal_sebebi         TEXT,                    -- yalnız İŞLETME iptal ettiyse dolu
+    iptal_edildi_at      TIMESTAMPTZ,
+    erken_cekildi        BOOLEAN NOT NULL DEFAULT false,
+    CHECK (katilim_bitis > katilim_baslangic)
+);
+CREATE INDEX idx_cekilisler_business ON cekilisler (business_id, created_at DESC);
+CREATE INDEX idx_cekilisler_feed     ON cekilisler (durum, katilim_bitis);
+
+-- Tohum AYRI tabloda: `SELECT *` ile sızmasın. Erişim tek fonksiyondan (`get_seed`).
+CREATE TABLE cekilis_gizli (
+    cekilis_id UUID PRIMARY KEY REFERENCES cekilisler(cekilis_id) ON DELETE CASCADE,
+    seed       BYTEA NOT NULL
+);
+
+CREATE TABLE cekilis_katilimlar (
+    cekilis_id UUID NOT NULL REFERENCES cekilisler(cekilis_id) ON DELETE CASCADE,
+    user_id    UUID NOT NULL,
+    mesafe_m   DOUBLE PRECISION NOT NULL CHECK (mesafe_m >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cekilis_id, user_id)      -- tek katılım garantisi ŞEMADA
+);
+
+CREATE TABLE cekilis_kuponlar (
+    kupon_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cekilis_id        UUID NOT NULL REFERENCES cekilisler(cekilis_id) ON DELETE CASCADE,
+    user_id           UUID NOT NULL,
+    durum             TEXT NOT NULL DEFAULT 'olusturuldu'
+                      CHECK (durum IN ('olusturuldu','kullanildi','suresi_doldu')),
+    gecerli_bitis     TIMESTAMPTZ NOT NULL,      -- DONMUŞ
+    kullanildi_at     TIMESTAMPTZ,
+    kullanim_mesafe_m DOUBLE PRECISION,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (cekilis_id, user_id)
+);
+CREATE INDEX idx_cekilis_kuponlar_user ON cekilis_kuponlar (user_id, durum);
+```
+
+**Bilinen ölü değer:** `cekilis_kuponlar.durum = 'suresi_doldu'` **hiçbir kod tarafından
+yazılmıyor**; süre dolumu okuma anında `gecerli_bitis < now()` ile anlaşılıyor. CHECK'te
+duruyor ama kullanılmıyor — kaldırılmadı çünkü ileride bir temizlik işi yazılırsa yeri hazır.
+
+**`UNIQUE (cekilis_id, user_id)`'ın KVKK sonucu:** kullanıcı hesabını silince kuponu
+anonimleştirmek **imkânsız** (aynı çekilişten kazanmış iki silinen kullanıcı aynı anonim
+kimliğe düşer, kısıt ihlal olur) → kupon **siliniyor**. Ayrıntı `cekilis.md` §KVKK.
+
+#### #51 — mevcut tablolara eklenen promosyon bayrakları
+
+```sql
+ALTER TABLE check_ins         ADD COLUMN promosyon          BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE business_stars    ADD COLUMN promosyon_ziyareti BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE business_comments ADD COLUMN promosyon_ziyareti BOOLEAN NOT NULL DEFAULT false;
+```
+
+**Neden:** işletmeye "kullanıcıya bedava ürün verme" aracı veriyoruz; kazanan minnet
+duygusuyla yüksek puan verir. Kupon kullanımıyla açılan check-in `promosyon = true`
+işaretlenir; o pencerede yazılan puan/yorum `promosyon_ziyareti = true` alır ve
+`recompute_stats` bunları **hem `average_star` hem `average_star_verified`** hesabından
+dışlar. Yorum **görünür kalır**, puan hiçbir ortalamayı etkilemez.
+
+**Damga kalıcı değil:** bayrak yalnız kuponun açtığı 24 saatlik ziyaret penceresine ait.
+Kullanıcı üç hafta sonra parasını verip yediği yemek için normal check-in yapıp temiz
+yorum yazabilir (`ON CONFLICT ... = EXCLUDED.promosyon_ziyareti` — yapışkan değil).
+
 ### menu_db
 ```sql
 CREATE TABLE food_categories (

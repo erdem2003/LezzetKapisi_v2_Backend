@@ -106,7 +106,7 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | **Menu** | 8005 | 26 | Yemek CRUD, yıldız, **fiyat/performans**, yorum, **zam takibi · fiyat endeksi · haftalık F/P şampiyonları · fotoğrafla arama** | `menu_db` |
 | **User** | 8006 | 9 | Kullanıcı profili, **favoriler** | `user_db` |
 | **NLP** | 8007 | 1 | Türkçe BERT çok-etiketli yorum sınıflandırma | — |
-| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 30 tool, **yorum özeti üretimi** | *(salt okunur)* |
+| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 33 tool, **yorum özeti üretimi** | *(salt okunur)* |
 
 <sub>* Geliştirme portları. Konteynerde hepsi **8000** dinler; dışarı açılan tek port gateway'inkidir.</sub>
 
@@ -161,7 +161,7 @@ graph LR
 Oynak sayaçlar (ortalama, yorum sayısı, tıklama) ayrı tabloda tutulur — profil
 satırı sık güncellenmez, cache'i boşuna düşmez.
 
-16 migration dosyası, `-- migrate:up` / `-- migrate:down` blokları ile
+35 migration dosyası, `-- migrate:up` / `-- migrate:down` blokları ile
 (**dbmate** formatı; ORM yok, tüm sorgular ham SQL + `asyncpg`).
 
 ---
@@ -348,7 +348,7 @@ LangGraph tabanlı agent. Kendi veritabanı yoktur; `menu_db` ve `business_db`'y
 ```mermaid
 graph LR
     S(["Soru"]) --> RAG["rag_check<br/>Chroma'dan ilgili belgeler"]
-    RAG --> MODEL["model<br/>gpt-4o-mini + 30 tool"]
+    RAG --> MODEL["model<br/>gpt-4o-mini + 33 tool"]
     MODEL -->|tool istedi| TOOLS["tools<br/>SQL çalıştır"]
     TOOLS --> MODEL
     MODEL -->|tool istemedi| RESP["response_generator<br/>doğal Türkçe"]
@@ -369,7 +369,7 @@ Tek bir sayı bu ikisini ayıramaz. Çözüm: belgeler modele **bağlam** olarak
 verilir, kararı model verir — uygulama sorusunu bağlamdan cevaplar, veri
 sorusunda tool çağırır.
 
-**30 tool**, üç grupta: yemek (14) · işletme (12) · konum (4).
+**33 tool**, üç grupta: yemek · işletme · konum (kişiselleştirme tool’ları #14 ile eklendi).
 v1'de 49 tool vardı; varyantlar (`_by_business`, `_by_category`) parametreye
 çevrildi — aynı yetenekler, daha küçük prompt.
 
@@ -418,7 +418,7 @@ Bu komut sırasıyla:
 1. **postgres** (PostGIS) + **redis-cache** + **redis-queue** açar; ilk açılışta
    `auth_db`, `user_db`, `business_db`, `menu_db` ve salt okunur `chatbot_ro` oluşur,
 2. **migrate** (dbmate) işini çalıştırıp dört veritabanının şemasını uygular ve çıkar,
-3. **çekirdek 5 servis + 3 worker**'ı başlatır,
+3. **çekirdek 5 servis + 5 worker**'ı başlatır (nlp-worker `ai` profilinde),
 4. **gateway**'i açar → `http://localhost:8080`.
 
 #### Yapay zekâ servisleri — profille gelir
@@ -433,7 +433,7 @@ docker compose --profile ai --profile chatbot up -d      # hepsi (16 konteyner, 
 
 | Profil | Neyi çalıştırır | Hangi özellik buna bağlı |
 |--------|------------------|--------------------------|
-| *(yok)* | gateway · auth · user · business · menu · media · 3 worker | giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme |
+| *(yok)* | gateway · auth · user · business · menu · media · 5 worker | giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme |
 | `ai` | nlp · nlp-worker · food-classification | yorum etiketleri · etiket trendi · fotoğrafla arama · menü kategori önerisi |
 | `chatbot` | chatbot | Chef sekmesi · sesli yorum · yorum özeti |
 
@@ -512,7 +512,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**246 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
+**293 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
 geliştirme verisine dokunmaz (DSN'in `_test_db` ile bittiğini doğrulayan bir
 güvenlik kilidi vardır).
 
@@ -524,7 +524,7 @@ güvenlik kilidi vardır).
 | `test_internal_token.py` | internal uçların korunması |
 | `test_rating_idempotency.py` | aynı event iki kez → değer bozulmuyor |
 | `test_dlq.py` | retry, DLQ'ya taşıma (gerçek Redis'e karşı) |
-| `test_chatbot_tools.py` · `test_chatbot_api.py` | 30 tool, uç sözleşmesi (OpenAI'siz) |
+| `test_chatbot_tools.py` · `test_chatbot_api.py` | 33 tool, uç sözleşmesi (OpenAI'siz) |
 | `test_faz1_guven.py` | zengin profil + `open_now`, yorum oyu, moderasyon, hesap bazlı hız sınırı (429), işletme paneli 403, yerinde-yazıldı rozeti |
 | `test_faz2_urun.py` | zam takibi ve fiyat endeksi, F/P şampiyon cache'inin olayla tazelenmesi, favoriler, KVKK silme (503 + idempotentlik + anonimleştirme) |
 
@@ -542,7 +542,7 @@ güvenlik kilidi vardır).
 │   ├── media/          GCS
 │   ├── nlp/            Türkçe BERT
 │   ├── yolo_food_classification/
-│   └── chatbot/        LangGraph + RAG + 30 tool
+│   └── chatbot/        LangGraph + RAG + 33 tool
 │       ├── tools/      food · business · geo
 │       ├── rag/        belgeler + Chroma kurulumu
 │       └── repository/ salt okunur SQL
@@ -556,13 +556,17 @@ güvenlik kilidi vardır).
 ├── scripts/
 │   ├── dlq.py          DLQ inceleme aracı
 │   └── openapi.py      OpenAPI şemalarını dosyaya döker (#F5)
-└── tests/              246 test
+└── tests/              293 test
 ```
 
 Her servisin kendi `requirements.txt` ve `Dockerfile`'ı vardır — NLP'nin torch'u
 gateway'in imajına bulaşmaz.
 
-Her serviste katmanlar: `router → deps(JWT) → service → repository(ham SQL) → PostgreSQL`
+Her serviste katmanlar: `router → deps(JWT) → repository(ham SQL) → PostgreSQL`
+
+> Bu satır bir süre araya bir `service` katmanı yazıyordu — **öyle bir katman yok**.
+> Router doğrudan repository çağırıyor; iş mantığı ya router'da ya worker'da.
+> Ara katman eklemek, tek istemcili bu projede taşınacak bir dosya daha demekti.
 
 ---
 
@@ -593,5 +597,5 @@ Her serviste katmanlar: `router → deps(JWT) → service → repository(ham SQL
 | Zamanlı işler | 2 cronjob, **5 dakikada bir tüm koleksiyonu tara** | Redis Streams, event-driven |
 | Cache | yok | Redis (cache-aside + event invalidation) |
 | Konum | yalnızca il (plaka) | PostGIS — yakınlık sorguları, mesafe |
-| Mimari | 7 FastAPI + **ortak** Firestore | 8 servis + gateway + 3 worker, bağımsız DB |
+| Mimari | 7 FastAPI + **ortak** Firestore | 8 servis + gateway + 6 worker, bağımsız DB |
 | Adresler | kod içinde sabit IP | K8s Service DNS + env |
