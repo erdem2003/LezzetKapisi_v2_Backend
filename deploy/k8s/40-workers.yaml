@@ -1,5 +1,5 @@
 # =============================================================================
-# #F6 — 4 worker: Rating · NLP · Mail · Account
+# #F6 — 6 worker: Rating · NLP · Mail · Account · Push · Çekiliş
 # =============================================================================
 # SERVİSLERDEN FARKI: bunların Service'i YOKTUR. HTTP sunmazlar; kuyruktan iş
 # çekerler. Bu yüzden probe'ları da HTTP değildir — canlılık, sürecin ayakta
@@ -10,8 +10,20 @@
 #   nlp     → stream:comment                 (cg-nlp)
 #   mail    → stream:mail                    (cg-mail)
 #   account → stream:account_deleted         (cg-account)
+#   push    → stream:push                    (cg-push)
 # Consumer Group sayesinde replika sayısı artınca aynı türden iş PAYLAŞILIR;
 # başka türden iş asla alınmaz.
+#
+# ⚠️ ÇEKİLİŞ WORKER'I İSTİSNA: stream tüketmez. `cekilis:zamanlayici` ZSET'ini
+# periyodik yoklar (tetikleyen olay zamanın kendisi) ve süresi geçmiş çekilişler
+# için business'ın internal `/cek` ucunu POST eder. Gerekçesi `hafiza/cekilis.md`
+# §6.3'te; Consumer Group semantiği ona uygulanmaz, o yüzden replika kuralı da farklı
+# (aşağıdaki bloktaki nota bakın).
+#
+# ⚠️ BU DOSYA BİR SÜRE 4 WORKER TANIMLIYORDU. push-worker (#13) ve cekilis-worker (#51)
+# kodda vardı ama manifest setine hiç eklenmemişti — kümeye çıkılsaydı bildirimler ve
+# çekilişler SESSİZCE çalışmazdı (hata da vermezdi: iş kuyrukta/ZSET'te birikir, kimse
+# tüketmez). 2026-08-23'te eklendi.
 #
 # ÖLÇEKLENME: replikayı artırmak güvenlidir — işler idempotent (yeniden hesap /
 # `classified=false` koşulu) ve teslim at-least-once. Kuyruk derinliğine göre
@@ -96,6 +108,77 @@ spec:
           envFrom:
             - configMapRef: {name: lezzet-config}
             - secretRef: {name: lezzet-secret}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
+---
+# #13 — Push Worker. stream:push → FCM.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: push-worker, namespace: lezzet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: push-worker}}
+  template:
+    metadata: {labels: {app: push-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: push-worker
+          image: lezzet-push-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          env:
+            # Yol docker-compose ile AYNI (/secrets/fcm.json) — bu bilinçliydi:
+            # kod iki ortamda da aynı dosyayı arar, değişmez.
+            - name: FCM_CREDENTIALS_FILE
+              value: /secrets/fcm.json
+          volumeMounts:
+            - {name: fcm, mountPath: /secrets, readOnly: true}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
+      volumes:
+        # optional: true — Secret yoksa pod YİNE AYAĞA KALKAR ve worker "kuru mod"a
+        # düşer (bildirimi gönderir gibi yapıp loglar). Bu, projenin "kapalı bir
+        # özellik dürüsttür, sessizce veri kaybeden bir özellik değildir" ilkesiyle
+        # aynı yönde: Firebase projesi olmadan da tüm akış (event → worker → jeton)
+        # uçtan uca denenebilir, ama log'da uyarı görünür.
+        #
+        # Secret şöyle oluşturulur (dosya repoya KONMAZ):
+        #   kubectl -n lezzet create secret generic lezzet-fcm \
+        #     --from-file=fcm.json=/yerel/yol/firebase-adminsdk.json
+        - name: fcm
+          secret: {secretName: lezzet-fcm, optional: true}
+---
+# #51 — Çekiliş Worker (zamanlayıcı). Stream DEĞİL, ZSET yoklar.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cekilis-worker, namespace: lezzet}
+spec:
+  # ⚠️ REPLIKA 1 OLMALI ve HPA'ya BAĞLANMAMALI. Kardeşlerinden farkı burada:
+  # onlar Consumer Group ile işi paylaşır (replika artınca hızlanır), bu worker
+  # ZSET yokluyor — iki replika aynı çekilişi aynı anda görür ve ikisi de /cek
+  # POST eder. Veri bozulmaz (`mark_drawn`ın `WHERE durum='katilima_acik'` koşulu
+  # ikinciyi 409'a düşürür) ama iş tamamen boşadır. Çekiliş zamana bağlı, hacme
+  # değil: ölçeklenecek bir yük yok.
+  replicas: 1
+  selector: {matchLabels: {app: cekilis-worker}}
+  template:
+    metadata: {labels: {app: cekilis-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: cekilis-worker
+          image: lezzet-cekilis-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          # CEKILIS_POLL_INTERVAL_S verilmezse worker 30 sn varsayılanını kullanır.
+          # Erken çekiliş (`/simdi-cek`) çekilişi ~90 sn ileriye yazar; yoklama
+          # aralığını 90 sn'nin ÜSTÜNE çıkarmak o özelliği hissedilir biçimde
+          # geciktirir.
           resources:
             requests: {cpu: "50m", memory: "128Mi"}
             limits: {memory: "256Mi"}

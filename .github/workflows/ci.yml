@@ -103,7 +103,7 @@ jobs:
         run: python -m scripts.openapi --birlesik --ozet
 
   images:
-    name: İmajlar (10 servis + worker)
+    name: İmajlar (8 servis + 6 worker)
     runs-on: ubuntu-latest
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -124,6 +124,11 @@ jobs:
           - { ad: nlp-worker,     dockerfile: workers/nlp_worker/Dockerfile }
           - { ad: mail-worker,    dockerfile: workers/mail_worker/Dockerfile }
           - { ad: account-worker, dockerfile: workers/account_worker/Dockerfile }
+          # ⚠️ Bu ikisi bir süre matriste YOKTU (kodda vardı, derlenmiyordu). #39'un
+          # varlık sebebi "derlenmeyen imaj her push'ta kırmızı yansın"dı; iki imaj
+          # bunun dışında kalınca vaat kısmen boştu. 2026-08-23'te eklendi.
+          - { ad: push-worker,    dockerfile: workers/push_worker/Dockerfile }
+          - { ad: cekilis-worker, dockerfile: workers/cekilis_worker/Dockerfile }
 
     steps:
       - uses: actions/checkout@v4
