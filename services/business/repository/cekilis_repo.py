@@ -174,6 +174,41 @@ async def participant_ids(db: DB, cekilis_id: UUID) -> list[str]:
     return [r["uid"] for r in rows]
 
 
+async def my_participations(db: DB, user_id: UUID, limit: int, offset: int) -> list[asyncpg.Record]:
+    """Kullanıcının KATILDIĞI çekilişler — biten/devam eden hepsi, en yeni önce.
+
+    Bu uç olmadan kaybeden kullanıcının deneyimi şuydu: katıldığı çekiliş çekilir
+    çekilmez `feed`ten düşüyordu (`durum='katilima_acik'` filtresi) ve geriye hiçbir iz
+    kalmıyordu — sonucu göremiyor, `dogrula` ekranına ulaşamıyordu. Kanıtlanabilir
+    adaleti en çok görmek isteyecek kişi (kaybeden) kanıta erişemiyordu.
+
+    `kazandi` kupon satırının VARLIĞINDAN türetiliyor, ayrı bir bayrak tutulmuyor:
+    kupon zaten yalnızca kazananlara açılıyor (`create_coupons`), tek doğruluk kaynağı o.
+    Kupon silinirse (KVKK) satır da düşer — tutarlı.
+
+    Üç tablo da `business_db`'de, cross-DB JOIN yok."""
+    return await db.fetch(
+        """
+        SELECT c.cekilis_id, c.business_id, c.odul_adi, c.odul_adet, c.durum,
+               c.taahhut, c.seed_aciklandi, c.katilim_bitis, c.erken_cekildi,
+               c.iptal_sebebi, c.drand_round, c.drand_kullanildi,
+               b.business_name, b.profile_photo,
+               k.created_at AS katilim_at,
+               (kup.kupon_id IS NOT NULL) AS kazandi,
+               kup.kupon_id, kup.durum AS kupon_durum, kup.gecerli_bitis
+          FROM cekilis_katilimlar k
+          JOIN cekilisler c USING (cekilis_id)
+          JOIN businesses b ON b.business_id = c.business_id
+          LEFT JOIN cekilis_kuponlar kup
+                 ON kup.cekilis_id = c.cekilis_id AND kup.user_id = k.user_id
+         WHERE k.user_id = $1
+         ORDER BY k.created_at DESC
+         LIMIT $2 OFFSET $3
+        """,
+        user_id, limit, offset,
+    )
+
+
 async def mark_drawn(db: DB, cekilis_id: UUID, seed_hex: str) -> bool:
     """Çekilişi 'cekildi' işaretler + tohumu açıklar. Yalnızca HÂLÂ 'katilima_acik' olan
     satırı günceller — tekrar çekilmeyi SQL seviyesinde engeller (yarış durumuna karşı

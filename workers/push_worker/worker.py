@@ -25,6 +25,7 @@ from shared.consumer import StreamConsumer
 from shared.event_bus import (
     EVENT_PUSH_CAMPAIGN,
     EVENT_PUSH_CEKILIS_IPTAL,
+    EVENT_PUSH_CEKILIS_SONUC,
     EVENT_PUSH_CEKILIS_KAZANDIN,
     EVENT_PUSH_CEKILIS_YENI,
     EVENT_PUSH_COMMENT_REPLY,
@@ -74,6 +75,10 @@ SABLONLAR = {
     EVENT_PUSH_CEKILIS_IPTAL: (
         "Çekiliş iptal edildi",
         "Katıldığın bir çekiliş işletme tarafından iptal edildi.",
+    ),
+    EVENT_PUSH_CEKILIS_SONUC: (
+        "Çekiliş sonuçlandı",
+        "Katıldığın çekiliş yapıldı. Sonucu ve adalet kanıtını görebilirsin.",
     ),
 }
 

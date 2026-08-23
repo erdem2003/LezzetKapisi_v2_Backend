@@ -484,6 +484,38 @@ class CekilisSimdiCekOut(BaseModel):
     uyari: str | None = None
 
 
+class KatildigimCekilisOut(BaseModel):
+    """Kullanıcının katıldığı bir çekiliş — "Katıldıklarım" ekranı.
+
+    `CekilisOut`tan TÜRETİLMEDİ, ayrı bir şema: bu ekranın sorusu "bu çekiliş nedir"
+    değil **"ben ne oldum"**. Taşıdığı alanlar da o soruya göre seçildi (`kazandi`,
+    `kupon_durum`, `katilim_at`) ve taşımadıkları kasıtlı (`menu_id`, `katilim_yaricap_m`,
+    `kupon_gecerlilik_gun` — kullanıcının katıldıktan sonra işine yaramıyor)."""
+
+    cekilis_id: UUID
+    business_id: UUID
+    business_name: str | None = None
+    profile_photo: str | None = None
+    odul_adi: str
+    odul_adet: int
+    durum: str
+    katilim_bitis: datetime
+    katilim_at: datetime
+    # Sonuç: çekiliş yapılmadıysa False — ekran bunu "kaybettin" değil "bekliyor"
+    # diye gösterir, ayrımı `durum` alanından yapar.
+    kazandi: bool = False
+    kupon_id: UUID | None = None
+    kupon_durum: str | None = None
+    gecerli_bitis: datetime | None = None
+    # Adalet kanıtına giden yol — kaybeden kullanıcı için bu ekranın asıl sebebi.
+    taahhut: str
+    seed_aciklandi: str | None = None
+    drand_round: int | None = None
+    drand_kullanildi: bool = False
+    erken_cekildi: bool = False
+    iptal_sebebi: str | None = None
+
+
 class CekilisNearbyOut(CekilisOut):
     """Yakınımdaki çekilişler — CekilisOut + kullanıcıya UZAKLIK (metre)."""
 

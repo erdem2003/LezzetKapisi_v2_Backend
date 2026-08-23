@@ -36,6 +36,7 @@ from services.business.schemas import (
     CekilisNearbyOut,
     CekilisOut,
     CekilisSimdiCekOut,
+    KatildigimCekilisOut,
     KatilResponse,
     KuponKullanRequest,
     KuponOut,
@@ -209,6 +210,25 @@ async def my_cekilisler(
 async def kuponlarim(user: CurrentUser = Depends(get_current_user)):
     """Kullanıcının TÜM kuponları (aktif/kullanılmış/süresi dolmuş) — mobil "Kuponlarım" ekranı."""
     rows = await cr.my_coupons(get_pool(), UUID(user.user_id))
+    return [dict(r) for r in rows]
+
+
+@router.get("/cekilisler/katildiklarim", response_model=list[KatildigimCekilisOut])
+async def katildiklarim(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Kullanıcının katıldığı çekilişler — biten/devam eden hepsi.
+
+    `kuponlarim`dan farkı: o YALNIZCA kazanılanları gösterir. Kaybeden kullanıcı için
+    katıldığı çekiliş, çekildiği anda `feed`ten düşüp izsiz kayboluyordu. Bu uç o izi
+    geri veriyor ve — asıl önemlisi — `taahhut`/`seed_aciklandi` taşıdığı için kaybeden
+    kişiyi **adalet kanıtına** ulaştırıyor (cekilis.md §5.1, §10).
+
+    `/cekilisler/{cekilis_id}`ten ÖNCE tanımlı olmak zorunda: FastAPI rotaları tanımlanma
+    sırasına göre eşler, sonra gelseydi "katildiklarim" bir UUID sanılıp 422 dönerdi."""
+    rows = await cr.my_participations(get_pool(), UUID(user.user_id), limit, offset)
     return [dict(r) for r in rows]
 
 
@@ -510,9 +530,16 @@ async def cek_cekilis(cekilis_id: UUID):
     gecerli_bitis = datetime.now(timezone.utc) + timedelta(days=row["kupon_gecerlilik_gun"])
     await cr.create_coupons(pool, cekilis_id, kazananlar, gecerli_bitis)
 
-    # "Kazandın" bildirimi — best-effort: kuponlar zaten oluştu, bildirim gitmese de
+    # Sonuç bildirimleri — best-effort: kuponlar zaten oluştu, bildirim gitmese de
     # kupon "Kuponlarım" ekranında görünür (create_campaign deseninin aynısı).
+    #
+    # KATILAN HERKESE gidiyor, yalnız kazanana değil. Bu ürünsel bir karar: çekilen
+    # çekiliş `feed`ten düştüğü için, bildirim olmadan kaybeden kişi katıldığı çekilişin
+    # sonucunu HİÇ öğrenemiyordu. Platformun farklılaştığı iddia "kanıtlanabilir adalet"
+    # ise, kanıtı görmesi gereken kişi tam da kaybedendir — bildirim onu oraya götürür
+    # ("Katıldıklarım" → doğrulama ekranı).
     try:
+        kazanan_kumesi = set(kazananlar)
         for kazanan_id in kazananlar:
             await event_bus.publish(
                 event_bus.STREAM_PUSH,
@@ -525,8 +552,24 @@ async def cek_cekilis(cekilis_id: UUID):
                     "cekilis_id": str(cekilis_id),
                 },
             )
+        for katilimci_id in katilimcilar:
+            if katilimci_id in kazanan_kumesi:
+                continue
+            await event_bus.publish(
+                event_bus.STREAM_PUSH,
+                {
+                    "type": event_bus.EVENT_PUSH_CEKILIS_SONUC,
+                    "recipient_id": katilimci_id,
+                    "title": "Çekiliş sonuçlandı",
+                    # Metin bilerek "kaybettin" demiyor: aynı bildirim kanıta giden
+                    # kapı, kötü haberin kendisi değil.
+                    "body": f"{row['odul_adi']} çekilişi yapıldı. "
+                            f"Sonucu ve adalet kanıtını görebilirsin.",
+                    "cekilis_id": str(cekilis_id),
+                },
+            )
     except Exception as e:
-        logger.warning("kazanma bildirimi yayinlanamadi (kuponlar yine de olustu): %s", e)
+        logger.warning("cekilis sonuc bildirimi yayinlanamadi (kuponlar yine de olustu): %s", e)
 
     return {"durum": "cekildi", "kazananlar": kazananlar}
 

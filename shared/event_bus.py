@@ -86,6 +86,11 @@ EVENT_PUSH_CEKILIS_KAZANDIN = "push.cekilis_kazandin"  # kazanana: kupon hazır
 # bir tür: kullanıcı katıldığı bir çekilişin sessizce kaybolmasıyla karşılaşmamalı —
 # iptal ancak katılım penceresi açıkken mümkün olduğundan alıcı kümesi hep küçüktür.
 EVENT_PUSH_CEKILIS_IPTAL = "push.cekilis_iptal"        # katılana: çekiliş iptal edildi
+# Kazanamayana: çekiliş sonuçlandı. AYRI bir tür olmasının sebebi ürünsel: bu bildirim
+# olmadan kaybeden kullanıcı katıldığı çekilişin ne olduğunu HİÇ öğrenemiyordu (çekilen
+# çekiliş akıştan düşüyor). Platformun farklılaştığı iddia "kanıtlanabilir adalet" ise,
+# kanıtı görmesi gereken kişi tam da kaybedendir — bildirim onu oraya götürür.
+EVENT_PUSH_CEKILIS_SONUC = "push.cekilis_sonuc"        # kazanamayana: çekiliş sonuçlandı
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.
