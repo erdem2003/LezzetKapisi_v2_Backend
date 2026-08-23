@@ -365,6 +365,30 @@ aynı yüzle. Getiri kendini sınırlıyor.
 
 | **D — ✅ TAMAMLANDI (2026-08-23)** | **İptal + erken çekiliş.** Migration `20260823180000_cekilis_iptal.sql` (`iptal_sebebi`, `iptal_edildi_at`, `erken_cekildi`) · `cancel_by_owner` / `schedule_early` / `restore_schedule` · iki uç (`POST /cekilisler/{id}/iptal`, `POST /cekilisler/{id}/simdi-cek`) · `EVENT_PUSH_CEKILIS_IPTAL` · KVKK boşluğu kapatıldı · 15 test (`test_cekilis_iptal.py`, tam suite **293/293** yeşil) | İşletmenin çekilişi geri alması ya da öne çekmesi için hiçbir yol yoktu; ikisi de gerçek ihtiyaç. Zor kısım kod değil, **kanıtın korunması** — bkz. aşağıdaki not |
 
+### Dilim D — mobil (2026-08-23)
+
+Figma'da üç gerçek alternatif üretildi (`rule.md` KURAL 1) ve kullanıcı **B — Bilgi yoğun**'u
+seçti (node `100:2`, dosya `4Xgb6kXcquwIrhgyHZtjUB`, işletme satırı).
+
+**Neden B kazandı:** bu iki eylem de **geri alınamaz** — iptal katılana bildirim gönderir,
+erken çekiliş kazananı belirler. A (kartta satır içi bağlantılar) ve C (alt sayfa) kararın
+dayandığı veriyi taşıyacak yere sahip değildi. B, eylemleri çıplak düğme olarak değil
+**3'lü sayaç şeridi (katılımcı / ödül / kalan süre) + adalet kanıtı kartı (taahhüt +
+rezerve edilen drand round'u) + açıklamalı eylem kartları** olarak sunuyor.
+
+**Yeni ekran ayrı tutuldu:** `CEKILIS_YONETIM` ≠ `CEKILIS_ISLETME_DETAY`. İkincisi çekiliş
+BİTTİKTEN sonra kazananları gösteriyor, birincisi çekiliş HÂLÂ AÇIKKEN müdahale ediyor —
+çekilişin iki farklı evresi tek yüzeyde çakıştırılmadı. `Çekilişlerim` listesinde kart
+tıklaması `durum`a göre dallanıyor.
+
+Ekran iki uçtan besleniyor: `GET /cekilisler/{id}` (ödül, durum, taahhüt, drand round) ve
+`GET /cekilisler/{id}/dogrula` (katılımcı **sayısı** — detay ucu bunu döndürmüyor). İkinci
+çağrı başarısız olursa ekran yine açılır, yalnızca sayaç 0 görünür.
+
+Eylem kartları `durum != 'katilima_acik'` ya da pencere kapalıysa **hiç çizilmez** —
+backend zaten 409 döndürüyor, ekran kullanıcıyı boşuna hataya göndermiyor.
+`assembleDebug`: 0 hata + BUILD SUCCESSFUL.
+
 ### Dilim D notu — erken çekiliş kanıtı nasıl korundu
 
 Naif çözüm ("`/cek` ucunu hemen çağır") **kanıt katmanını sessizce düşürürdü.**
