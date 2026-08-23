@@ -60,6 +60,9 @@ ilgili aralık · büyük araştırmayı subagent'a yaptır · ana konuşmaya ko
 - **Merkez pano:** `hafiza/RAKIP_ANALIZI.md` — durum panosu, faz haritası, rakip matrisi, kapsam dışı kararlar
 - **Durum ve mimari kararlar:** `hafiza/DURUM.md` — şu an neredeyiz, tamamlananlar, verilmiş kararlar
 - **Madde ayrıntıları:** `hafiza/faz0.md` – `faz4.md` — ne, neden, nasıl, bitti sayılma ölçütü
+- **#51 İşletme Çekilişi tasarımı:** `hafiza/cekilis.md` — tasarlandı, **kodlanmadı**;
+  business-service genişletmesi (yeni servis DEĞİL), commit-reveal ile kanıtlanabilir çekiliş,
+  QR ile kupon kullanımı, promosyon puanının ortalamadan dışlanması. **Para akmaz.**
   (`faz0` teslim edilebilirlik · `faz1` pazarlıksız çekirdek · `faz2` farklılaşma · `faz3` parite · `faz4` mühendislik vitrini)
 
 ## Önerilen Repo Yapısı

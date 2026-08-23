@@ -40,8 +40,11 @@ LEVEL_NONE, LEVEL_LOCATION, LEVEL_QR = 0, 1, 2
 # Tek sorgu kullansaydık: kullanıcı check-in yapar, bekleme süresi (5 dk) dolmadan
 # tekrar dokunur, (a) "aktif yok" der ve İKİNCİ BİR SATIR açılırdı — hem sayaç
 # şişerdi hem bekleme süresi her dokunuşta sıfırlanıp freni işlevsiz bırakırdı.
+# promosyon SÜTUNU (#51): bu check-in kupon kullanımıyla mı açıldı. Aktif ziyaret
+# okunurken zaten geliyor; upsert_star/add_comment bunu OKUYUP kendi satırlarına yazar
+# (aşağıda) — recompute_stats'in dışlayacağı damga buradan başlar.
 _ACTIVE_CHECKIN_SQL = """
-    SELECT check_in_id, level, created_at, usable_from, expires_at
+    SELECT check_in_id, level, created_at, usable_from, expires_at, promosyon
       FROM check_ins
      WHERE user_id = $1 AND business_id = $2
        AND now() >= usable_from AND now() < expires_at
@@ -50,7 +53,7 @@ _ACTIVE_CHECKIN_SQL = """
 """
 
 _OPEN_CHECKIN_SQL = """
-    SELECT check_in_id, level, created_at, usable_from, expires_at
+    SELECT check_in_id, level, created_at, usable_from, expires_at, promosyon
       FROM check_ins
      WHERE user_id = $1 AND business_id = $2
        AND now() < expires_at
@@ -251,25 +254,32 @@ async def upsert_star(db: DB, business_id: UUID, sender_id: UUID, star_value: fl
     değişirdi — bunu ne kullanıcıya ne jüriye açıklayabilirdik. Ayrıca "puanını
     düzeltirsen sesin kısılır" gibi ters bir teşvik doğardı.
 
+    #51 — promosyon_ziyareti YAPIŞKAN DEĞİL (verification_level'ın aksine): bu oyun
+    ŞU AN hangi ziyaretten geldiğini yansıtır. Kullanıcı üç hafta sonra GERÇEK bir
+    ziyaretle oyunu güncellerse damga kalkar — cekilis.md §4.3 "taint kalıcı değil".
+
     Dönen: eklenen/güncellenen satırın nihai kademesi (mobil anında rozet gösterebilsin)."""
     row = await db.fetchrow(
         """
         WITH ci AS (
-            SELECT check_in_id, level FROM check_ins
+            SELECT check_in_id, level, promosyon FROM check_ins
              WHERE user_id = $1 AND business_id = $2
                AND now() >= usable_from AND now() < expires_at
              ORDER BY level DESC, expires_at DESC LIMIT 1
         )
         INSERT INTO business_stars
-            (sender_id, business_id, star_value, verification_level, check_in_id)
+            (sender_id, business_id, star_value, verification_level, check_in_id,
+             promosyon_ziyareti)
         SELECT $1, $2, $3,
                COALESCE((SELECT level FROM ci), 0),
-               (SELECT check_in_id FROM ci)
+               (SELECT check_in_id FROM ci),
+               COALESCE((SELECT promosyon FROM ci), false)
         ON CONFLICT (sender_id, business_id) DO UPDATE SET
             star_value         = EXCLUDED.star_value,
             verification_level = GREATEST(business_stars.verification_level,
                                           EXCLUDED.verification_level),
             check_in_id        = COALESCE(business_stars.check_in_id, EXCLUDED.check_in_id),
+            promosyon_ziyareti = EXCLUDED.promosyon_ziyareti,
             updated_at         = now()
         RETURNING verification_level
         """,
@@ -314,7 +324,7 @@ async def add_comment(
             row = await conn.fetchrow(
                 f"""
                 WITH ci AS (
-                    SELECT check_in_id, level FROM check_ins
+                    SELECT check_in_id, level, promosyon FROM check_ins
                      WHERE user_id = $1 AND business_id = $2
                        AND now() >= usable_from AND now() < expires_at
                      ORDER BY level DESC, expires_at DESC LIMIT 1
@@ -330,7 +340,7 @@ async def add_comment(
                 )
                 INSERT INTO business_comments
                     (sender_id, business_id, comment, check_in_id, verification_level,
-                     verified_at_location, photo_urls)
+                     verified_at_location, photo_urls, promosyon_ziyareti)
                 SELECT $1, $2, $3,
                        (SELECT check_in_id FROM ci),
                        GREATEST(
@@ -338,7 +348,8 @@ async def add_comment(
                            CASE WHEN (SELECT ok FROM yakin) THEN 1 ELSE 0 END
                        ),
                        (SELECT check_in_id FROM ci) IS NOT NULL OR (SELECT ok FROM yakin),
-                       $7::text[]
+                       $7::text[],
+                       COALESCE((SELECT promosyon FROM ci), false)
                 RETURNING {_COMMENT_COLS}
                 """,
                 sender_id, business_id, comment, lat, lng, radius_m, photo_urls or [],
@@ -649,25 +660,29 @@ async def measure_distance(db: DB, business_id: UUID, lat: float, lng: float) ->
 async def create_check_in(
     db: DB, business_id: UUID, user_id: UUID, *,
     level: int, lat: float, lng: float, distance_m: float, accuracy_m: float | None,
-    window_hours: int, dwell_minutes: int,
+    window_hours: int, dwell_minutes: int, promosyon: bool = False,
 ) -> asyncpg.Record:
     """Yeni check-in satırı açar. Pencere sınırları SATIRDA dondurulur (migration notu).
 
     Çağırmadan önce `active_check_in` ile bakılır: aktif kayıt varken YENİ SATIR AÇILMAZ
     (bkz. ensure_check_in). Burada kısıt yok çünkü kullanıcı gelecek hafta gerçekten
-    tekrar gelebilir — UNIQUE(user_id, business_id) onu sonsuza dek engellerdi."""
+    tekrar gelebilir — UNIQUE(user_id, business_id) onu sonsuza dek engellerdi.
+
+    #51 — promosyon=True: bu check-in bir çekiliş kuponunun okutulmasıyla açıldı.
+    O PENCEREDE yazılan puan/yorum recompute_stats tarafından ortalamadan dışlanır
+    (aynı fonksiyon, aynı check-in mantığı — kupon kullanımı check-in'i TEKRAR YAZMAZ)."""
     return await db.fetchrow(
         """
         INSERT INTO check_ins
             (user_id, business_id, level, latitude, longitude, distance_m, accuracy_m,
-             usable_from, expires_at)
+             usable_from, expires_at, promosyon)
         VALUES ($1, $2, $3, $4, $5, $6, $7,
                 now() + make_interval(mins => $8),
-                now() + make_interval(hours => $9))
-        RETURNING check_in_id, level, created_at, usable_from, expires_at, distance_m
+                now() + make_interval(hours => $9), $10)
+        RETURNING check_in_id, level, created_at, usable_from, expires_at, distance_m, promosyon
         """,
         user_id, business_id, level, lat, lng, distance_m, accuracy_m,
-        dwell_minutes, window_hours,
+        dwell_minutes, window_hours, promosyon,
     )
 
 
@@ -737,7 +752,11 @@ async def recompute_stats(db: DB, business_id: UUID) -> None:
     DEĞİŞMEZ (tüm oylar): üstüne yazsaydık chatbot RAG'i, curated `top_rated` rafı ve
     #12 paneli sessizce başka bir sayı okumaya başlardı. Hangisinin GÖSTERİLECEĞİNE
     router karar verir (eşik kuralı). FILTER yalnız bir toplama koşuludur → recompute
-    tamamen idempotent kalır."""
+    tamamen idempotent kalır.
+
+    #51 — `WHERE NOT promosyon_ziyareti` KAYNAK SORGUYA girer, FILTER'a değil: bu satır
+    HİÇBİR ortalamaya katılmasın istiyoruz (ham VE doğrulanmış), tek bir koşula sayaçları
+    ELE VERMEK (chatbot RAG'i, top_rated, panel) yeter — bkz. cekilis.md §4.2."""
     await db.execute(
         """
         UPDATE business_stats bs SET
@@ -752,7 +771,8 @@ async def recompute_stats(db: DB, business_id: UUID) -> None:
                      COALESCE(sum(star_value), 0)                                AS tot,
                      count(*) FILTER (WHERE verification_level > 0)              AS cnt_v,
                      COALESCE(sum(star_value) FILTER (WHERE verification_level > 0), 0) AS tot_v
-                FROM business_stars WHERE business_id = $1) s
+                FROM business_stars
+               WHERE business_id = $1 AND NOT promosyon_ziyareti) s
         WHERE bs.business_id = $1
         """,
         business_id,

@@ -1,0 +1,4 @@
+# Çekiliş Worker bağımlılıkları — cekilis:zamanlayici ZSET'ini yoklar, işletme
+# servisinin internal /cek ucunu HTTP ile çağırır.
+redis==5.2.1       # ZSET (ZRANGEBYSCORE/ZREM) — kuyruk Redis'i
+httpx==0.28.1      # async HTTP istemci (testte ASGITransport ile de kullanılabilsin diye)

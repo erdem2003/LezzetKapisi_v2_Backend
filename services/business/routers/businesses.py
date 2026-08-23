@@ -817,6 +817,22 @@ async def create_check_in(
 
     pool = get_pool()
 
+    # QR varsa kademe 2. İmza SUNUCUDA doğrulanır ve b= alanı istenen işletmeyle
+    # eşleşmek zorunda — başkasının/rastgele QR'la buraya check-in yapılamasın.
+    #
+    # BİLEREK aktif-ziyaret kısayolundan (aşağıda) ÖNCE duruyor: sırayı tersine
+    # çevirirsek, zaten aktif bir ziyareti olan kullanıcı GEÇERSİZ bir QR ile bile
+    # "başarılı" yanıt alırdı — kısayol QR'ı hiç görmeden dönerdi. Bu tam olarak
+    # canlıda yakalanan hataydı: rastgele/bozuk QR "kabul ediliyor" gibi görünüyordu
+    # çünkü aslında hiç değerlendirilmiyordu.
+    level = br.LEVEL_LOCATION
+    if body.qr_payload:
+        cozum = qr_sign.parse_payload(body.qr_payload)
+        if cozum is None or cozum[0] != str(business_id) or not qr_sign.verify(*cozum):
+            raise HTTPException(status_code=403,
+                                detail="QR kodu bu işletmeye ait değil ya da geçersiz.")
+        level = br.LEVEL_QR
+
     # Aktif ziyaret varsa YENİ SATIR AÇMA, SÜREYİ UZATMA (idempotent).
     # Uzatsaydık evden 23. saatte tekrar dokunup sonsuza dek doğrulanmış kalmak mümkün
     # olurdu. Yeni satır için zaten yakınlık şartı var — evden gelen istek 409 alır.
@@ -840,16 +856,6 @@ async def create_check_in(
             status_code=409,
             detail=f"İşletmeye çok uzaktasın (~{int(mesafe)} m). Yaklaşıp tekrar dene.",
         )
-
-    # QR varsa kademe 2. İmza SUNUCUDA doğrulanır ve b= alanı istenen işletmeyle
-    # eşleşmek zorunda — başkasının QR'ıyla buraya check-in yapılamasın.
-    level = br.LEVEL_LOCATION
-    if body.qr_payload:
-        cozum = qr_sign.parse_payload(body.qr_payload)
-        if cozum is None or cozum[0] != str(business_id) or not qr_sign.verify(*cozum):
-            raise HTTPException(status_code=403,
-                                detail="QR kodu bu işletmeye ait değil ya da geçersiz.")
-        level = br.LEVEL_QR
 
     row = await br.create_check_in(
         pool, business_id, UUID(user.user_id),

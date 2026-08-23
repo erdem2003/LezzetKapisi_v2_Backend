@@ -14,6 +14,12 @@ class BusinessConfig(BaseConfig):
     # Business'a özel: kendi veritabanı (database-per-service)
     business_db_url = os.getenv("BUSINESS_DB_URL")
 
+    # #51 — çekiliş açılırken menu_id'nin bu işletmeye ait + aktif olduğunu doğrulamak
+    # için Menu servisinin internal ucu çağrılır (menu.py'deki business_service_url'in
+    # ters yönü). Menü business_db'de YOK (database-per-service) — cross-DB JOIN yerine
+    # internal HTTP.
+    menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
+
     # --- #46-#49 Kademeli güven ayarları ---
     # Hepsi env'den: bunlar SAHA ayarıdır, kod sabiti değil. Yarıçap şehir dokusuna
     # (İstanbul'da 150 m ≠ Konya'da 150 m), pencere kullanıcı alışkanlığına göre değişir.

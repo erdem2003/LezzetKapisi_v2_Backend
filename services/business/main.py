@@ -23,6 +23,7 @@ from shared import cache, event_bus
 from services.business import db
 from services.business.config import settings
 from services.business.routers.businesses import router as businesses_router
+from services.business.routers.cekilis import router as cekilis_router
 from services.business.routers.geo import router as geo_router
 
 
@@ -67,5 +68,8 @@ async def ready():
 
 # /business-api/* uçları (işletme CRUD; sonraki dilimlerde arama/nearby/yıldız/yorum)
 app.include_router(businesses_router)
+# /business-api/cekilisler/* uçları (#51 — işletme çekilişi, ayrı dosya: businesses.py
+# zaten 1300+ satır)
+app.include_router(cekilis_router)
 # /geo/* uçları (il + ilçe referansı — public)
 app.include_router(geo_router)

@@ -334,6 +334,44 @@ async def test_gecerli_qr_kademe_2_verir(business_client, auth_header, qr_sirri)
     assert resp.json()["level"] == 2
 
 
+async def test_aktif_ziyaret_varken_de_sahte_qr_reddedilir(
+    business_client, auth_header, qr_sirri
+):
+    """GERİLEME TESTİ — canlıda yakalanan hata: "rastgele QR kabul ediliyor".
+
+    Sebep sıralamaydı: aktif-ziyaret kısayolu (idempotentlik) QR doğrulamasından ÖNCE
+    çalışıyordu. Bir kez check-in yapmış kullanıcı sonrasında NE OKUTURSA OKUTSUN 200
+    alıyordu — QR hiç değerlendirilmiyordu. Kullanıcıya "kabul edildi" gibi görünüyordu.
+
+    Güvenlik açığı DEĞİLDİ (kademe 2'ye yükselmiyordu) ama sessizce yanlış geri
+    bildirim veriyordu: geçersiz kod ile geçerli kod aynı yanıtı üretiyordu.
+    """
+    bid, uid = uuid4(), uuid4()
+    await isletme_olustur(business_client, auth_header, bid)
+
+    # 1) Önce normal (konumlu) check-in → aktif ziyaret açılır.
+    ilk = await check_in_yap(business_client, auth_header, bid, uid)
+    assert ilk.status_code == 200, ilk.text
+    assert ilk.json()["level"] == 1
+
+    # 2) Aynı kullanıcı şimdi UYDURMA bir QR okutuyor. Aktif ziyareti var diye
+    #    geçilmemeli — geçersiz kod her durumda 403 olmalı.
+    sahte = await check_in_yap(
+        business_client, auth_header, bid, uid,
+        qr_payload=f"lezzetkapisi://checkin?b={bid}&sig={'0' * 64}",
+    )
+    assert sahte.status_code == 403, (
+        "aktif ziyaret varken sahte QR sessizce kabul edildi (kısayol QR'ı atlıyor)"
+    )
+
+    # 3) QR metni hiç ayrıştırılamıyorsa (rastgele bir karekod) da aynı sonuç.
+    alakasiz = await check_in_yap(
+        business_client, auth_header, bid, uid,
+        qr_payload="https://ornek.com/rastgele-bir-qr",
+    )
+    assert alakasiz.status_code == 403, "alakasız QR metni aktif ziyaret yüzünden kabul edildi"
+
+
 # ---------------------------------------------------------------------------
 # #48 — puanı doğrulamaya bağla
 # ---------------------------------------------------------------------------

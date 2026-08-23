@@ -39,6 +39,12 @@ STREAM_ACCOUNT_DELETED = "stream:account_deleted"
 # yeni bir iş türü eklemek yalnızca yeni bir stream + ~5 satırlık worker demek.
 STREAM_PUSH = "stream:push"
 
+# #51 — çekiliş zamanlayıcısının kullandığı Redis ZSET anahtarı (kuyruk Redis'inde,
+# stream DEĞİL). Skor = katilim_bitis epoch, üye = cekilis_id. Yazan taraf (router,
+# çekiliş açılırken ZADD) ile okuyan taraf (cekilis-worker, periyodik ZRANGEBYSCORE)
+# AYNI sabiti buradan alır — anahtar adı iki yerde ayrı ayrı yazılmasın (cekilis.md §6.3).
+CEKILIS_ZAMANLAYICI_KEY = "cekilis:zamanlayici"
+
 # --- Mail iş türleri (job type) ---
 # İKİ tür de kuyruğa girer; ikisini de Mail Worker gönderir. Auth servisi SMTP'ye
 # hiç dokunmaz (C2): SMTP ~2 sn sürüyordu ve DB transaction'ının içindeydi.
@@ -70,6 +76,12 @@ EVENT_PUSH_NEW_COMMENT = "push.new_comment"        # işletmeye: yeni yorum geld
 EVENT_PUSH_COMMENT_REPLY = "push.comment_reply"    # yorum sahibine: işletme cevap verdi
 EVENT_PUSH_LABELS_READY = "push.labels_ready"      # işletmeye: yorum etiketleri hazır
 EVENT_PUSH_CAMPAIGN = "push.campaign"              # #35 — ilgili kullanıcıya: yeni kampanya
+# #51 — çekiliş bildirimleri. AYRI bir STREAM_CEKILIS AÇILMADI: kampanyanın (#35) kanıtladığı
+# gibi bildirim teslimatı özellikten bağımsız, hep STREAM_PUSH + push-worker'dan geçer —
+# yeni bir feature için yeni bir bildirim-worker'ı açmak gereksiz servis çoğaltması olurdu
+# (RAKIP_ANALIZI.md §5'teki "Notification Service gereksiz" kararıyla aynı ruhta).
+EVENT_PUSH_CEKILIS_YENI = "push.cekilis_yeni"          # ilgili kullanıcıya: yeni çekiliş açıldı
+EVENT_PUSH_CEKILIS_KAZANDIN = "push.cekilis_kazandin"  # kazanana: kupon hazır
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

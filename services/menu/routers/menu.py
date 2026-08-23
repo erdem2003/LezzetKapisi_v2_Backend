@@ -616,6 +616,25 @@ async def internal_user_activity(user_id: UUID):
     return await menu_repo.user_activity(get_pool(), user_id)
 
 
+# ---------------------------------------------------------------------------
+# internal — #51: çekiliş açılırken Business servisi menu_id'yi doğrular
+# ---------------------------------------------------------------------------
+@router.get("/internal/menu/{menu_id}/ozet", dependencies=[Depends(require_internal_token)])
+async def internal_menu_ozet(menu_id: UUID):
+    """İÇ UÇ — Business servisi çağırır (curated'daki `internal/business-ids` deseninin
+    ters yönü). Çekiliş açan işletme gerçekten bu ürünün sahibi mi ve ürün hâlâ aktif mi
+    sorusunu yanıtlar; cross-DB JOIN yerine tek satırlık id taşınır."""
+    row = await menu_repo.get_menu_item(get_pool(), menu_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
+    return {
+        "menu_id": str(row["menu_id"]),
+        "business_id": str(row["business_id"]),
+        "food_name": row["food_name"],
+        "active": row["active"],
+    }
+
+
 @router.get("/internal/reports", dependencies=[Depends(require_internal_token)])
 async def internal_list_menu_reports(
     status: str = Query("pending", pattern="^(pending|reviewed|removed)$"),

@@ -24,6 +24,8 @@ import socket
 from shared.consumer import StreamConsumer
 from shared.event_bus import (
     EVENT_PUSH_CAMPAIGN,
+    EVENT_PUSH_CEKILIS_KAZANDIN,
+    EVENT_PUSH_CEKILIS_YENI,
     EVENT_PUSH_COMMENT_REPLY,
     EVENT_PUSH_LABELS_READY,
     EVENT_PUSH_NEW_COMMENT,
@@ -59,6 +61,14 @@ SABLONLAR = {
     EVENT_PUSH_CAMPAIGN: (
         "Yeni kampanya",
         "Değerlendirdiğin bir işletme kampanya açtı.",
+    ),
+    EVENT_PUSH_CEKILIS_YENI: (
+        "Yeni çekiliş",
+        "Değerlendirdiğin bir işletme çekiliş başlattı.",
+    ),
+    EVENT_PUSH_CEKILIS_KAZANDIN: (
+        "Kazandın!",
+        "Bir çekilişi kazandın, kuponun hazır.",
     ),
 }
 

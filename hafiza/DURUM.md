@@ -160,26 +160,313 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
 
 ## 3. Açık kalan kararlar
 
-- **Faz 3 mobil tasarım dili: B — BİLGİ YOĞUN** *(2026-08-22, kullanıcı seçimi)*
-  Kampanya akışında üç alternatif sunuldu, **B seçildi**: filtre çipleri, kompakt kartlar,
-  meta satırı (puan · mesafe), ilerleme çubuğu, aciliyette kırmızı.
+- **Faz 3 mobil tasarım dili: Bilgi Yoğun** *(2026-08-22, kullanıcı seçimi — 3 alternatiften "B" etiketliydi)*
+  Kampanya akışında üç alternatif sunuldu, bilgi yoğun düzen seçildi: filtre çipleri,
+  kompakt kartlar, meta satırı (puan · mesafe), ilerleme çubuğu, aciliyette kırmızı.
   Bu artık Faz 3'ün TÜM ekranları için tasarım dilidir — her ekranda yeniden 3 alternatif
   sunulmuyor; yalnızca düzen kararı gerçekten ayrışan yerlerde seçenek çıkarılır.
   Figma: `4Xgb6kXcquwIrhgyHZtjUB` sayfa `0:1` · Uygulama: `mobil-compose`
+  **Not (2026-08-22):** Figma çerçeve adlarında ve Compose kodunda "B" harfi/öneki
+  KULLANILMAZ — yalnızca seçim anındaki geçici etiketti. Çerçeveler düz İngilizce sayfa
+  adı taşır (`Login`, `Sign Up`, ...); kod tamamen İngilizce, yalnız ekran metinleri Türkçe.
 
-  **Faz 3'ün 8 ekranı B dilinde TASARLANDI** (12 çerçeve, hepsi Auto Layout'lu ve
+  **Faz 3'ün 8 ekranı bu dilde TASARLANDI** (12 çerçeve, hepsi Auto Layout'lu ve
   düzenlenebilir): kampanya akışı (A/B/C + boş durum) · koleksiyon liste + sıralı detay ·
   profil istatistik/rozet · diyet filtresi alt sayfası · soru-cevap · popüler saatler ·
   sıralama şeffaflığı · OCR menü kaplaması.
 
-  **UYGULAMANIN TÜM EKRANLARI B dilinde TASARLANDI** *(2026-08-22)* — aynı Figma
+  **UYGULAMANIN TÜM EKRANLARI bu dilde TASARLANDI** *(2026-08-22)* — aynı Figma
   dosyasında **34 yeni çerçeve**, dosya toplamı **46**. Satırlar (canvas y):
   `1600` kimlik akışı 8 · `2900` kullanıcı tarafı 8 · `4600` işletme tarafı 10 ·
   `6100` boş/yükleniyor/hata durumları 8. Her satırın üstünde ETIKET metni var.
   Ekranlar `navigation/Routes.kt`'deki **24 rotanın tamamını** karşılar (işletme
   kişiselleştirme sihirbazı 3 çerçeveye, chatbot kullanıcı/işletme görünümüne ayrıldı).
   Metinler ekran kodundaki gerçek Türkçe dizelerden alındı, uydurulmadı.
-  Sıradaki: Compose uygulaması (`mobil-compose` + `ekran-dilimi`), ekran ekran.
+  **Compose uygulaması — 1. dalga BİTTİ** *(2026-08-22, sonradan İngilizce isimlere geçirildi)*:
+  `ui/component/DesignSystem.kt` (ortak parçalar: `AppCard` · `Tag` · `LabeledTextField` ·
+  `PrimaryButton` · `SecondaryButton` · `IconBox`) + **giriş (Login) · kayıt (Sign Up) ·
+  doğrulama (Email Verification)** ekranları yeniden giydirildi. Figma çerçeve adları da
+  düz İngilizce'ye çevrildi (`Login`, `Sign Up`, `Email Verification`, `Gate (loading + error)`,
+  `User Onboarding`, `Business Onboarding 1/2/3 of 3`).
+  `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0, `^w: ` = 0.
+  Uygulama sırasında **Figma iki yerde düzeltildi** (çerçeve tek doğruluk kaynağı):
+  uydurma güven şeridi (340 işletme · 12,4B değerlendirme) kaldırıldı — o sayıyı üreten uç yok;
+  şifre kuralı `min_length=6` ile, kod süresi `CODE_TTL_MIN=10` ile hizalandı.
+  **2. dalga BİTTİ** *(2026-08-22)*: `DesignSystem.kt`'ye `DropdownChip` (şehir/sıralama
+  seçici — Discover, Search'te üç yerde tekrarlanan aynı kod tek bileşene indirildi) ve
+  `EmptyState` (ikon + başlık + açıklama + isteğe bağlı aksiyon) eklendi. **Keşfet**
+  (`DiscoveryHome.kt`) · **Ara** (`SearchScreen.kt`, `SearchContent`) · **Yakınımdaki**
+  (`BusinessNearbyScreen.kt`) yeniden giydirildi; paylaşılan satır bileşeni `BusinessRow`
+  (`DiscoveryFeed.kt`) `AppCard` + mevcut `AcikKapaliRozeti` (açık/kapalı rozeti) kullanacak
+  şekilde güncellendi. `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0, `^w: ` = 0.
+
+  **Önemli mimari not:** `DiscoveryHome` hem kullanıcı hem işletme ana sayfasında (`USER_FEED`
+  ve `BUSINESS_FEED`), `SearchContent` hem kullanıcı hem işletme arama sekmesinde
+  (`USER_SEARCH` ve `BUSINESS_SEARCH`), `BusinessNearbyScreen` her iki rolde de aynı
+  "Yakınımdaki" akışında **BİREBİR PAYLAŞILAN** composable'lar — kod tekrarı yok. Bu yüzden
+  bu dalga aslında "İşletme ana sayfa" ve "İşletme ara"yı da kapsıyor; ayrıca bir iş
+  gerekmiyor. `ui/screen/DiscoveryFeed.kt`'deki `DiscoveryFeed()` composable'ı ve
+  `UserFeedScreen.kt` **ölü koddur** (NavGraph'ta hiçbir rotaya bağlı değil) — dokunulmadı.
+
+  **Figma düzeltildi:** "Kullanici ana sayfa · Kesfet" çerçevesindeki arama kutusu, kategori
+  çipleri ve "Fotoğrafla ara" aksiyon kartı **kaldırıldı** — gerçek `DiscoveryHome`'da
+  bunların hiçbiri yok (arama kendi sekmesinde yaşıyor, `HomeViewModel`'de query/sonuç alanı
+  hiç yok). Tek satır kalan "Yakınımdaki işletmeler" banner'ıyla değiştirildi. Çerçeve
+  `Discover` olarak, "Ara · user_search" → `Search`, "Yakinimdaki · business_nearby" →
+  `Nearby` olarak yeniden adlandırıldı.
+
+  **3. dalga BİTTİ** *(2026-08-22)*: en büyük iki dosya yeniden giydirildi —
+  **İşletme sayfası** (`BusinessPageScreen.kt`, 1033→~1000 satır) ve **Menü detay**
+  (`MenuDetailScreen.kt`, 1069 satır). Yeni ortak bileşen eklenmedi; bunun yerine bu iki
+  dosyanın kendi yerel `Surface(tonalElevation=...)` kartları `AppCard`/`Tag`'e taşındı
+  (menü kartı, puan verme kartı, konum kartı, yorum kartı, etiket dağılımı kartı, istatistik
+  kartı, ürün bilgisi kartı, fiyat/performans etiketi, kategori çipi). `MenuDetailScreen.kt`'nin
+  kendi **private** `SectionCard`'ı — tarihsel not: `SeksiyonKarti` (`FazBilesenleri.kt`)
+  aslında BUNUN public ikizi olarak yazılmıştı çünkü bu private'tı — artık `AppCard`'a
+  delege ediyor; imza değişmedi, 7 çağıran nokta dokunulmadan çalıştı. Domain bileşenlerine
+  (`IsletmeBilgiKarti`, `YorumOzetiKarti`, `CheckInKarti`, `GuvenliPuanBasligi`,
+  `AcikKapaliRozeti`, `YorumEtkilesimSatiri`, `IsletmeCevabiKutusu`, `YorumGuvenRozeti`,
+  `ZamRozeti`, `BolgeKarsilastirmaSatiri`) **dokunulmadı** — zaten hazır, yeniden yazmak
+  aynı işi iki yerde yapmak olurdu. Ayrıca iki dosyada 4 adet önceden var olan
+  (bu dalgayla ilgisiz) `Icons.Filled/Outlined.ArrowBack/TrendingUp` kullanımdan kaldırma
+  uyarısı AutoMirrored karşılıklarına çevrilerek düzeltildi — `^w: ` = 0 kuralı dosyaya
+  dokunulduğu an geçerli olur. `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0, `^w: ` = 0.
+
+  **Figma düzeltildi:** "İşletme sayfası" çerçevesindeki Sekmeler (Menü / Puanlar & Yorumlar /
+  **Soru & Cevap**) satırı kaldırıldı — gerçek ekran sekme değil TEK kaydırmalı liste, ve
+  Soru-Cevap özelliğinin ne backend ucu ne route'u var (Faz 3 madde #19, henüz yapılmadı).
+  Yerine gerçek koddaki `SectionTitle("Menü", "N ürün")`'e karşılık gelen başlık+rozet satırı
+  kondu. Çerçeveler İngilizce'ye çevrildi: `Business Detail`, `Menu Detail`.
+
+  **4. dalga BİTTİ** *(2026-08-22)*: işletme yönetim ekranları yeniden giydirildi —
+  **Menü yönetimi** (`BusinessMenuManageScreen.kt`) · **Yemek ekle/düzenle**
+  (`BusinessMenuFormScreens.kt`) · **Profil** (`ProfileScreen.kt` → `ProfileContent`, hem
+  kullanıcı hem işletme — bu yüzden 5. dalganın "kullanıcı profili" işi de bu dalgada
+  bitti) · **Profil düzenle** (`BusinessProfileEditScreen.kt`) · **İstatistikler**
+  (`BusinessStatsScreen.kt`) · **Masa QR** (`BusinessQrScreen.kt`).
+
+  `DesignSystem.kt`'ye eklendi: `PrimaryButton`/`SecondaryButton` artık isteğe bağlı `icon`
+  slotu ve `SecondaryButton` isteğe bağlı `contentColor` alıyor (Çıkış Yap'ın kırmızı tonu
+  için); `LabeledTextField` isteğe bağlı `minLines` aldı (çok satırlı Açıklama alanları için).
+
+  **Mimari düzeltme (önemli):** `FazBilesenleri.kt`'deki **`SeksiyonKarti`** — daha önce
+  kendi `Surface(tonalElevation=2dp)` çizimiydi, bilgi yoğun dilin hairline-border kart
+  diline hiç geçmemişti — artık `AppCard`'a delege ediyor (imza aynı, `shape` parametresi
+  artık etkisiz ama geriye uyumluluk için duruyor; hiçbir çağıran override etmiyordu, grep
+  ile doğrulandı). Bu TEK değişiklik üç dosyayı (`BusinessProfileEditScreen`,
+  `BusinessQrScreen`, `BusinessStatsScreen`) VE geriye dönük olarak `CheckInKarti`'yi
+  (Faz 3 #46/#47, wave 3'te `BusinessPageScreen` içinde kullanılıyor) otomatik düzeltti.
+  **Bir kenar-boşluğu regresyonu yakalandı ve düzeltildi:** ilk delegasyonda `AppCard`'a
+  margin geçirmeyi unuttum — `SeksiyonKarti` kullanan her kart ekran kenarına yapışırdı;
+  `Modifier.padding(horizontal=16.dp)` eklenerek düzeltildi, derleme hatası vermediği için
+  yalnız görsel kontrolle (Figma karşılaştırması değil, kod okuması) yakalandı.
+
+  Ayrıca iki dosyada (`FazBilesenleri.kt`, önceki turlarda dokunulmamış) 2 adet önceden var
+  olan `Icons.Outlined.TrendingUp/TrendingDown` kullanımdan kaldırma uyarısı AutoMirrored
+  karşılıklarına çevrildi. `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0, `^w: ` = 0.
+
+  **Figma'da üç düzeltme:**
+  1. **"Kullanici profili"** çerçevesindeki Seviye/rozet/istatistik blokları (Faz 3 #10/#34,
+     henüz kod yok) kaldırıldı; gövde tamamen gerçek `ProfileContent`'e göre yeniden kuruldu
+     (avatar+ad+alt satır · bilgi kartı · Profili Düzenle · Favorilerim satırı · Çıkış Yap).
+  2. **"Isletme profili"** çerçevesindeki bilgi kartı (Telefon/Çalışma/Fiyat segmenti — bunlar
+     DÜZENLEME ekranının alanları, görüntüleme ekranının değil) ve "Kampanyalarım" satırı
+     (Faz 3 #35, henüz yok) kaldırıldı; gerçek koddaki 4 alana (Açıklama/Adres/Yorum
+     sayısı/Değerlendirme) ve gerçek düğme sırasına (Profili Düzenle önce) göre yeniden kuruldu.
+  3. **"Hesabımı sil"** her iki profilde tam genişlikte kırmızı düğmeydi; gerçek kodun kendi
+     yorumu bunun BİLİNÇLİ bir karar olduğunu söylüyor ("geri dönüşü olmayan bir işlem, Çıkış
+     Yap'ın yanında aynı ağırlıkta durmamalı") — küçük, ayırıcı çizgiyle ayrılmış kırmızı
+     metin bağlantısına çevrildi. Figma kod tarafından daha iyi gerekçelendirilmiş bir karara
+     yenik düştü; önceki turlardaki "Figma her zaman haklı" varsayımı burada tersine döndü.
+  Çerçeveler İngilizce'ye çevrildi: `User Profile`, `Business Profile`, `Menu Management`,
+  `Add Food`, `Edit Food`, `Business Profile Edit`, `Statistics`, `Table QR Code`.
+
+  **5. dalga BİTTİ** *(2026-08-22)*: kimlik akışının geri kalanı yeniden giydirildi —
+  **Kapı** (`GateScreen.kt`) · **Kullanıcı kişiselleştirme** (`UserPersonalizeScreen.kt`) ·
+  **İşletme kişiselleştirme sihirbazı, 3 adım** (`PersonalizeScreen.kt`, en büyük kalan
+  dosyaydı — 479 satır). `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0, `^w: ` = 0
+  (bu turda da dokunulan dosyalarda önceden var olan 1 adet deprecated `menuAnchor()`
+  uyarısı yakalanıp düzeltildi).
+
+  **Figma'da iki düzeltme:**
+  1. **"Gate"** çerçevesindeki sahte adım listesi ("Token doğrulandı", "Rol okundu" vb.)
+     kaldırıldı — `GateViewModel`'in state'i yalnız `destination` ve `errorMessage` taşıyor,
+     adım bilgisi hiç yok; olmayan bir ilerlemeyi göstermek yanıltıcı olurdu.
+  2. **"User Onboarding"** çerçevesindeki cinsiyet seçimi zaten çip tabanlıydı (dropdown
+     değil) — kod da çip tabanlı yapıldı, herhangi bir Figma düzeltmesi gerekmedi. Bu,
+     önceki dalgalarda hep "koddan Figma'ya" giden düzeltme akışının tersine bir örnek:
+     tasarım kodu bekliyordu, kod tasarıma yetişti.
+
+  **24 rotanın TAMAMI artık Compose'ta gerçek** (kimlik akışı 8 + Discover/Search/Nearby
+  paylaşımlı 3 rota-çifti + iş sayfası ikilisi 2 + işletme yönetim 6 + profil paylaşımlı 2).
+
+  **6. dalga BİTTİ** *(2026-08-22)* — **UYGULAMANIN TÜM EKRANLARI artık bilgi yoğun dilde**:
+  **Chef sohbet** (`ChatBotScreen.kt`, kullanıcı+işletme paylaşımlı) ve **Fotoğrafla ara**
+  (`FotoAramaScreen.kt`) yeniden giydirildi. `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0,
+  `^w: ` = 0 (bu turda da 2 adet önceden var olan deprecated ikon uyarısı —
+  `Icons.Filled.Send`, `clip` eksik import'u değil, gerçek bir uyarıydı — düzeltildi).
+
+  Sohbetteki sonuç kartı (`SonucKarti`, `LazyRow` içinde sabit 160dp genişlikte) `AppCard`
+  KULLANAMADI — `AppCard` her zaman `fillMaxWidth()` yapıyor, yatay kaydırmalı bir şeritte
+  bu ölçüyü bozardı. Aynı köşe/çerçeve tokenlarını (16dp, `outline.copy(alpha=0.5f)`) elle
+  uyguladım. **Not:** `DesignSystem.kt`'ye ileride bir `FixedWidthCard` eklenebilir ama
+  şu an tek çağıran nokta var — soyutlamak erken olurdu.
+
+  **Bilinen Figma sapması (düzeltilmedi, kayda değer):** "Chef sohbet" çerçevesindeki örnek
+  karşılaştırma mesajı ("Aspava ile Köfteci Yusuf'u karşılaştır") bir TABLO gösteriyor
+  (Yıldız/Yorum/Fiyat satırları, iki değer sütunu). Gerçek `KartSeridi`'de `comparison_food`
+  tipi TABLO değil, her zamanki yatay kart şeridi olarak render ediliyor — karşılaştırma
+  tablosu diye bir bileşen yok. Mockup'taki örnek konuşma içeriği yanıltıcı olabilir;
+  düzeltilmedi çünkü yapısal bir iddia değil (sohbet içeriği örneklemesi), ama biri bu
+  çerçeveye bakıp "tablo yapmam mı gerekiyordu" diye sorarsa cevap burada.
+
+  **Küçük cilalar YAPILDI** *(2026-08-22)*: favoriler (`ProfileScreen.kt`) ve yorum boş
+  durumları (`BusinessPageScreen.kt` ×2, `MenuDetailScreen.kt`) düz metinden `EmptyState`'e
+  taşındı. `assembleDebug` BUILD SUCCESSFUL, dokunulan dosyalarda `^e: `/`^w: ` = 0.
+  **Bilerek yapılmayan:** yükleniyor durumlarına iskelet (skeleton) deseni eklenmedi —
+  `DiscoveryHome`'un `ShelfCardPlaceholder`'ı zaten (isLoading değil ama) liste boşken gri
+  kutu gösteriyor, görsel olarak iskelet gibi okunuyor; diğer ekranlarda tam iskelet sistemi
+  kurmak "küçük cila" ölçeğini aşardı. Yakınımdaki'de "izin yok" ile "sonuç yok" hâlâ aynı
+  mesaj (bilinçli — VM'e yeni dal eklememek için).
+  **Ortam notu:** bu turda disk **6.3 GB**'a düştü, bir derleme normalden çok uzun sürdü
+  (5 dk 17 sn) — Docker build cache'i temizlenmeli (`docker builder prune -af`), kullanıcı
+  kendisi hallediyor.
+  Faz 3'ün 12 önceden tasarlanmış çerçevesi (kampanya, koleksiyon, rozet, diyet filtresi,
+  soru-cevap, popüler saatler, sıralama şeffaflığı, OCR) backend'i henüz olmayan özellikler —
+  Compose'a geçmeden önce ilgili Faz 3 maddesi uygulanmalı.
+
+  **QR check-in hatası bulundu ve düzeltildi** *(2026-08-22, kullanıcı bildirdi:
+  "rastgele bir QR kod okuduğumda da kabul ediyor")*: `services/business/routers/businesses.py`
+  `create_check_in` ucunda aktif-ziyaret kısayolu QR doğrulamasından ÖNCE çalışıyordu — bir
+  kez check-in yapmış kullanıcı sonrasında okuttuğu QR ne olursa olsun (rastgele/bozuk) 200
+  alıyordu, çünkü kısayol QR'ı hiç değerlendirmeden dönüyordu. Güvenlik açığı değildi
+  (kademe yükselmiyordu) ama yanlış geri bildirim veriyordu. QR kontrolü kısayoldan önceye
+  taşındı; gerileme testi eklendi (`tests/test_faz25_checkin.py::test_aktif_ziyaret_varken_de_sahte_qr_reddedilir`,
+  düzeltmeden önce başarısız olduğu `git stash` ile doğrulandı). 32 check-in testi geçiyor.
+  Mobilde de UX netleştirildi: "QR okut"a basıp taramayı iptal edince artık sessizce
+  konuma düşülmüyor (`BusinessPageScreen.kt`, `onQrOkut`).
+
+  **34 çerçevenin TAMAMI Figma ile birebir karşılaştırıldı** *(2026-08-22, kullanıcı isteği:
+  "figmadaki sayfalarım ile mobil sayfalarım birebir aynı değil")* — önceki dalgalarda
+  bazı ekranlar hızlı geçilmiş, gerçek farklar kalmıştı. Bulunan ve düzeltilen gerçek
+  farklar (uydurma özellik EKLENMEDİ, yalnız var olan kod/tasarım eşitlendi):
+  - **İşletme kişiselleştirme sihirbazı** (3 adım): Adım 1'de eksik karakter sayacı +
+    "İpucu" kartı, Adım 2'de İl/İlçe alt alta değil yan yana olmalıydı, Adım 3'te tamamen
+    yanlış başlık metinleri + eksik ikon + eksik "Özet" kartı eklendi.
+  - **Kullanıcı kişiselleştirme**: foto kartı dikey/ortalı yerine Figma'daki yatay karta
+    çevrildi, eksik "Neden soruyoruz?" kartı eklendi.
+  - **Arama** (paylaşımlı): eksik fiyat segmenti filtresi eklendi (`priceLevel` repository/uç
+    katmanında zaten vardı, ekran hiç sormuyordu) — yeni `SearchViewModel.togglePriceLevel`.
+  - **Yakınımdaki**: eksik "1 km" yarıçap seçeneği + bilgi satırı eklendi.
+  - **Fotoğrafla ara**: tanınan kategori kartı düz metinden vurgulu karta çevrildi, başlık
+    "Yakınındaki en iyi [Kategori]" formatına getirildi.
+  - **İşletme sayfası + Menü detay** (en büyük yapısal fark): ikisi de hâlâ eski "koyu
+    gradient + üstüne beyaz metin" kapak tasarımını kullanıyordu (Faz 1/2'den kalma),
+    Figma'nın "sade kapak + kapağın ALTINDA ayrı beyaz başlık bölümü" diline hiç
+    geçirilmemişti. `BusinessHeader`/`MenuHeroSection` sadeleştirildi (yalnız kapak +
+    Geri/Favori rozetleri), yeni `BusinessTitleSection`/`MenuTitleSection` eklendi (isim +
+    puan + açık/kapalı ve fiyat segmenti rozetleri + Yol tarifi al/Buradayım aksiyonları).
+    Menü detayda "Ürün bilgisi" kutu-grid'den Figma'nın satır-liste formatına çevrildi.
+    Menü sayfasının eski AppBar'ı kaldırıldı (Figma'da yok, header'ın kendi overlay'i var —
+    aynı bilgi iki kere çiziliyordu).
+  - **İşletme ana sayfa** (en büyük içerik farkı): eskiden kullanıcı Keşfet ekranıyla
+    (`DiscoveryHome`) AYNI curated-raf gövdesini paylaşıyordu — Figma dosyasındaki gerçek
+    çerçeve TAMAMEN FARKLI bir tasarım (günlük istatistik özeti + Yemek ekle/Masa QR
+    kısayolları + son yorumlar + öne çıkan ürün). Yanlış varsayımla paylaşılmıştı; yeni
+    `BusinessHomeViewModel` + tamamen yeniden yazılan `BusinessFeedScreen.kt` ile düzeltildi.
+  - **İşletme ara**: eksik "Rakiplerini de burada görürsün" bilgi kartı + "sen" rozeti
+    eklendi (`SearchViewModel.myBusinessId`, işletme hesabı kendi ilanını listede görebilsin).
+  - **Yemek ekle/düzenle**: foto alanı düz gri kutudan Figma'daki kesikli-çerçeve + dolu
+    ikon kutusu diline çevrildi; YOLO kategori kartı çerçeveli kutuya taşındı.
+  - **Masa QR**: QR görseli tek başına duruyordu — işletme adı, kısaltılmış bağlantı metni
+    ve "Kod değişmez" rozeti AYNI karta taşındı (yeni `getMyBusiness()` çağrısıyla ad
+    çözülüyor); eksik amber-çerçeveli "Fotoğrafı çekilip paylaşılırsa ne olur?" güven
+    kartı eklendi.
+  - **İstatistikler**: "Günlük hareket" grafiği Figma çerçevesinde HİÇ YOK — gerçek veriye
+    dayalı çalışan bir bölüm olduğu için SİLİNMEDİ, yalnızca Figma'nın sıralamasının
+    SONUNA taşındı (Dönem→Özet→Yıldız dağılımı→Etiket trendi→En çok konuşulan yemekler
+    artık birebir Figma sırası, günlük grafik en altta ekstra bölüm).
+
+  **Bilerek uydurulmayanlar** (Figma çerçevesinde vardı, backend/DTO'da karşılığı yoktu —
+  eklemek yanlış/sahte veri gösterirdi): işletme sayfasında "✓ Doğrulanmış" hesap rozeti
+  (`BusinessResponse` işletme hesabının doğrulandığına dair alan taşımıyor, yalnız
+  yorum/puan doğrulaması var), menü detayında "Diyet: Helal · Glutensiz değil" satırı
+  (`MenuItemResponse` diyet/alerjen alanı yok), menü detayında işletme adı satırı
+  (`MenuItemResponse` yalnız `businessId` taşır, ad için business_db'ye cross-DB join
+  gerekirdi — mikroservis sınırı), yemek formunda "Porsiyon" alanı (backend'de karşılığı
+  yok, yalnız `food_description` var).
+
+  `assembleDebug` BUILD SUCCESSFUL her adımda doğrulandı, `^e: `/`^w: ` = 0.
+  **Ortam notu:** bu turda disk **1.3 GB**'a kadar düştü (kritik) — birkaç derleme bu
+  koşulda geçti ama risk yüksekti; kullanıcı disk temizliğini kendisi yapıyor.
+
+  **Faz 3'ün kalan 8 özelliği (12 çerçeve) de mobile geçirildi** *(2026-08-22)* — bir
+  önceki not (yukarıda) bunların "backend'i yok" sandığı 12 çerçeveydi; kontrol edilince
+  backend'in **zaten tamamen hazır** olduğu görüldü (Faz 3 16/16 bitmişti), engel yalnızca
+  mobil tarafın hiç yazılmamış olmasıydı. Disk 12 GB'a çıkınca (kullanıcı Docker WSL2
+  `docker_data.vhdx`'i kendi temizledi) hepsi tek turda kodlandı:
+  - **#16 Sıralama şeffaflığı**: `SearchViewModel` artık `search`/`nearby` yerine
+    `businesses/discover` çağırıyor, sonucun `sort_label`'ı arama ekranında gösteriliyor.
+  - **#11 Diyet/alerjen filtresi**: yeni `DietFilterScreen` (çoklu etiket → `menu/by-diet`).
+    Yemek ekleme/düzenleme formuna etiket seçimi eklendi (`BusinessMenuFormViewModel.dietTags`)
+    — filtrenin çalışması için işletmenin etiket GİREBİLMESİ gerekiyordu, formda hiç yoktu.
+    Menü detayında "Diyet" satırı artık gerçek veriyle geri geldi (önceki turda backend'de
+    karşılığı yok sanılıp bilerek atlanmıştı — o not artık geçersiz).
+  - **#19 Soru-Cevap** + **#20 Popüler saatler**: `BusinessPageScreen`'e iki yeni bölüm
+    (soru sor/cevapla — işletme cevabı rozetli; 7×gün ısı ızgarası, "İLGİ yoğunluğu,
+    GERÇEK DOLULUK DEĞİL" uyarısıyla).
+  - **#10 · #34 Rozet/istatistik**: yeni `UserStatsScreen` (seviye, sayaçlar, rozet
+    ilerleme çubukları) — profil ekranından "İstatistiklerim" ile açılıyor (yalnız kullanıcı).
+  - **#6 Koleksiyon**: yeni `CollectionListScreen` (Koleksiyonlarım + Keşfet) ve
+    `CollectionDetailScreen` (sıralı öğe listesi, favorites deseniyle aynı N+1 çözümü).
+    Yeniden sıralama UI'ı bu turda YAPILMADI (backend ucu hazır, sürükle-bırak ikinci
+    dalga işi) — bilinçli kapsam dışı bırakma.
+  - **#35 Kampanya/duyuru**: yeni `CampaignFeedScreen` (rol'e göre `campaigns/feed` ya da
+    `campaigns/mine`) ve `CampaignCreateScreen` (süre takvim yerine hazır çip: 24 sa/3
+    gün/1 hafta). `BusinessPageScreen`'e aktif kampanya şeridi, `DiscoveryHome`'a ve
+    `BusinessFeedScreen`'e giriş noktaları eklendi.
+  - **#25 OCR menü kaplaması** (en riskli, 🔴): yeni bağımlılık
+    `com.google.mlkit:text-recognition:16.0.1` — metin CİHAZDA okunuyor, görüntü sunucuya
+    gitmiyor (yalnız satırlar `menu/match`e gidiyor). Canlı kamera akışı yerine galeri
+    fotoğrafı kullanıldı (mevcut foto-seçici deseniyle tutarlı, CameraX'e gerek kalmadı).
+    Eşleşen satırlar fotoğrafın ÜSTÜNE gerçek OCR kutu koordinatlarıyla (ML Kit
+    `boundingBox`) kaplama olarak çiziliyor — `BoxWithConstraints` ile piksel→dp ölçekleme.
+  `assembleDebug` BUILD SUCCESSFUL, `^e: ` = 0.
+
+- **#51 İşletme Çekilişi — TASARLANDI, kodlanmadı** *(2026-08-23, tasarım: `cekilis.md`)*
+  İşletme kendi menüsünden bir ürünü N kişiye çekilişle verir ("5 kişiye kek"). Kazananlar
+  **commit-reveal** ile kanıtlanabilir bir çekilişle seçilir; kupon masadaki QR (#47)
+  okutularak kullanılır. **Hiç para akmaz** — işletme kendi ürününü pazarlama amacıyla verir.
+
+  **Bir gün önce tasarlanan "Askıda Yemek" (hayırsever ödemeli) TERK EDİLDİ** — sebep teknik
+  değil hukuki: üçüncü tarafa para dağıtmak 6493 sayılı Kanun kapsamında TCMB lisansı ya da
+  lisanslı PSP'nin pazaryeri ürünü ister (her işletmenin vergi numarasıyla alt üye işyeri
+  onboarding'i — sahte restoran kaydı açılamaz). Kullanıcının kararı: *"gerçekten bir ödeme
+  altyapısı kuramayacaksam hiç yapmayayım."* O turun analizi `cekilis.md` §12'de "gelecek
+  çalışma" olarak korundu (bakiye tablosu yasağı, hata senaryoları, sandbox gerçeği).
+
+  **Mimari karar TERSİNE DÖNDÜ: yeni servis DEĞİL, business-service genişletmesi.** Askıda'daki
+  "yeni servis" kararının belirleyici gerekçesi mali kaydın `business_db`'de yaşayamamasıydı
+  (`delete_business_data` `check_ins`'i DELETE ediyor). **Mali kayıt olmayınca gerekçe çöküyor** —
+  bedava ürün kuponu `campaigns` ile aynı cinsten promosyon verisi. Ters yönde iki argüman:
+  (a) kupon kullanımı (QR + PostGIS mesafe + kupon işaretleme) `business_db`'de **tek
+  transaction**, ayrı servis bunu senkron iç HTTP'ye çevirirdi; (b) promosyon bayrağı
+  `check_ins`/`business_stars`/`business_comments`'a yazıyor ve `recompute_stats`'i değiştiriyor.
+  Zamanlayıcı için yeni `cekilis-worker` var (dağıtık bileşen korundu).
+
+  Verilen kararlar: ödül **menüden ürün + adet** (serbest metin değil) · coğrafi kısıt
+  **N km yarıçap** (katılım ~10 km, kupon kullanımı 150 m) · katılım eşiği **düşük**
+  (doğrulanmış e-posta + hesap yaşı).
+
+  **En kritik tasarım parçası — yorum manipülasyonu koruması:** bu bir değerlendirme
+  platformu ve işletmelere "bedava ürün verme" aracı veriyoruz ("5 yıldız verirsen veririm").
+  Karar: kupon kullanımının açtığı check-in `promosyon=true` işaretlenir, o pencerede yazılan
+  puan **hem `average_star` hem `average_star_verified` hesabından dışlanır**; yorum görünür
+  kalır, puan hiçbir ortalamayı etkilemez. Damga kalıcı değil — 24 saatlik ziyaret penceresiyle
+  sınırlı.
+
+  **Not:** `services/chatbot/rag/documents.py` BİLEREK güncellenmedi — özellik kodlanmadan
+  RAG'i güncellemek chatbot'a var olmayan bir özelliği anlattırırdı. Dilim A ile güncellenecek.
 
 - **SMTP sağlayıcı:** geliştirmede Gmail app-password, prod'da kurumsal relay?
 - **`menu_statistic[3]` mantığı** netleştirilecek (v1 Menu_Cronjob mantığı gözden geçirilerek).

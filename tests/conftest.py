@@ -88,9 +88,12 @@ SERVICES = {
     "business": (
         "business_test_db",
         # check_ins businesses'tan ONCE: business_comments.check_in_id ona bakiyor
+        # cekilis_* tabloları da AYNI nedenle cekilisler'den ÖNCE (child FK'ler)
+        # ve cekilisler businesses'tan ÖNCE (business_id FK'si var).
         ["business_comment_votes", "business_comment_reports", "business_answers",
          "business_questions", "business_view_stats", "business_verifications",
          "campaigns", "business_comments", "business_stars", "check_ins",
+         "cekilis_kuponlar", "cekilis_katilimlar", "cekilis_gizli", "cekilisler",
          "business_stats", "businesses"],
     ),
     "menu": (
@@ -199,17 +202,25 @@ async def user_client():
 
 @pytest_asyncio.fixture
 async def business_client():
+    from shared import event_bus
+
     from services.business import db
     from services.business.config import settings
     from services.business.main import app
 
     await db.init_pool()
+    # #51 — cekilis.py'nin ZADD'i (cekilis:zamanlayici) `event_bus.publish`'İ DEĞİL
+    # `get_queue()`'yu DOĞRUDAN çağırıyor, yani `sent_mails` yamasının kapsamı dışında
+    # kalıyor. ASGITransport uygulamanın lifespan'ini (init_queue) ÇALIŞTIRMAZ — db
+    # havuzunun burada elle açılmasıyla AYNI nedenle kuyruk istemcisi de elle açılır.
+    await event_bus.init_queue(settings.redis_queue_url)
     await _truncate(db.get_pool(), settings.business_db_url, SERVICES["business"][1])
     client = await _client(app)
     try:
         yield client
     finally:
         await client.aclose()
+        await event_bus.close_queue()
         await db.close_pool()
 
 

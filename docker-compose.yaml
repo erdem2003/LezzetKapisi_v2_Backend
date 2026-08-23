@@ -341,6 +341,20 @@ services:
     depends_on:
       redis-queue: {condition: service_healthy}
 
+  # #51 — Çekiliş Worker (zamanlayıcı). Stream tüketmez; cekilis:zamanlayici ZSET'ini
+  # periyodik yoklar, süresi geçmiş çekilişler için business'ın internal /cek ucunu
+  # POST eder (cekilis.md §6.3). Kardeşlerinden (rating/push/mail-worker) farkı bu
+  # yüzden `depends_on` dışında aynı iskeleti paylaşır.
+  cekilis-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/cekilis_worker/Dockerfile}
+    image: lezzet-cekilis-worker
+    environment:
+      <<: *adresler
+      CEKILIS_POLL_INTERVAL_S: "${CEKILIS_POLL_INTERVAL_S:-30}"
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
   # === API Gateway (NGINX) — dışarıya açılan TEK kapı =======================
   gateway:
     image: nginx:alpine

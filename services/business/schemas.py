@@ -386,6 +386,122 @@ class QuestionOut(BaseModel):
     answers: list[AnswerOut] = []
 
 
+# --- #51: İşletme Çekilişi (hafiza/cekilis.md) -------------------------------
+
+
+class CekilisCreate(BaseModel):
+    """Çekiliş aç — POST /business-api/cekilisler. Kimlik gövdede DEĞİL (sub'tan).
+
+    menu_id Menu servisinde doğrulanır (bu işletmeye ait + aktif mi); burada yalnızca
+    biçim kontrolü var. katilim_yaricap_m ve kupon_gecerlilik_gun DONMUŞ değerlerdir —
+    satıra yazıldıktan sonra ayar değişse bile bu çekiliş için sabit kalır."""
+
+    menu_id: UUID
+    odul_adet: int = Field(default=1, ge=1, le=100)
+    # Kaç SAAT sonra katılım kapanacak. 48 saat: cekilis.md §6.2'deki tipik değer —
+    # ne kazananın haberi olmayacak kadar kısa ne çekilişin unutulacağı kadar uzun.
+    katilim_saat: int = Field(default=48, ge=1, le=24 * 30)
+    kupon_gecerlilik_gun: int = Field(default=7, ge=1, le=90)
+    # Katılım yarıçapı METRE. Varsayılan ~10 km: "bölgedesin" demek için yeterli geniş —
+    # kupon kullanımındaki 150 m'lik (CHECKIN_RADIUS_M) yarıçapla KARIŞTIRILMASIN,
+    # o ayrı ve sabit (cekilis.md §6.1).
+    katilim_yaricap_m: int = Field(default=10_000, ge=100, le=100_000)
+
+
+class CekilisOut(BaseModel):
+    """Çekiliş yanıtı. seed hiçbir zaman dönmez — yalnızca taahhüt (hash) görünür."""
+
+    cekilis_id: UUID
+    business_id: UUID
+    menu_id: UUID
+    odul_adi: str
+    odul_adet: int
+    durum: str
+    taahhut: str
+    seed_aciklandi: str | None = None
+    katilim_baslangic: datetime
+    katilim_bitis: datetime
+    kupon_gecerlilik_gun: int
+    katilim_yaricap_m: int
+    created_at: datetime
+    # Akış/yakınımdaki kartı için — campaigns.feed deseninin aynısı (ikisi de business_db'de).
+    business_name: str | None = None
+    profile_photo: str | None = None
+    business_lat: float | None = None
+    business_lng: float | None = None
+    # --- drand katmanı (cekilis.md §5.3, shared/drand.py) — OPSİYONEL, best-effort ---
+    # drand_round: taahhüt anında rezerve edilen round (erişilemediyse None, çekiliş
+    # yine de açılır). drand_kullanildi: ÇEKİLİŞ ANINDA gerçekten kullanıldı mı —
+    # round taahhüt edilmiş olsa bile draw anında drand'a erişilemezse False kalır.
+    drand_round: int | None = None
+    drand_kullanildi: bool = False
+
+
+class CekilisNearbyOut(CekilisOut):
+    """Yakınımdaki çekilişler — CekilisOut + kullanıcıya UZAKLIK (metre)."""
+
+    mesafe_m: float
+
+
+class CekilisKatilRequest(BaseModel):
+    """Çekilişe katıl. CheckInCreate ile AYNI konum alanları (#46-#49'daki iki ucuz
+    fren burada da geçerli) — qr_payload YOK, katılım fiziksel varlık istemez."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+    is_mock: bool = False
+
+
+class KatilResponse(BaseModel):
+    cekilis_id: UUID
+    mesafe_m: float
+    katildi: bool = True
+
+
+class CekilisDogrulaOut(BaseModel):
+    """Bağımsız doğrulanabilirlik — herkes çağırabilir, herkes yeniden hesaplayabilir.
+
+    seed_aciklandi NULL ise çekiliş henüz çekilmemiştir; katilimcilar/kazananlar
+    yine de döner (katılımcılar dolu, kazananlar boş olabilir)."""
+
+    cekilis_id: UUID
+    taahhut: str
+    seed_aciklandi: str | None
+    katilimcilar: list[str]
+    kazananlar: list[str]
+    # drand katmanı (cekilis.md §5.3) — bağımsız doğrulayıcı `drand_kullanildi=True`
+    # ise `drand_round`un rastgeleliğini kendi başına çekip final_seed'i yeniden üretir.
+    drand_round: int | None = None
+    drand_kullanildi: bool = False
+
+
+class KuponKullanRequest(BaseModel):
+    """Kupon kullanımı — masadaki QR (#47) okutulur. check-in'in CheckInCreate'inden
+    farkı: qr_payload burada OPSİYONEL DEĞİL, kuponun kanıtı QR'ın kendisi."""
+
+    qr_payload: str = Field(max_length=512)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+    is_mock: bool = False
+
+
+class KuponOut(BaseModel):
+    kupon_id: UUID
+    cekilis_id: UUID
+    user_id: UUID
+    durum: str
+    gecerli_bitis: datetime
+    kullanildi_at: datetime | None = None
+    kullanim_mesafe_m: float | None = None
+    created_at: datetime
+    # "Kuponlarım" ekranı işletme adı/ödül olmadan anlamsız — JOIN ile birlikte döner.
+    odul_adi: str | None = None
+    business_id: UUID | None = None
+    business_name: str | None = None
+
+
 class VerifyStartOut(BaseModel):
     message: str
 

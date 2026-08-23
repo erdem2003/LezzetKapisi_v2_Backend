@@ -1,0 +1,272 @@
+"""
+İşletme çekilişi (#51) — ham SQL (asyncpg).
+
+"campaigns_repo.py" deseninin aynısı: `DB` tip alias'ı, saf asyncpg, router'da SQL yok.
+Commit-reveal matematiği (taahhüt/seed/skor) burada YOK — bu dosya yalnızca satırları
+okur/yazar; hesaplama `routers/cekilis.py`'de (gerekçesi `hafiza/cekilis.md` §5).
+"""
+
+from datetime import datetime
+from uuid import UUID
+
+import asyncpg
+
+DB = asyncpg.Pool | asyncpg.Connection
+
+_COLS = ("cekilis_id, business_id, menu_id, odul_adi, odul_adet, durum, taahhut, "
+         "seed_aciklandi, katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, "
+         "katilim_yaricap_m, created_at, drand_round, drand_kullanildi")
+
+_KUPON_COLS = ("kupon_id, cekilis_id, user_id, durum, gecerli_bitis, kullanildi_at, "
+               "kullanim_mesafe_m, created_at")
+
+
+async def create(
+    db: DB, business_id: UUID, menu_id: UUID, odul_adi: str, odul_adet: int,
+    taahhut: str, katilim_baslangic: datetime, katilim_bitis: datetime,
+    kupon_gecerlilik_gun: int, katilim_yaricap_m: int,
+    drand_round: int | None = None,
+) -> asyncpg.Record:
+    """Çekiliş satırını açar. Tohum BURADA yazılmaz — `save_seed` ile AYNI transaction'da,
+    router tarafından ayrıca çağrılır (ikisi tek bütün, ama tohum ayrı tabloda).
+
+    drand_round: taahhüt anında REZERVE edilen (henüz içeriği üretilmemiş) drand round'u
+    — BEST-EFFORT, drand erişilemezse None kalır ve çekiliş yine de açılır (cekilis.md
+    §5.3, shared/drand.py). drand_kullanildi burada YAZILMAZ — o, ÇEKİLİŞ ANINDA belli
+    olur (bkz. `set_drand_kullanildi`), sütun DEFAULT false ile başlar."""
+    return await db.fetchrow(
+        f"""
+        INSERT INTO cekilisler
+            (business_id, menu_id, odul_adi, odul_adet, taahhut,
+             katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, katilim_yaricap_m,
+             drand_round)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        RETURNING {_COLS}
+        """,
+        business_id, menu_id, odul_adi, odul_adet, taahhut,
+        katilim_baslangic, katilim_bitis, kupon_gecerlilik_gun, katilim_yaricap_m,
+        drand_round,
+    )
+
+
+async def save_seed(db: DB, cekilis_id: UUID, seed: bytes) -> None:
+    """Tohumu `cekilis_gizli`ye yazar. `create` ile AYNI transaction'da çağrılmalı —
+    taahhüt yayınlandıktan sonra tohumsuz bir çekiliş asla var olmamalı."""
+    await db.execute(
+        "INSERT INTO cekilis_gizli (cekilis_id, seed) VALUES ($1, $2)",
+        cekilis_id, seed,
+    )
+
+
+async def get_seed(db: DB, cekilis_id: UUID) -> bytes | None:
+    """Tohumu okur — YALNIZCA çekiliş çekilirken (internal `/cek` ucu) çağrılır, hiçbir
+    dışa açık yoldan değil. `cekilis_gizli` ayrı tabloda olmasının nedeni tam bu satırın
+    var olması: tohuma erişim tek bir fonksiyondan geçer, `SELECT *` ile sızmaz."""
+    row = await db.fetchrow("SELECT seed FROM cekilis_gizli WHERE cekilis_id = $1", cekilis_id)
+    return None if row is None else bytes(row["seed"])
+
+
+async def feed(db: DB, limit: int, offset: int) -> list[asyncpg.Record]:
+    """Ana akış: katılıma açık ve süresi dolmamış tüm çekilişler, en yeni önce.
+
+    İşletme adı/foto/konum JOIN ile geliyor — kart bunlar olmadan anlamsız ve
+    ikisi de business_db'de, yani mikroservis sınırı ihlal edilmiyor (campaigns.feed deseni)."""
+    return await db.fetch(
+        f"""
+        SELECT c.{', c.'.join(_COLS.split(', '))},
+               b.business_name, b.profile_photo, b.latitude AS business_lat,
+               b.longitude AS business_lng
+          FROM cekilisler c JOIN businesses b USING (business_id)
+         WHERE c.durum = 'katilima_acik' AND c.katilim_bitis > now()
+         ORDER BY c.created_at DESC
+         LIMIT $1 OFFSET $2
+        """,
+        limit, offset,
+    )
+
+
+async def nearby(db: DB, lat: float, lng: float, radius_m: int, limit: int) -> list[asyncpg.Record]:
+    """Yakınımdaki çekilişler — yalnızca katılıma açık olanlar.
+
+    PostGIS deseni `list_nearby` ile birebir aynı: ST_DWithin filtreler (GIST index),
+    ST_Distance mesafeyi ölçer. ST_MakePoint(lng, lat) — ÖNCE BOYLAM."""
+    return await db.fetch(
+        f"""
+        SELECT c.{', c.'.join(_COLS.split(', '))},
+               b.business_name, b.profile_photo,
+               ST_Distance(b.location, ST_MakePoint($2, $1)::geography) AS mesafe_m
+          FROM cekilisler c JOIN businesses b USING (business_id)
+         WHERE c.durum = 'katilima_acik' AND c.katilim_bitis > now()
+           AND b.location IS NOT NULL
+           AND ST_DWithin(b.location, ST_MakePoint($2, $1)::geography, $3)
+         ORDER BY mesafe_m
+         LIMIT $4
+        """,
+        lat, lng, radius_m, limit,
+    )
+
+
+async def active_for_business(db: DB, business_id: UUID) -> list[asyncpg.Record]:
+    """Bir işletmenin ŞU AN katılıma açık çekilişleri — işletme sayfasında gösterilir."""
+    return await db.fetch(
+        f"""
+        SELECT {_COLS} FROM cekilisler
+         WHERE business_id = $1 AND durum = 'katilima_acik' AND katilim_bitis > now()
+         ORDER BY created_at DESC
+        """,
+        business_id,
+    )
+
+
+async def list_own(db: DB, business_id: UUID, limit: int, offset: int) -> list[asyncpg.Record]:
+    """İşletmenin TÜM çekilişleri (süresi dolmuş/çekilmiş dâhil) — kendi panelinde görsün."""
+    return await db.fetch(
+        f"""
+        SELECT {_COLS} FROM cekilisler
+         WHERE business_id = $1
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3
+        """,
+        business_id, limit, offset,
+    )
+
+
+async def get(db: DB, cekilis_id: UUID) -> asyncpg.Record | None:
+    """Tek çekiliş detayı. `feed()` ile AYNI JOIN — Detay+Katılım ekranı işletme adı/foto
+    olmadan anlamsız, `_COLS` tek başına bunları taşımıyor (business_db'de, campaigns.feed
+    deseni)."""
+    return await db.fetchrow(
+        f"""
+        SELECT c.{', c.'.join(_COLS.split(', '))},
+               b.business_name, b.profile_photo, b.latitude AS business_lat,
+               b.longitude AS business_lng
+          FROM cekilisler c JOIN businesses b USING (business_id)
+         WHERE c.cekilis_id = $1
+        """,
+        cekilis_id,
+    )
+
+
+async def join(db: DB, cekilis_id: UUID, user_id: UUID, mesafe_m: float) -> bool:
+    """Katılım kaydı açar. `PRIMARY KEY (cekilis_id, user_id)` zaten tek katılımı garantiler;
+    `ON CONFLICT DO NOTHING` ile bunu 500 yerine sessizce no-op'a çeviriyoruz — router
+    `RETURNING` boş dönerse (False) "zaten katılmışsın" der."""
+    row = await db.fetchrow(
+        """
+        INSERT INTO cekilis_katilimlar (cekilis_id, user_id, mesafe_m)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (cekilis_id, user_id) DO NOTHING
+        RETURNING cekilis_id
+        """,
+        cekilis_id, user_id, mesafe_m,
+    )
+    return row is not None
+
+
+async def participant_ids(db: DB, cekilis_id: UUID) -> list[str]:
+    """Katılımcı listesi, ALFABETİK sıralı — deterministik dönüş (aynı çekiliş için
+    her çağrıda aynı sıra; `dogrula` ucunun ve script'in bağımsız hesabıyla uyuşsun)."""
+    rows = await db.fetch(
+        "SELECT user_id::text AS uid FROM cekilis_katilimlar WHERE cekilis_id = $1 ORDER BY uid",
+        cekilis_id,
+    )
+    return [r["uid"] for r in rows]
+
+
+async def mark_drawn(db: DB, cekilis_id: UUID, seed_hex: str) -> bool:
+    """Çekilişi 'cekildi' işaretler + tohumu açıklar. Yalnızca HÂLÂ 'katilima_acik' olan
+    satırı günceller — tekrar çekilmeyi SQL seviyesinde engeller (yarış durumuna karşı
+    ikinci katman). Satır dönmezse (False) çekiliş zaten çekilmiş/iptal demektir."""
+    row = await db.fetchrow(
+        """
+        UPDATE cekilisler SET durum = 'cekildi', seed_aciklandi = $2
+         WHERE cekilis_id = $1 AND durum = 'katilima_acik'
+        RETURNING cekilis_id
+        """,
+        cekilis_id, seed_hex,
+    )
+    return row is not None
+
+
+async def set_drand_kullanildi(db: DB, cekilis_id: UUID, kullanildi: bool) -> None:
+    """Çekiliş ANINDA drand katmanının GERÇEKTEN kullanılıp kullanılmadığını işaretler
+    (cekilis.md §5.3). `mark_drawn` ile AYNI transaction'da ya da hemen ardından
+    çağrılabilecek şekilde ayrı bir fonksiyon: round taahhüt edilmiş olsa bile
+    (`drand_round` dolu) draw anında drand'a erişilemezse burası false kalır — bu,
+    tohum-tek moduna SESSİZCE değil GÖRÜNÜR biçimde düşüldüğünün kaydıdır."""
+    await db.execute(
+        "UPDATE cekilisler SET drand_kullanildi = $2 WHERE cekilis_id = $1",
+        cekilis_id, kullanildi,
+    )
+
+
+async def mark_cancelled(db: DB, cekilis_id: UUID) -> None:
+    """Katılımcısı olmayan çekiliş — çekilecek kimse yok, iptal edilir (tohum açıklanmaz)."""
+    await db.execute(
+        "UPDATE cekilisler SET durum = 'iptal' WHERE cekilis_id = $1 AND durum = 'katilima_acik'",
+        cekilis_id,
+    )
+
+
+async def create_coupons(
+    db: DB, cekilis_id: UUID, winner_user_ids: list[str], gecerli_bitis: datetime,
+) -> None:
+    """Kazananlara toplu kupon açar. `executemany`: kazanan sayısı (`odul_adet`) küçük
+    (tipik olarak tek haneli), tek tek INSERT burada `unnest`ten daha okunur."""
+    if not winner_user_ids:
+        return
+    await db.executemany(
+        """
+        INSERT INTO cekilis_kuponlar (cekilis_id, user_id, gecerli_bitis)
+        VALUES ($1, $2, $3)
+        """,
+        [(cekilis_id, UUID(uid), gecerli_bitis) for uid in winner_user_ids],
+    )
+
+
+async def winner_ids(db: DB, cekilis_id: UUID) -> list[str]:
+    """Bu çekilişte kupon kazanmış kullanıcılar — `dogrula` ucu için."""
+    rows = await db.fetch(
+        "SELECT user_id::text AS uid FROM cekilis_kuponlar WHERE cekilis_id = $1 ORDER BY uid",
+        cekilis_id,
+    )
+    return [r["uid"] for r in rows]
+
+
+async def get_coupon(db: DB, cekilis_id: UUID, user_id: UUID) -> asyncpg.Record | None:
+    return await db.fetchrow(
+        f"SELECT {_KUPON_COLS} FROM cekilis_kuponlar WHERE cekilis_id = $1 AND user_id = $2",
+        cekilis_id, user_id,
+    )
+
+
+async def my_coupons(db: DB, user_id: UUID) -> list[asyncpg.Record]:
+    """Kullanıcının TÜM kuponları (hangi çekilişten, hangi işletmeden) — mobil "kuponlarım" ekranı."""
+    return await db.fetch(
+        f"""
+        SELECT k.{', k.'.join(_KUPON_COLS.split(', '))},
+               c.odul_adi, c.business_id, b.business_name
+          FROM cekilis_kuponlar k
+          JOIN cekilisler c USING (cekilis_id)
+          JOIN businesses b USING (business_id)
+         WHERE k.user_id = $1
+         ORDER BY k.created_at DESC
+        """,
+        user_id,
+    )
+
+
+async def redeem_coupon(db: DB, kupon_id: UUID, mesafe_m: float) -> bool:
+    """Kuponu ATOMİK olarak kullanılmış işaretler. `WHERE durum='olusturuldu' AND
+    gecerli_bitis > now()` koşulu router'daki kontrolün SQL'deki ikinci katmanıdır —
+    yarış durumunda (aynı kupon iki isteğe aynı anda) yalnızca biri satırı bulur."""
+    row = await db.fetchrow(
+        """
+        UPDATE cekilis_kuponlar
+           SET durum = 'kullanildi', kullanildi_at = now(), kullanim_mesafe_m = $2
+         WHERE kupon_id = $1 AND durum = 'olusturuldu' AND gecerli_bitis > now()
+        RETURNING kupon_id
+        """,
+        kupon_id, mesafe_m,
+    )
+    return row is not None
