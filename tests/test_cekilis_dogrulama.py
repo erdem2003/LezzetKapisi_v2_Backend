@@ -189,6 +189,9 @@ async def test_kupon_iki_kez_kullanilmaz(
     )
     assert ilk.status_code == 200, ilk.text
     assert ilk.json()["durum"] == "kullanildi"
+    # QR okutulduğu anda hangi ödülü kazandığı ve nerede kazandığı ekranda gösterilir.
+    assert ilk.json()["odul_adi"] == "Test Ürünü"
+    assert ilk.json()["business_name"] == "Çekilişçi Lokanta"
 
     ikinci = await kupon_kullan(
         business_client, auth_header, cekilis_id, UUID(kazanan), qr_business_id=bid,

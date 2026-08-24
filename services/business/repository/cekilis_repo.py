@@ -356,8 +356,17 @@ async def winner_ids(db: DB, cekilis_id: UUID) -> list[str]:
 
 
 async def get_coupon(db: DB, cekilis_id: UUID, user_id: UUID) -> asyncpg.Record | None:
+    """`my_coupons` ile aynı JOIN'i taşır — kupon/kullan yanıtı (KuponOut) ödül adını
+    ve işletme adını QR okutulduğu anda göstermek için bunlara ihtiyaç duyar."""
     return await db.fetchrow(
-        f"SELECT {_KUPON_COLS} FROM cekilis_kuponlar WHERE cekilis_id = $1 AND user_id = $2",
+        f"""
+        SELECT k.{', k.'.join(_KUPON_COLS.split(', '))},
+               c.odul_adi, c.business_id, b.business_name
+          FROM cekilis_kuponlar k
+          JOIN cekilisler c USING (cekilis_id)
+          JOIN businesses b USING (business_id)
+         WHERE k.cekilis_id = $1 AND k.user_id = $2
+        """,
         cekilis_id, user_id,
     )
 

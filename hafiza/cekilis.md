@@ -279,6 +279,27 @@ check-in'deki gibi aynen uygulanır.
 **Neden coğrafi kısıt zorunlu:** İstanbul'daki çekilişi Kars'tan kazanan kişi kuponu
 kullanamaz → ödül boşa gider → hem kazanan hem işletme kaybeder, çekilişin anlamı kalmaz.
 
+**Düzeltme (2026-08-24):** `cekilis_repo.get_coupon()` yalnızca `cekilis_kuponlar`
+tablosunu okuyordu, `cekilisler`/`businesses` JOIN'i yoktu (`my_coupons()`'ta vardı, burada
+unutulmuştu). Sonuç: `/kupon/kullan` başarılı yanıtındaki `odul_adi`/`business_name` hep
+`null` dönüyordu — mobil (`KuponlarimScreen.kt`) bu alanları zaten `"{odulAdi ?: "Ödülün"}
+teslim alındı. Afiyet olsun!"` şeklinde null-fallback'li okuyordu, yani özellik ekranda
+**vardı** ama ürün adı hiç görünmüyordu. `get_coupon()`'a `my_coupons()`'taki JOIN deseni
+taşındı; `tests/test_cekilis_dogrulama.py::test_kupon_iki_kez_kullanilmaz` artık bu iki
+alanı da doğruluyor.
+
+**Oluşturma ekranı — serbest giriş kararı (2026-08-24):** `CekilisOlusturScreen.kt`'de
+`odul_adet`, `katilim_saat`, `kupon_gecerlilik_gun`, `katilim_yaricap_m` başta 3'lü sabit
+segmentli seçimle (örn. 3/5/10 kişi) sınırlıydı — backend zaten Pydantic `Field(ge=.., le=..)`
+ile bu dört alanda serbest tam sayı kabul ediyordu, kısıtlı olan yalnızca UI'ydı. İşletme
+sahibi her tam sayıyı kendisi girebilsin istendiği için 3 Figma alternatifi üretildi (aynı
+dosya, node `117:2`/`117:49`/`117:116`): A-sade TextField, B-stepper (−/+ ile artır-azalt +
+sayıya dokunup yazma), C-slider. **B seçildi.** Kırpma (`coerceIn`) hem ekranda (erken görsel
+geri bildirim) hem `CekilisOlusturViewModel`'de (tek doğruluk kaynağı, sunucudaki aralıklarla
+birebir) uygulanıyor — yalnızca View'da bırakılsaydı ileride başka bir View'dan gelecek
+doğrudan çağrı kırpmayı atlardı. `katilim_yaricap_m` ekranda km gösterilir (backend metre
+tutar); dönüşüm ekranda yapılır, ViewModel hâlâ metre cinsinden `[100, 100_000]` sınırlar.
+
 ### 6.2 İki ayrı sayaç
 
 | Pencere | Tipik | Bitmezse |
