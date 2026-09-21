@@ -12,12 +12,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
 from shared import event_bus
 
 from services.auth import db
 from services.auth.config import settings
+from services.auth.routers.admin import router as admin_router
 from services.auth.routers.auth import router as auth_router
 from services.auth.routers.internal import router as internal_router
 
@@ -44,6 +46,11 @@ setup_logging("auth")
 app = FastAPI(title="Auth Service", lifespan=lifespan)
 install_request_id(app, "auth")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# auth:8000/metrics'e sorar — health/ready gibi bilinçli olarak dış yüzeyde değil.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
 
 @app.get("/health")
 async def health():
@@ -66,3 +73,5 @@ async def ready():
 app.include_router(auth_router)
 # /auth/internal/* — servisler-arası (ör. Mail Worker sub_id→email); dışarı açılmaz
 app.include_router(internal_router)
+# /auth/admin/* — role="admin" zorunlu (#52), dışarıya açık ama require_role ile korunur
+app.include_router(admin_router)

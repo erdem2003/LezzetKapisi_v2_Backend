@@ -4,7 +4,7 @@
 # NOT: torch/numpy KESİN sürümle (==) pinlenmez — paylaşılan bir conda env'e kurulunca mevcut
 # (daha yeni) torch'u DÜŞÜRÜP torchvision gibi paketleri bozabilir. Alt-sınır (>=) yeterli;
 # transformers'ı sabitliyoruz çünkü API'si sürümle değişir. İzole venv'de (K8s) exact pinlenebilir.
-fastapi>=0.115
+fastapi==0.115.5    # diğer servislerle AYNI sabit sürüm — pinsiz >=0.115, prometheus-fastapi-instrumentator==7.1.0 ile uyumsuz yeni bir starlette çekip /nlp-api/* uçlarını 500'letiyordu (route.path → _IncludedRouter hatası)
 uvicorn>=0.30
 torch>=2.8
 transformers==4.46.3

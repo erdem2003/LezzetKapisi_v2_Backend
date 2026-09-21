@@ -12,10 +12,11 @@
 #    (compose: ./services/chatbot/chroma → /app/chroma; K8s: PVC).
 #    Gömseydik her yeniden indeksleme imaj yeniden derlemesi gerektirirdi.
 #
-# 2) VERİTABANINA SALT OKUNUR BAĞLANIR.
-#    CHATBOT_*_DB_URL değerleri `chatbot_ro` rolünü gösterir; yazma yetkisi
-#    Postgres seviyesinde yoktur (deploy/docker/postgres/chatbot_ro.sql).
-#    İmajda ekstra bir önlem gerekmez — kısıt veritabanında.
+# 2) VERİTABANINA HİÇ BAĞLANMAZ (F4, mimari denetim düzeltmesi).
+#    Eskiden chatbot_ro salt-okunur rolüyle menu_db/business_db'ye doğrudan SQL
+#    atıyordu (database-per-service ihlali); artık business/menu servislerinin
+#    internal HTTP uçlarını çağırıyor (services/chatbot/db.py, httpx.AsyncClient).
+#    chatbot_ro rolü Postgres'ten DROP edildi — imajda DB bağlantı bilgisi yok.
 #
 # NOT: torch YOK. Chatbot modeli kendi çalıştırmaz, OpenAI'ye HTTP atar →
 # imaj NLP/YOLO'nun aksine küçüktür.

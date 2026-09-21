@@ -696,6 +696,20 @@ async def count_check_ins(db: DB, business_id: UUID, days: int) -> int:
     return int(row["n"]) if row else 0
 
 
+async def aktif_checkin_sayisi(db: DB, business_id: UUID) -> int:
+    """#60 — 'şu an X kişi burada': süresi henüz dolmamış check-in sayısı.
+
+    `count_check_ins`den farkı: gün penceresi değil, `expires_at > now()` — yalnızca
+    ŞU AN geçerli olanlar. Aynı kullanıcının aynı işletmede üst üste açtığı birden
+    çok aktif satır (QR'sız sonra QR'lı, bkz. active_check_in) burada AYRI sayılır;
+    kaba bir yoğunluk sinyali için bu kabul edilebilir (kesin kişi sayısı değil)."""
+    row = await db.fetchrow(
+        "SELECT count(*) AS n FROM check_ins WHERE business_id = $1 AND expires_at > now()",
+        business_id,
+    )
+    return int(row["n"]) if row else 0
+
+
 async def delete_user_check_ins(db: DB, user_id: UUID) -> int:
     """KVKK — hesap silinince kullanıcının BAŞKA işletmelere yaptığı check-in'ler de gider.
     (Kendi işletmesininkiler business silinirken CASCADE ile zaten gidiyor.)
@@ -938,6 +952,78 @@ async def ids_by_city(db: DB, city: str, district: str | None = None) -> list[UU
     return [r["business_id"] for r in rows]
 
 
+# --- İÇ UÇ (chatbot) — mimari denetim -----------------------------------------
+# chatbot_ro rolüyle business_db'ye DOĞRUDAN bağlanan services/chatbot/repository/
+# business_repo.py'nin list_businesses/find_by_names/by_ids fonksiyonlarının SQL
+# deseni buraya taşındı (birebir aynı filtre mantığı); chatbot artık bu ucu HTTP
+# ile çağıracak (database-per-service ihlali kapatılıyor). curated()/search_by_name()
+# ile AYNI desen: JOIN yalnız FİLTRELEME/SIRALAMA için — oynak sayaçlar router'da
+# _attach_stats ile TAZE bindirilir, burada bayat JOIN sonucu döndürülmez.
+_INTERNAL_SORT = {
+    "puan":     "s.average_star DESC NULLS LAST",
+    "oy":       "s.count_star DESC NULLS LAST",       # en çok OY alan (ortalamadan farklı)
+    "yorum":    "s.count_comments DESC NULLS LAST",
+    "yeni":     "b.created_at DESC",
+    "rastgele": "random()",
+    "ad":       "b.business_name_lower ASC",
+}
+
+
+async def internal_filter(
+    db: DB,
+    *,
+    siralama: str = "puan",
+    limit: int = 5,
+    city: "str | None" = None,
+    district: "str | None" = None,
+    ids: "list[UUID] | None" = None,
+    names: "list[str] | None" = None,
+    text: "str | None" = None,
+    min_votes: int = 0,
+) -> list[asyncpg.Record]:
+    """İÇ UÇ — chatbot'un işletme tool'ları için tek, esnek filtre sorgusu.
+
+    ids VE names AYRI parametre ama TEK sorguda birleşir: chatbot LLM'i birden çok
+    işletmeyi karşılaştırırken tek çağrıda hepsini alsın diye (N+1'e düşmesin).
+    names eşleşmesi business_name_lower ÜZERİNDEN (index'li) tam eşleşme arar —
+    chatbot repo'sundaki find_by_names ile birebir aynı davranış.
+
+    min_votes YALNIZCA siralama='puan' iken uygulanır — chatbot repo'sundaki orijinal
+    davranış korundu: "en güvenilir puanlılar" sorusu min_votes ister, diğer
+    sıralamalarda (yeni/rastgele/ad) bu eşiğin bir anlamı yok."""
+    args: list = []
+
+    def bagla(deger) -> str:
+        args.append(deger)
+        return f"${len(args)}"
+
+    kosullar: list[str] = []
+    if city:
+        kosullar.append(f"b.city = {bagla(city)}")
+    if district:
+        kosullar.append(f"b.district ILIKE {bagla(district.strip())}")
+    if ids:
+        kosullar.append(f"b.business_id = ANY({bagla(ids)}::uuid[])")
+    if names:
+        kucuk = [n.strip().lower() for n in names if n and n.strip()]
+        if kucuk:
+            kosullar.append(f"b.business_name_lower = ANY({bagla(kucuk)}::text[])")
+    if text:
+        kosullar.append(f"b.business_name_lower ILIKE {bagla(f'%{text.strip().lower()}%')}")
+    if siralama == "puan" and min_votes:
+        kosullar.append(f"COALESCE(s.count_star, 0) >= {bagla(min_votes)}")
+
+    where = f"WHERE {' AND '.join(kosullar)}" if kosullar else ""
+    sql = (
+        f"SELECT {_CURATED_COLS} FROM businesses b "
+        f"LEFT JOIN business_stats s USING (business_id) "
+        f"{where} "
+        f"ORDER BY {_INTERNAL_SORT.get(siralama, _INTERNAL_SORT['puan'])} "
+        f"LIMIT {bagla(limit)}"
+    )
+    return await db.fetch(sql, *args)
+
+
 # Arama sıralaması — kullanıcı çipten seçer. Değerler WHITELIST (SQL'e gömülür; parametre DEĞİL,
 # o yüzden enjeksiyon yok — yalnızca bu sabit sözlükteki ifadeler kullanılır).
 _SEARCH_SORT = {
@@ -1100,6 +1186,72 @@ async def label_trend(db: DB, business_id: UUID, weeks: int) -> list[asyncpg.Rec
         GROUP BY 1 ORDER BY 1
         """,
         business_id, weeks,
+    )
+
+
+# --- #56 — Hijyen/şikâyet uyarı rozeti (tüketiciye görünür) ------------------
+#
+# Veri ZATEN hazır (label_trend ile aynı desen, #27'de işletme paneline yazılıyordu);
+# bu fonksiyon aynı sayacı TÜKETİCİYE taşıyor. Yeni sorgu değil — mevcut FILTER
+# (WHERE 0 = ANY(labels)) desenini tek bir eşik karşılaştırmasına indirger.
+
+async def hijyen_uyarisi(db: DB, business_id: UUID) -> bool:
+    """Son 7 gündeki hijyen etiketli yorum sayısı önceki 7 güne göre kayda değer
+    arttıysa True. Eşik: son 7 günde >=3 VE önceki 7 güne göre >=2x — az sayıda
+    yorumla ("1 yorum, 1 hijyen" gibi) yanlış alarm vermesin diye ikisi birden.
+    """
+    row = await db.fetchrow(
+        """
+        SELECT
+            count(*) FILTER (
+                WHERE 0 = ANY(labels) AND created_at > now() - interval '7 days'
+            ) AS son_7_gun,
+            count(*) FILTER (
+                WHERE 0 = ANY(labels)
+                  AND created_at <= now() - interval '7 days'
+                  AND created_at > now() - interval '14 days'
+            ) AS onceki_7_gun
+        FROM business_comments
+        WHERE business_id = $1 AND classified = true AND status = 'visible'
+        """,
+        business_id,
+    )
+    son, onceki = row["son_7_gun"], row["onceki_7_gun"]
+    return son >= 3 and son >= 2 * max(onceki, 1)
+
+
+# --- #58 — Admin: şehir/ilçe duygu haritası -----------------------------------
+#
+# label_trend'in (haftaya göre GROUP BY, TEK işletme) aynı deseni — burada ilçeye
+# göre GROUP BY, TÜM işletmeler. Yeni bir fikir değil, aynı sorgunun eksenini
+# değiştirmek.
+
+async def duygu_haritasi(db: DB, plaka: str, gun: int) -> list[asyncpg.Record]:
+    """Bir ilin her ilçesindeki etiket sayılarını döner (8 etiket ayrı sütun).
+
+    `plaka`: businesses.city ile aynı sözleşme — PLAKA KODU ("06"), şehir adı değil
+    (geo_tools.py'deki get_businesses_by_city / mobil CitySelector ile aynı format).
+    classified=false yorumlar sayılmaz (label_trend ile aynı gerekçe)."""
+    secimler = ",\n               ".join(
+        f"count(*) FILTER (WHERE {i} = ANY(c.labels)) AS {ad}"
+        for i, ad in enumerate(LABEL_ADLARI)
+    )
+    return await db.fetch(
+        f"""
+        SELECT b.district AS ilce,
+               count(*) AS yorum_adet,
+               {secimler}
+        FROM business_comments c
+        JOIN businesses b ON b.business_id = c.business_id
+        WHERE b.city = $1
+          AND c.classified = true
+          AND c.status = 'visible'
+          AND c.created_at > now() - make_interval(days => $2)
+          AND b.district IS NOT NULL
+        GROUP BY b.district
+        ORDER BY yorum_adet DESC
+        """,
+        plaka, gun,
     )
 
 

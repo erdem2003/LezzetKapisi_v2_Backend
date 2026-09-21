@@ -1,11 +1,13 @@
 # Chatbot servisine ÖZEL bağımlılıklar.
 # Ortak paketler (python-jose, python-dotenv) kök requirements.txt'te.
 
-asyncpg==0.30.0            # menu_db + business_db salt okunur sorgular (repository/)
 fastapi==0.115.5           # web framework (main.py, routers)
 uvicorn[standard]==0.32.1  # ASGI sunucu
 python-multipart==0.0.12   # /transcribe ses dosyası yüklemesi (UploadFile)
 redis==5.2.1               # cache Redis — shared/cache.py (RAG yanıtı ve tool sonuçları)
+# F4: business/menu servislerinin internal HTTP uçlarını çağırır (repository/, db.py).
+# Önceden openai paketi üzerinden GEÇİŞLİ (transitive) geliyordu — artık doğrudan.
+httpx==0.28.1               # business/menu internal HTTP çağrıları (asyncpg'nin yerine)
 
 
 # --- LangGraph / LangChain ---

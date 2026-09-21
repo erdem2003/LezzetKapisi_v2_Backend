@@ -15,7 +15,7 @@ from uuid import UUID
 
 from langchain_core.tools import tool
 
-from services.chatbot.db import menu_pool
+from services.chatbot import db
 from services.chatbot.repository import menu_repo
 from services.chatbot.tools.common import (
     bos,
@@ -46,7 +46,7 @@ def _uuidler(degerler: "list[str] | None") -> "list[UUID] | None":
 
 
 async def _liste(tip: str = "food_list", **filtreler) -> dict:
-    rows = await menu_repo.list_foods(menu_pool(), **filtreler)
+    rows = await menu_repo.list_foods(db.menu_http(), **filtreler)
     if not rows:
         return bos(tip, "Bu kriterlere uyan yemek bulunamadı.")
     return yanit(tip, await isletme_adlarini_ekle(satirlar(rows)))
@@ -62,7 +62,7 @@ async def get_all_food_categories() -> dict:
     Kullanıcı "hangi kategoriler var" diye sorduğunda çağır. Tek bir kategorinin
     id'si lazımsa get_category_id_by_name daha hızlıdır.
     """
-    rows = await menu_repo.all_categories(menu_pool())
+    rows = await menu_repo.all_categories(db.menu_http())
     if not rows:
         return bos("category_list", "Kategori listesi boş.")
     return yanit("category_list", satirlar(rows))
@@ -75,7 +75,7 @@ async def get_category_id_by_name(name: str) -> dict:
     Kategori filtresi olan tool'lara (get_top_rated_foods, get_cheapest_foods ...)
     category_id vermeden önce bunu çağır. Kısmi eşleşme yeterlidir.
     """
-    kayit = await menu_repo.category_by_name(menu_pool(), name)
+    kayit = await menu_repo.category_by_name(db.menu_http(), name)
     if not kayit:
         return bos("category_list", f"'{name}' diye bir yemek kategorisi bulunamadı.")
     return yanit("category_list", [kayit])
@@ -242,7 +242,7 @@ async def compare_foods(menu_ids: list[str]) -> dict:
     ids = _uuidler(menu_ids) or []
     if len(ids) < 2:
         return bos("comparison_food", "Karşılaştırma için en az iki geçerli yemek id'si gerekli.")
-    rows = await menu_repo.foods_by_ids(menu_pool(), ids)
+    rows = await menu_repo.foods_by_ids(db.menu_http(), ids)
     if not rows:
         return bos("comparison_food", "Verilen id'lerle yemek bulunamadı.")
     return yanit("comparison_food", await isletme_adlarini_ekle(satirlar(rows)))

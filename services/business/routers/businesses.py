@@ -56,6 +56,7 @@ from services.business.schemas import (
     CommentCreate,
     CommentOut,
     CommentVoteRequest,
+    InternalCommentsOut,
     LabelTrendPoint,
     MyStarOut,
     ReplyRequest,
@@ -365,6 +366,45 @@ async def internal_business_ids(
 
 
 # ---------------------------------------------------------------------------
+# internal — mimari denetim: chatbot_ro'nun business_db'ye DOĞRUDAN bağlandığı
+# services/chatbot/repository/business_repo.py'nin list_businesses/find_by_names/
+# by_ids fonksiyonlarının YERİNİ alır. Chatbot artık bu ucu HTTP ile çağırır.
+# ids/names TEK sorguda birleşir (N+1'e düşmesin diye) — chatbot tarafında üç ayrı
+# repo fonksiyonu yerine tek uç.
+# ---------------------------------------------------------------------------
+@router.get(
+    "/internal/businesses",
+    dependencies=[Depends(require_internal_token)],
+    response_model=list[BusinessOut],
+)
+async def internal_list_businesses(
+    city: str | None = Query(None, min_length=1, max_length=2, description="Plaka kodu"),
+    district: str | None = Query(None, max_length=80),
+    ids: str | None = Query(None, description="Virgülle ayrılmış işletme id'leri"),
+    names: str | None = Query(None, description="Virgülle ayrılmış işletme adları (tam eşleşme)"),
+    text: str | None = Query(None, max_length=120, description="Ada göre içeren arama"),
+    min_votes: int = Query(0, ge=0, description="siralama=puan iken minimum oy eşiği"),
+    siralama: str = Query("puan", pattern="^(puan|oy|yorum|yeni|rastgele|ad)$"),
+    limit: int = Query(5, ge=1, le=100),
+):
+    """İÇ UÇ — chatbot'un işletme tool'ları için filtrelenmiş+sıralanmış liste."""
+    pool = get_pool()
+    id_listesi: list[UUID] | None = None
+    if ids:
+        try:
+            id_listesi = [UUID(p.strip()) for p in ids.split(",") if p.strip()]
+        except ValueError:
+            raise HTTPException(status_code=422, detail="id listesi geçersiz.")
+    ad_listesi = [n for n in (p.strip() for p in names.split(",")) if n] if names else None
+
+    rows = await br.internal_filter(
+        pool, siralama=siralama, limit=limit, city=city, district=district,
+        ids=id_listesi, names=ad_listesi, text=text, min_votes=min_votes,
+    )
+    return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
 # detail (+ tıklama)
 @router.get("/businesses/discover", response_model=SearchResultOut)
 async def discover(
@@ -456,6 +496,19 @@ async def get_business(
     for f in _STAT_FIELDS:
         merged[f] = stats[f]
     _guven_bindir(merged)
+    # #56 — hijyen uyarısı: yalnız DETAY ucunda hesaplanır (liste/arama'da her satır
+    # için ayrı sorgu pahalı olurdu), best-effort (patlarsa sayfa yine açılır).
+    try:
+        merged["hijyen_uyarisi"] = await br.hijyen_uyarisi(pool, business_id)
+    except Exception as e:
+        logger.warning("hijyen uyarisi hesaplanamadi (sayfa yine de acildi): %s", e)
+        merged["hijyen_uyarisi"] = False
+    # #60 — canlı doluluk: aynı desen (yalnız detay ucu, best-effort).
+    try:
+        merged["aktif_checkin"] = await br.aktif_checkin_sayisi(pool, business_id)
+    except Exception as e:
+        logger.warning("aktif checkin sayisi hesaplanamadi (sayfa yine de acildi): %s", e)
+        merged["aktif_checkin"] = 0
     return _profili_duzenle(merged)   # open_now HER YANITTA yeniden hesaplanır (cache'ten gelmez)
 
 
@@ -1348,6 +1401,49 @@ async def internal_business_ids_nearby(
     """İÇ UÇ — yarıçap içindeki işletme id'leri, EN YAKIN önce."""
     ids = await br.ids_nearby(get_pool(), lat, lng, radius_m, limit)
     return [str(i) for i in ids]
+
+
+# ---------------------------------------------------------------------------
+# internal — mimari denetim: chatbot_ro'nun business_db'ye DOĞRUDAN bağlandığı
+# business_repo.py'nin nearby(...) fonksiyonunun yerini alır. Yukarıdaki
+# business-ids-nearby ile KARIŞTIRILMASIN: o yalnızca id döner (Menu servisi onu
+# kullanıyor, şekli DEĞİŞTİRİLMEDİ — kod tekrarı yok, aynı br.list_nearby +
+# public /nearby ucuyla BİREBİR AYNI repository çağrısı yeniden kullanılıyor).
+# ---------------------------------------------------------------------------
+@router.get(
+    "/internal/businesses/nearby",
+    dependencies=[Depends(require_internal_token)],
+    response_model=list[BusinessNearbyOut],
+)
+async def internal_businesses_nearby(
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    radius_m: int = Query(5000, ge=1, le=200000),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """İÇ UÇ — chatbot'un "yakınımdaki" sorusu için TAM kayıt (id değil profil + sayaç)."""
+    pool = get_pool()
+    rows = await br.list_nearby(pool, lat, lng, radius_m, limit)
+    return await _attach_stats(pool, [dict(r) for r in rows])
+
+
+# ---------------------------------------------------------------------------
+# internal — mimari denetim: chatbot'un summary.py:_yorumlari_al fonksiyonunun
+# yerini alır. Sorgu br.recent_comments_for_summary ZATEN VARDI (chatbot'un kendi
+# sorgusuyla birebir aynı); burada yalnızca HTTP'ye açılıyor, yeni SQL YOK.
+# ---------------------------------------------------------------------------
+@router.get(
+    "/internal/comments/{business_id}",
+    dependencies=[Depends(require_internal_token)],
+    response_model=InternalCommentsOut,
+)
+async def internal_comments(
+    business_id: UUID,
+    limit: int = Query(60, ge=1, le=200, description="chatbot summary.py MAX_YORUM ile aynı varsayılan"),
+):
+    """İÇ UÇ — en yeni GÖRÜNÜR yorumların metinleri (#15 yorum özeti için ham girdi)."""
+    yorumlar = await br.recent_comments_for_summary(get_pool(), business_id, limit)
+    return {"comments": yorumlar}
 
 
 # ---------------------------------------------------------------------------

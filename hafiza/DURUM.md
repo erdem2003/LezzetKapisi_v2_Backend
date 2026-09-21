@@ -3,7 +3,7 @@
 > "Şu an neredeyiz, hangi karar neden verildi" dosyası.
 > Sıradaki işler ve madde ayrıntıları burada değil: `RAKIP_ANALIZI.md` (pano) ve `faz0–4.md`.
 >
-> **Son güncelleme:** 2026-08-23
+> **Son güncelleme:** 2026-09-16
 
 ---
 
@@ -198,7 +198,38 @@ bir güvenlik ağı.
 Kalan sürenin çoğu **bcrypt** (kasıtlı olarak yavaş). C2'nin kazancı ham gecikme değil:
 SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi beklerken açık kalmıyor**.
 
-### 2.3 Ortam notları (tekrar tekrar karşımıza çıkıyor)
+### 2.3 Chatbot artık database-per-service'i ihlal etmiyor (2026-09-16)
+
+**Karar:** Chatbot servisinin `chatbot_ro` rolüyle `menu_db`/`business_db`'ye DOĞRUDAN SQL
+bağlantısı kaldırıldı; artık business/menu servislerinin yeni internal HTTP uçlarını
+(`internal_headers()` + paylaşılan `httpx.AsyncClient`) çağırıyor — worker'ların internal
+silme uçlarını çağırdığı desenin aynısı.
+
+**Neden geri alındı:** Bu doğrudan-okuma v1→v2 geçişinde **bilinçli** bir tasarım kararıydı
+("Firestore yerine PostgreSQL read-model", `hafiza/backend.md` eski notu) ama mimari denetim
+bunu gerçek bir risk olarak işaretledi: business/menu şema değişikliği chatbot'u API
+sözleşmesi olmadan sessizce kırabilirdi, ve chatbot pod'unun iki farklı servisin Postgres'ine
+ağ erişimi olması ele geçirilirse etki alanını genişletiyordu. Kısa vadeli kazanç (basitlik),
+uzun vadeli mimari saflığa değmedi.
+
+**Yeni uçlar:** business'ta 3 (`internal/businesses`, `internal/businesses/nearby`,
+`internal/comments/{id}`), menu'de 6 (`internal/foods`, `internal/categories`,
+`internal/categories/{id}/business-ids`, `internal/users/{id}/taste-profile`/`tried-foods`/
+`recommendations`). Cities/districts için yeni uç AÇILMADI — business'ta zaten public+cache'li
+`/geo/cities`, `/geo/districts` vardı, aynı SQL'i internal altında tekrar açmak kod tekrarı
+olurdu.
+
+**Bilinen sınırlama (kabul edildi):** `menu_repo.list_foods` çoklu `business_id` geldiğinde
+paralel istekle birleştirip `limit`'e kırpıyor, global yeniden sıralama yapmıyor; `min_votes`
+menu tarafında filtre whitelist'ine girmedi, sessizce yok sayılıyor. İkisi de pratik etkisi
+düşük (çoğunlukla tek işletme sorgulanıyor; oysuz kayıt zaten ortalamaya göre sona düşüyor).
+
+**Doğrulama:** `chatbot_ro` rolü Postgres'ten KALICI olarak `DROP` edildi (hem `business_db`
+hem `menu_db`, `\du` ile temiz olduğu görüldü) — geri dönüş yok, ihlal kod seviyesinde değil
+veritabanı seviyesinde de imkânsız hale getirildi. 331 test (tam paket) bir kez tam yeşil
+koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) ayrıca yeşil.
+
+### 2.4 Ortam notları (tekrar tekrar karşımıza çıkıyor)
 
 - **Port çakışması:** `kavramla` adlı diğer proje **5433** ve **6379** portlarını kullanıyor.
   Lezzet altyapısını kaldırmadan önce onun konteynerleri durdurulmalı (`docker stop kavramla_*`).
@@ -220,11 +251,29 @@ SMTP round-trip'i istek yolundan çıktı ve **DB transaction'ı dış servisi b
   ve `BUILD SUCCESSFUL` görünmeli; bitirirken `assembleDebug` koştur.
 - **Kotlin `setX` tuzağı:** `var commentSort` alanı JVM'de `setCommentSort(String)` üretir;
   aynı adlı fonksiyon "platform declaration clash" verir. Projede `selectX` deseni kullanılır.
+- **Docker imaj derlemesi düşük RAM'de sessizce öldürülür:** 2026-09-15/16'da chatbot imajı
+  (langchain/chromadb/openai bağımlılık ağacı ağır) iki kez arka arkaya "sistem belleği az"
+  denip harness tarafından durduruldu — host'ta yalnızca ~500 MB boş RAM kalmıştı (WSL2 VM
+  `vmmemWSL` tek başına ~4 GB tutuyor + Android Studio/emülatör/tarayıcı üstüne binince).
+  Belirti "docker system df" bile bazen "no such file" hatası verdi (yarım kalan build'in
+  bıraktığı tutarsız snapshot referansı) — `docker builder prune -f` bunu temizledi. Disk
+  değil RAM sorunuysa `docker builder prune` çare değildir, gerçek çare kapatılabilecek ağır
+  host süreçlerini (emülatör, gereksiz sekme) kapatmak; olmuyorsa yeniden dene, ikinci
+  seferde genelde katman önbelleği zaten var, daha az bellek gerekir.
 
 ---
 
 ## 3. Açık kalan kararlar
 
+- **Eski chatbot_ro/doğrudan-SQL yorumları temizlenmedi** *(2026-09-16, kapsam dışı bırakıldı)*
+  §2.3'teki chatbot mimari düzeltmesi kod ve ana hafıza dosyalarını (backend.md, README.md,
+  docker-compose.yaml) güncelledi ama şu dosyalardaki eski açıklamalar hâlâ "chatbot_ro ile
+  salt okunur bağlanır" diyor: `services/chatbot/tools/business_tools.py:2`,
+  `services/chatbot/tools/food_tools.py:2`, `services/chatbot/graph.py:33`,
+  `.claude/agents/backend-mikroservis.md:57`, `.claude/agents/yapay-zeka.md:33,90`,
+  `.claude/skills/ai-katmani/SKILL.md:36,169`. Davranışı etkilemiyor (yanlış yorum/doküman,
+  yanlış kod değil) — ama bir sonraki ajan oturumu bu dosyaları okuyup eski kuralı hâlâ
+  geçerli sanabilir. Ayrı bir hafıza/doküman taraması gerektirir.
 
 - **Faz 3 mobil tasarım dili: Bilgi Yoğun** *(2026-08-22, kullanıcı seçimi — 3 alternatiften "B" etiketliydi)*
   Kampanya akışında üç alternatif sunuldu, bilgi yoğun düzen seçildi: filtre çipleri,
@@ -566,6 +615,44 @@ Bir Figma UI kit'inden (`Restaurant Booking`) login/register düzeni + 3 tanıt�
   (v2'de zorunlu), tanıtım metinleri **sipariş uygulamasına** ait (Lezzet Kapısı sipariş almaz).
 - **Ders:** ekran tasarımını kodlamadan önce **görsel onay al**. `rule.md`'deki "3 seçenek" kuralı
   hazır tasarım verildiğinde devreye girmiyor sanılmıştı; yine de önce nasıl görüneceğini göstermek gerekiyor.
+
+### 3.2 Güvenlik denetimi (2026-09-18) — 2 gerçek açık bulundu, ikisi de düzeltildi
+
+Kullanıcı isteğiyle tüm backend'e (SQLi, IDOR, JWT, rate limit, sır sızıntısı, gateway internal
+kapatma) statik + canlı zararsız test taraması yapıldı. Temiz çıkanlar: ham SQL her yerde
+parametrik (`bagla()` deseni — değer her zaman `$N` ile bağlanıyor, hiç f-string'e raw değer
+splice edilmiyor), JWT `algorithms=[...]` sabit (algoritma karışıklığı yok), `.env` doğru
+gitignore'da, `/[^/]+/internal(/|$)` gateway regex'i case/encoding/double-slash bypass'larına
+kapalı (canlı test edildi), doğrulama kodu 3 denemede rotasyonlanıyor (brute-force korumalı).
+
+**Bulgu 1 — IDOR / yetkisiz dosya silme (media servisi, YÜKSEK).**
+`POST /media/images`'daki `old_url` alanı, silinecek objenin ÇAĞIRANA ait olup olmadığını
+kontrol etmiyordu — yalnızca URL'in bizim bucket'a ait olup olmadığına bakılıyordu
+(`gcs.delete_by_url`). Herhangi bir oturum açmış kullanıcı, herkese açık `profile_photo`/
+`food_photo_url` gibi bir URL'i kendi (alakasız) yükleme isteğinde `old_url` olarak göndererek
+BAŞKA bir işletmenin/kullanıcının fotoğrafını sildirebiliyordu. **Düzeltme:**
+`services/media/routers/media.py` — silmeden önce `old_url`'in `profile_photos/{user.user_id}/`
+önekini taşıdığı kontrol ediliyor, taşımıyorsa sessizce atlanıp loglanıyor (upload'ın kendisi
+yine başarılı olur — best-effort silme, esas iş bloklanmaz). Canlı doğrulandı: başka kullanıcının
+klasörünü işaret eden `old_url` ile yükleme yapıldı → upload 200 döndü, silme atlandı ve
+loglandı.
+
+**Bulgu 2 — Zamanlama yan kanalıyla e-posta sızıntısı (auth servisi, ORTA).**
+`POST /auth/login`, "hesap yok" ve "şifre yanlış" için AYNI genel mesajı döndürüyordu (niyet
+doğruydu — kod yorumunda da yazılıydı) ama `cred is not None and await verify_password(...)`
+kısa devresi hesap yoksa bcrypt'i HİÇ çalıştırmıyordu. bcrypt ~100-300ms sürdüğü için "hesap yok"
+yanıtı "şifre yanlış" yanıtından ölçülebilir derecede hızlı dönüyor, mesaj aynı olsa da yanıt
+SÜRESİ hangi e-postaların kayıtlı olduğunu sızdırıyordu. **Düzeltme:**
+`services/auth/routers/auth.py` — hesap yoksa da bcrypt sabit bir dummy hash'e karşı çalıştırılıyor
+(`_DUMMY_HASH`), böylece iki durumun süresi eşitleniyor.
+
+İkisi de yeniden derlenip (`docker compose build media auth`) canlı test edildi, ilgili pytest
+paketleri (`-k "auth or media or login"`, 22 test) yeşil.
+
+**Kapsam dışı/düşük öncelik (bilerek düzeltilmedi):** nginx `server_tokens` kapatılmamış (versiyon
+sızıntısı, düşük risk) · `nlp/requirements.txt`'te `uvicorn>=0.30` hâlâ pinsiz (fastapi'deki gibi
+gerçek bir kırılma henüz yaşanmadı, ama aynı sınıf risk — bkz. `faz4.md` #41'deki fastapi pin
+bulgusu).
 
 ---
 

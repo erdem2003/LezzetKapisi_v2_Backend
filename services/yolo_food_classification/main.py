@@ -21,6 +21,7 @@ from io import BytesIO
 
 from fastapi import APIRouter, Depends, FastAPI, File, UploadFile
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from PIL import Image
 
 from shared.logging_setup import install_request_id, setup_logging
@@ -42,6 +43,12 @@ setup_logging("food-classification")
 
 app = FastAPI(title="YOLO Food Classification Service")
 install_request_id(app, "food-classification")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
+
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# food-classification:8000/metrics'e sorar — health/ready gibi bilinçli olarak dış yüzeyde değil.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
 router = APIRouter(prefix="/food-classification", tags=["food-classification"])
 
 

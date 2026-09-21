@@ -58,6 +58,12 @@ CODE_TTL_MIN = 10   # doğrulama kodunun geçerlilik süresi (dakika)
 MAX_ATTEMPTS = 3    # kaç yanlış denemeden sonra yeni kod üretilir
 MAX_RESEND = 5      # toplam kaç kez yeni kod üretilebilir (e-posta bombasını sınırlar)
 
+# Sabit bcrypt hash — hesap YOKKEN de bcrypt'in tam süresi kadar beklensin diye.
+# Olmadan: cred is None kısa-devre yapıp bcrypt hiç çalışmazdı → "hesap yok" yanıtı
+# "şifre yanlış" yanıtından ölçülebilir derecede HIZLI dönerdi. Mesaj aynı olsa da
+# yanıt SÜRESİ e-postanın kayıtlı olup olmadığını sızdırırdı (zamanlama yan-kanalı).
+_DUMMY_HASH = "$2b$12$bILQw/IL7InplPfVlWu3uOd1mp/vfJZAwuB2dujHY1BA5tfrr6uEK"
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -243,9 +249,11 @@ async def login(body: LoginRequest):
     cred = await cr.get_credential_by_email(pool, body.email)
 
     # Kullanıcı yok veya şifre yanlış → aynı generic mesaj (e-posta sızdırmamak için).
-    ok = cred is not None and await asyncio.to_thread(
-        verify_password, body.password, cred["password_hash"]
-    )
+    # bcrypt HER İKİ durumda da çalışır (hesap yoksa sabit dummy hash'e karşı) —
+    # yoksa yanıt süresi mesajdan bağımsız olarak hesabın var olup olmadığını sızdırırdı.
+    password_hash = cred["password_hash"] if cred is not None else _DUMMY_HASH
+    verified = await asyncio.to_thread(verify_password, body.password, password_hash)
+    ok = cred is not None and verified
     if not ok:
         raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
     if not cred["email_verified"]:

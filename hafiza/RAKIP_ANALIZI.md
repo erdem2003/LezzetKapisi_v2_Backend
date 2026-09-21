@@ -13,6 +13,9 @@
 | `faz2.md` | **Farklılaşma**: #23 · #24 · #32 · #26 · #27 · #15 · #17 (+4 ⏸) |
 | `faz3.md` | **Olgunluk / rakip paritesi**: 16 madde (tamamı ⏸) |
 | `faz4.md` | **Mühendislik vitrini**: #38 · #39 · #40 · #41 · #42 · #43 · #44 · #45 |
+| `faz5.md` | **Yönetim (Admin)**: #52 · #53 · #54 · #55 (+ #41'i devralır) |
+| `faz6.md` | **Ürün Zekâsı + Admin Genişletmesi**: #56 · #57 · #58 · #59 |
+| `faz7.md` | **Canlı Sinyal + Bildirim + Sesli Chatbot**: #60 · #61 · #62 |
 
 > **Birleştirme geçmişi (2026-08-21):** `current_state.md` (durum + kritik yol) ·
 > `KESINLIKLE_EKLENECEKLER.md` (M1–M6 kararı) · `YAPILABILECEKLER.md` (fikir havuzu) ·
@@ -44,15 +47,17 @@
 bölümüne tek satır sonuç notu ekle, (c) şema değiştiyse `veri_modeli.md`'yi güncelle,
 (d) üstteki "son güncelleme" tarihini değiştir. Detaylı ritüel: `hafiza-senkron` skill'i.
 
-**Numaralandırma:** maddeler `#1`–`#45` ile tek sırada. Eski kimlikler (`M1–M6`, `G1–G18`,
-`A/B/C/D` havuz kodları, `F2/F3`) her başlıkta **eski ad** olarak korundu ki ajanlar ve
-skill'ler eski atıfları çözebilsin.
+**Numaralandırma:** maddeler `#1`–`#62` ile tek sırada (son madde `#62`, yeni boşluk `#63`'ten
+devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F2/F3`) her başlıkta
+**eski ad** olarak korundu ki ajanlar ve skill'ler eski atıfları çözebilsin.
 
 > ⚠️ **Eski `G1`/`G2` çakışması çözüldü:** kritik yoldaki `G1` (log) / `G2` (doküman) ile rakip
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
-> yol `#F1–#F6`, özellikler `#1–#45`.
+> yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-08-23
+**Son güncelleme:** 2026-09-17 — #41 (Prometheus+Grafana) tamamlandı; #52/#53 tamamlandı;
+#54 kısmen (WebView panel render sorunu, kullanıcıyla kapsam dışına alındı, bkz. faz5.md);
+Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamlandı, bkz. faz7.md.
 
 ---
 
@@ -147,7 +152,7 @@ skill'ler eski atıfları çözebilsin.
 | **#39** | CI/CD — GitHub Actions | D1 | 🟢⭐ | ✅ |
 | **#40** | Yük testi (p95, cache A/B, worker hızı) | D2 | 🟢⭐ | ✅ |
 | **#42** | Mutabakat taraması (`classified=false`) | D5 | 🟢 | ✅ |
-| **#41** | Prometheus + Grafana (kuyruk derinliği) | D3 | 🟡 | ⏸ |
+| **#41** | Prometheus + Grafana (kuyruk derinliği) | D3 | 🟡 | ✅ |
 | **#43** | Birleşik OpenAPI (gateway) | D7 | 🟢 | ✅ |
 | **#44** | Idempotency-Key (yazma yolu) | D8 | 🟢 | ✅ |
 | **#45** | Yedekleme / geri yükleme | D9 | 🟢 | ✅ |
@@ -158,6 +163,112 @@ skill'ler eski atıfları çözebilsin.
 > Tasarım ve dilim dökümü `cekilis.md`'de. **Para akmaz** — işletme kendi ürününü
 > pazarlama amacıyla verir, bu yüzden §5'teki "sipariş/ödeme yapılmayacak" kararını
 > ihlal etmez.
+>
+> **#41 notu (2026-09-17):** 8 FastAPI servisine `prometheus-fastapi-instrumentator` ile
+> tek satırlık `/metrics` eklendi (gateway bunu dışarı **açmaz** — health/ready gibi
+> internal kalır). Kuyruk derinliği için ayrı, küçük bir servis yazıldı:
+> `monitoring/queue_exporter` — `shared/event_bus.py`'deki `STREAM_*` sabitlerinden stream
+> listesini **otomatik** çıkarır (yeni stream = exporter'a dokunmadan panoya düşer).
+> **Canlı testte gerçek bir tasarım hatası yakalandı ve düzeltildi:** ilk tasarım tek
+> metrik olarak ham `XLEN` veriyordu; ama Redis Streams'te ACK'lenen kayıt kendiliğinden
+> silinmez (yalnızca `MAXLEN ~10000` aşılınca budanır), bu yüzden `XLEN` yalnızca
+> **yükselir/sabit kalır**, hiç **düşmez** — "1000 event bırakıldığında tepe+düşüş görülüyor"
+> ölçütünü XLEN tek başına **karşılayamıyordu** (docs/olcumler.md #40(c)'deki "yalnız
+> XPENDING'e bakmak yanlış" bulgusunun aynısı). Çözüm: asıl panoda tüketici grubunun
+> **gerçek backlog'u** (`lag+pending`, `lk_queue_backlog`) kullanılıyor; ham `XLEN`
+> (`lk_queue_depth`) ikincil/teşhis paneli olarak kaldı. **Canlı doğrulama:** `stream:star`'a
+> 1000 gerçek-id'li event bırakıldı, `lk_queue_backlog` Prometheus'ta **1000 → 522 → 0**
+> olarak düştü (birkaç saniyede), aynı anda `lk_queue_depth` **1007 → 2007**'ye çıkıp orada
+> sabit kaldı — iki metriğin neden ayrı tutulduğunun sayısal kanıtı. Grafana dashboard'u
+> (`monitoring/grafana/dashboards/lezzet-kapisi.json`) datasource + panel'leriyle **otomatik
+> provizyon edilir** (elle "Add data source" tıklama YOK). `docker compose --profile
+> monitoring up -d` ile açılır (varsayılan çekirdekte değil — RAM baskısı, `ai`/`chatbot`
+> profilleriyle aynı desen). Gateway'e `/admin/grafana/` reverse-proxy eklendi (#54'ün
+> WebView'ı için); Grafana anonim salt-okunur modda — gerçek "yalnız admin görsün" kısıtı
+> #54'te mobilin JWT kontrolüyle sağlanacak, bilinçli sınır olarak yazıldı.
+
+### Faz 5 — Yönetim (Admin) → yeni, `veri_modeli.md`'ye rol eklenmeli
+
+> **Neden ayrı faz, Faz 4'e değil:** Faz 4 "jüri görmez ama sorar" mühendislik kanıtı;
+> Faz 5 **rol bazlı, gerçek bir ekran** (admin oturum açınca farklı yere düşer) — ürün
+> özelliği. #41'i (Prometheus+Grafana) tüketen taraf burada.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#52** | Admin rolü (`credentials.role` CHECK'e ekle, JWT claim, gateway yetkilendirme, mobil `GateViewModel` üçüncü dal) | 🟢 | ✅ | — |
+| **#53** | Admin bildirim yayını (tüm / yalnız kullanıcı / yalnız işletme hedefli) | 🟢 | ✅ | #52 · **#13**'ün fan-out deseni |
+| **#54** | Admin gözlemlenebilirlik paneli (mobil ekran, Grafana/Prometheus verisini gösterir) | 🟡 | 🔄 | #52 · **#41 ✅ (karşılandı)** |
+| **#55** | Dağıtık iz (OpenTelemetry + Jaeger/Tempo) | 🔴 | ⏸ | #41'den **ayrı ve daha pahalı** — bkz. not |
+
+> **#52 not:** `services/auth/migrations/20260726120000_create_auth_tables.sql`'deki
+> `CHECK (role = ANY (ARRAY['user','business']))` üçüncü değeri alacak şekilde yeni migration
+> ister (mevcut satır **değiştirilmez**, `ALTER TABLE ... DROP CONSTRAINT ... ADD CONSTRAINT ...`
+> ile yeni migration). Admin hesabı **kayıt ekranından açılmaz** — elle/seed ile oluşturulur
+> (mobil `Kayıt ol` ekranında rol seçeneği olarak GÖRÜNMEZ). Gateway: admin uçları JWT'deki
+> `role=admin` claim'ini kontrol eder (business/user ayrımı zaten var olan desenin üçüncü kolu).
+> Mobil: `GateViewModel.kt:47-48`'deki `if (role == "business") {...} else {...}` ikili dalı
+> üçe çıkar — mevcut kalıbın doğrudan devamı, yeni bir mimari değil.
+>
+> **#53 not:** Yeni servis GEREKMEZ — §5'teki "Notification Service gereksiz" kararı burada da
+> geçerli. `services/business/routers/businesses.py`'deki kampanya yayını zaten
+> `for alici in ...: event_bus.publish(STREAM_PUSH, {"type": EVENT_PUSH_CAMPAIGN,
+> "recipient_id": alici, ...})` döngüsüyle çalışıyor (satır ~795) — admin yayını aynı deseni
+> auth_db.credentials'tan role'e göre filtrelenmiş bir id listesiyle tekrar kullanır. En doğal
+> yeri **auth servisi**: rol sütunu ve credential listesi zaten orada, yeni DB gerekmez. Yeni
+> event türü: `EVENT_PUSH_ADMIN_DUYURU`. push_worker'a yalnızca `SABLONLAR` sözlüğüne bir satır
+> eklenir (worker.py:50-83) — "#13'ün iddiasının kanıtı: yeni iş türü = yeni stream değil, aynı
+> stream'e yeni tür" (burada stream bile yeni değil, sadece tür).
+>
+> **#54 not (2026-09-17 güncellendi — kısmen bitti, 🔄):** Mobil `AdminMetricsScreen.kt`
+> (WebView) yazıldı; yol boyunca üç gerçek sorun bulunup düzeltildi (ngrok interstitial'ı →
+> özel User-Agent, Grafana "Home" dashboard'ı tanımsız → doğrudan dashboard URL'i, WebView
+> viewport → `useWideViewPort`/`loadWithOverviewMode`). Sonuçta Grafana'nın üst chrome'u
+> (nav, breadcrumb, zaman seçici) WebView'de doğru render oluyor, konsol hatası yok — ama
+> panel grid'i (asıl grafikler) boş kalıyor. Backend bağımsız doğrulandı sağlıklı: Prometheus
+> 10/10 target `up`, dashboard API'si 200/gerçek JSON. Sorun Grafana'nın "scenes" motorunun
+> WebView'e özgü bir viewport/ResizeObserver davranışı gibi görünüyor. **Kullanıcıyla karar:**
+> daha fazla debug saatler sürebilir, #41'in asıl kanıtı (Prometheus+Grafana çalışıyor)
+> zaten sağlandı — kapsam dışına alındı, masaüstü tarayıcıdan demo edilebilir. Ayrıntı ve
+> düzeltmelerin tam listesi `faz5.md` #54 sonuç notunda. Seçenek (b) (native Compose özet)
+> hâlâ açık alternatif.
+>
+> **#55 not — OpenTelemetry'yi Prometheus'la karıştırma:** kullanıcı "opentelemetry" dedi ama
+> Prometheus (#41, metrik) ile OpenTelemetry (dağıtık iz, trace) **farklı sorunlar çözer**. #41
+> `prometheus-fastapi-instrumentator` ile **tek satır**; OTel ise **8 servisin hepsine**
+> instrumentation + context propagation + bir toplayıcı (Jaeger/Tempo) ister — üç kapıdan
+> Görünürlük ve Kimlik geçer (jüri "istek 5 servisten geçerken nerede yavaşladı" sorar, mühendislik
+> vitrini kimliğine tam oturur) ama Oturma zayıf: 🔴 3+ gün, kritik yolu geciktirir. **Öneri: önce
+> #41 + #54 bitir (admin isteğinin gerçek karşılığı bu), #55'i yalnız vakit kalırsa al.**
+
+### Faz 6 — Ürün Zekâsı + Admin Genişletmesi → `faz6.md`
+
+> **Neden ayrı faz:** kullanıcının "başka neler ekleyebiliriz?" isteğiyle açılan **yeni özellik
+> keşfi** — Faz 0–5'in devamı değil, ondan sonra bulunan dört ek fırsat. Dördü de var olan
+> repository fonksiyonu/deseninin genişlemesi; hiçbiri yeni tablo/servis/stream gerektirmedi.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#56** | Hijyen/şikâyet uyarı rozeti (tüketiciye görünür) | 🟢 | ✅ | `label_trend` (#12/#27) deseni |
+| **#57** | Admin moderasyon kuyruğu (tüm işletmeler tek listede) | 🟢 | ✅ | #52 (admin rolü) |
+| **#58** | Şehir/ilçe duygu haritası (admin) | 🟡 | ✅ | #52 · #57'nin admin router'ı |
+| **#59** | Sesli arama (Whisper transkripsiyon) | 🟢 | ✅ | `/chatbot/transcribe` (#26 deseni) |
+
+> **#57 en değerli bulgu:** `br.list_reports`/`br.resolve_report` repository fonksiyonları
+> **zaten vardı** (#3'ten), yalnız `require_internal_token` korumalı iç uçlardan erişilebiliyordu.
+> Madde, aynı fonksiyonları `require_role("admin")` ile korunan yeni bir dışa açık uca bağlamaktan
+> ibaret kaldı — sıfır yeni repository kodu. Ayrıntı: `faz6.md`.
+
+### Faz 7 — Canlı Sinyal + Bildirim + Sesli Chatbot → `faz7.md`
+
+> **Neden ayrı faz:** Faz 6'nın devamı olarak yapılan ikinci bir özellik keşfi turu.
+> Dördü de var olan repository fonksiyonu/altyapının genişlemesi; hiçbiri yeni
+> tablo/servis/stream gerektirmedi.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#61** | Fiyat değişim bildirimi (yıldız/yorum verilmiş öğede ≥%10 değişim → push) | 🟢 | ✅ | `price_history` (#24), push_worker (#13) |
+| **#60** | Canlı doluluk göstergesi ("şu an X kişi burada", QR-doğrulanmış) | 🟡 | ✅ | `check_ins` (#47/#49) |
+| **#62** | Chatbot sesli yanıt (TTS, #59'un tersi) | 🟢 | ✅ | Whisper/OpenAI altyapısı |
 
 ### ⛔ Yapılmayacaklar
 
@@ -178,6 +289,9 @@ Faz 1  #8 → #5 → #2+#3+#4 → #1 → #12 → #18      (~7–9 gün)
 Faz 2  #23 → #24 → #32 → #26 → #27 → #15 → #17
 Faz 3  parite maddeleri (zaman kalırsa)
 Faz 4  ölçüm ve vitrin (#38 rapor için zorunlu)
+Faz 5  #52 → #53 · #41 → #54 → (#55 opsiyonel)     (admin — kullanıcı isteği, 2026-09-17)
+Faz 6  #59 → #56 → #57 → #58                        (ürün zekâsı — özellik keşfi, 2026-09-17)
+Faz 7  #61 → #60 → #62                              (canlı sinyal — özellik keşfi, 2026-09-18)
 ```
 
 **Bağımlılık zinciri** — sırayı bozarsan iki kez iş çıkar:
@@ -296,7 +410,7 @@ işlediğini gösterenler): **#13** (`stream:push`) · **#18** (`stream:account_
 | **Transactional outbox** | Analiz edildi, gerekmiyor (`DURUM.md` §2.1): idempotent recompute kendini onarıyor. Yerine **#42**. |
 | **Kendi LLM'ini eğitmek** | BERT zaten fine-tune edildi; ikinci model zaman yakar, katkı getirmez. |
 | **YOLO → Menu iç çağrısı** | Gereksiz: mobil `/food-classification/detect_category`'yi doğrudan çağırıyor, uç JWT'li. |
-| **Notification Service** | Gereksiz: Mail Worker işi görüyor. |
+| **Notification Service** | Gereksiz: Mail Worker (e-posta) + Push Worker/`stream:push` (#13) zaten var. Admin bildirim yayını (**#53**) da yeni servis açmadan bu ikisini kullanır — bkz. Faz 5. |
 ---
 
 ## 6. Faz özeti (`ozetler/fazN-ozet.html`) — içerik şartnamesi
@@ -346,6 +460,8 @@ biri olarak. Fazın kendi dosyasındaki **"Faz bitişi"** bölümü, o faza öze
 | Rakip taraması, yeni fikir, önceliklendirme | `urun-rakip` | `rakip-bosluk-analizi` |
 | Model başarısı ölçümü (#38) | `yapay-zeka` | `model-olcum` |
 | Yük testi (#40) | — | `yuk-testi` |
+| Admin rolü + bildirim yayını (#52, #53) | `backend-mikroservis` + `mobil-compose` | `backend-dilim` + `uctan-uca-ozellik` |
+| Gözlemlenebilirlik + admin panosu (#41, #54, #55) | `dagitim-devops` | `k8s-dagitim` |
 | İş bitince bu dosyayı güncelleme | — | `hafiza-senkron` |
 
 ---
@@ -353,7 +469,7 @@ biri olarak. Fazın kendi dosyasındaki **"Faz bitişi"** bölümü, o faza öze
 ## 8. İlgili dosyalar
 
 - `DURUM.md` — şu an neredeyiz, tamamlananlar, mimari kararlar, açık kalan kararlar
-- `faz0.md` – `faz4.md` — madde ayrıntıları (ne, neden, nasıl, bitti sayılma ölçütü)
+- `faz0.md` – `faz7.md` — madde ayrıntıları (ne, neden, nasıl, bitti sayılma ölçütü)
 - `backend.md` — backend mimari & teknoloji rehberi (CLAUDE.md `@` ile içe aktarır)
 - `mobil.md` — Android/Compose rehberi (CLAUDE.md `@` ile içe aktarır)
 - `veri_modeli.md` — PostgreSQL şeması (tablo/sütun değişince **burası da güncellenir**)

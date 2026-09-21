@@ -1,0 +1,15 @@
+# Dashboard JSON'unu diskten OKUYUP otomatik yukler — elle import YOK (#41'in
+# "tek komutla ayaga kalksin" ilkesi).
+apiVersion: 1
+
+providers:
+  - name: lezzet-kapisi
+    orgId: 1
+    folder: "Lezzet Kapısı"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

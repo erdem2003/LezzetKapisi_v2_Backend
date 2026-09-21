@@ -100,3 +100,22 @@ async def delete_credential(db: DB, credential_id: UUID) -> None:
     """#18 — kimliği siler. refresh_tokens ve email_verifications CASCADE ile gider
     (tüm oturumlar böylece yanar). İDEMPOTENT: kayıt yoksa da hata yok."""
     await db.execute("DELETE FROM credentials WHERE id = $1", credential_id)
+
+
+async def list_ids_by_role(db: DB, hedef: str) -> list[UUID]:
+    """#53 — admin bildirim yayını için hedef kitle. hedef: 'all' | 'user' | 'business'.
+
+    'admin' rolündeki hesaplar HİÇBİR hedefe dahil edilmez (kendi kendine duyuru
+    göndermenin bir anlamı yok, ayrıca gelecekte birden çok admin olursa bilinçli
+    bir karar gerektirir — şimdilik sessizce dışarıda tutuluyor).
+    """
+    if hedef == "all":
+        rows = await db.fetch(
+            "SELECT id FROM credentials WHERE role IN ('user', 'business') AND email_verified = true",
+        )
+    else:
+        rows = await db.fetch(
+            "SELECT id FROM credentials WHERE role = $1 AND email_verified = true",
+            hedef,
+        )
+    return [r["id"] for r in rows]

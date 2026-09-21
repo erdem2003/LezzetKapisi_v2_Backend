@@ -16,12 +16,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
 from shared import cache, event_bus
 
 from services.business import db
 from services.business.config import settings
+from services.business.routers.admin import router as admin_router
 from services.business.routers.businesses import router as businesses_router
 from services.business.routers.cekilis import router as cekilis_router
 from services.business.routers.geo import router as geo_router
@@ -48,6 +50,11 @@ setup_logging("business")
 app = FastAPI(title="Business Service", lifespan=lifespan)
 install_request_id(app, "business")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# business:8000/metrics'e sorar — health/ready gibi bilinçli olarak dış yüzeyde değil.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
 
 @app.get("/health")
 async def health():
@@ -73,3 +80,5 @@ app.include_router(businesses_router)
 app.include_router(cekilis_router)
 # /geo/* uçları (il + ilçe referansı — public)
 app.include_router(geo_router)
+# /business-api/admin/* — role="admin" zorunlu (#57, #58)
+app.include_router(admin_router)

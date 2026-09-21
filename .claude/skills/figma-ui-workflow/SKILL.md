@@ -1,6 +1,6 @@
 ---
 name: figma-ui-workflow
-description: Bir EKRAN ya da önyüz tasarımı gerektiğinde Figma MCP ile 3 gerçek tasarım alternatifi üretip, kullanıcının seçtiğini Jetpack Compose'a uygulama akışı. Kullanıcı "şu ekranı tasarla/yap/oluştur", "profil ekranına özellik ekle", "yeni bir sekme", "bu ekranı yenile", "şöyle bir sayfa istiyorum" dediğinde ya da bir özellik kullanıcıya GÖRÜNEN yeni bir yüzey getiriyorsa MUTLAKA bu skill'i kullan — kullanıcının skill adı söylemesini BEKLEME. Backend-only işlerde (uç, migration, worker) KULLANMA. Küçük bir bileşen rötuşu için Figma'ya gitmek gereksiz sürtünme: o durumda ekran-tasarim-3-secenek yeterli. 3 seçenek kuralı (rule.md KURAL 1) bu skill içinde uygulanır, ayrıca çalıştırılmaz.
+description: Bir EKRAN ya da önyüz tasarımı gerektiğinde Figma MCP ile (gerekirse Community/Weave görsel-3D araştırmasıyla) 3 gerçek tasarım alternatifi üretip, aynısını masaüstünde HTML önizlemeyle yansıtıp, kullanıcının seçtiğini Jetpack Compose'a uygulama akışı. Kullanıcı "şu ekranı tasarla/yap/oluştur", "profil ekranına özellik ekle", "yeni bir sekme", "bu ekranı yenile", "mobil ui'yi beğenmedim", "şöyle bir sayfa istiyorum" dediğinde ya da bir özellik kullanıcıya GÖRÜNEN yeni bir yüzey getiriyorsa MUTLAKA bu skill'i kullan — kullanıcının skill adı söylemesini BEKLEME. Backend-only işlerde (uç, migration, worker) KULLANMA. Küçük bir bileşen rötuşu için Figma'ya gitmek gereksiz sürtünme: o durumda ekran-tasarim-3-secenek yeterli. 3 seçenek kuralı (rule.md KURAL 1) bu skill içinde uygulanır, ayrıca çalıştırılmaz.
 ---
 
 # Figma UI Akışı
@@ -106,13 +106,34 @@ Ekran boyutu: **393 × 852** (modern Android referansı).
 
 ---
 
-## Adım 4 — Figma Community araştırması (isteğe bağlı, kısa)
+## Adım 4 — Görsel/3D malzeme araştırması
 
-Yalnızca **desen fikri** için ve yalnız gerekiyorsa. Kopyalama yok, taklit yok — başka bir
-ürünün ekranını çizmek hem özgün değil hem de bizim tasarım sistemimize oturmaz.
+Yeni ekran ya da görünüm değişikliği isteniyorsa **atlanmaz** (küçük rötuşta hâlâ gereksiz).
+Kopyalama yok, taklit yok — başka bir ürünün ekranını birebir çizmek hem özgün değil hem de
+bizim tasarım sistemimize oturmaz; buradan çıkan **desen/malzeme fikri**, uygulanan şey değil.
 
 Araştırmayı özellik kapsamıyla sınırla; "restoran uygulaması tasarımları" diye genel tarama
-yapma. Çoğu ekran için bu adım **atlanır**.
+yapma.
+
+1. **Kendi dosyamız:** `mcp__figma__get_libraries` (fileKey: proje dosyası) — eklenmiş/eklenebilecek
+   Community UI kit'lerini listele; uygun olan varsa `search_design_system` ile bileşen/ikon/
+   illüstrasyon ara (`includeLibraryKeys` ile daralt).
+2. **Yetmezse, benzer uygulama taraması:** `WebSearch` ile Figma Community'de kapsamla sınırlı
+   arama yap (örn. "figma community restaurant app ui kit", "food delivery app figma 3d
+   illustration") — genel "restoran uygulaması tasarımları" taraması yapma, aradığın şeyi adıyla ara.
+   Bulunan Community dosyasının URL'sinden `fileKey`'i çıkar.
+3. **Dış dosyayı incele:** o `fileKey` ile `get_metadata` (yapıyı gör) → `get_screenshot` (uygun
+   mu diye önizle) → uygun düğüm varsa `get_design_context` (yapı/renk/tipografiyi oku).
+4. **Görsel/3D varlık indirme:** `mcp__figma__download_assets` (o dış `fileKey` + `nodeId`) —
+   `rawImages` (foto/3D render), `svgAssets` (ikon/illüstrasyon), `export` (bütün düğüm). İndirilen
+   dosya nereden geldiğini (kaynak dosya adı + Figma linki) not al — Adım 9'da provenance gerekir.
+5. **3D/illüstrasyon Community'de yoksa üretim gerekiyorsa** (`weave_list_tools` → uygun bir Weave
+   aracı varsa `weave_run_tool`): **kredi harcar** — çalıştırmadan önce kullanıcıya hangi araç ve
+   tahmini maliyetle çalıştırılacağını söyle, onay bekle. Onaysız çalıştırma yok.
+6. **Bulunanı/indirileni birebir kopyalama** — başka bir ürünün ekranını olduğu gibi taşımak hem
+   özgün değil hem telif riski taşır. Adım 5'teki üç alternatifin **malzemesine** (ikon dili, doku,
+   illüstrasyon karakteri, indirilen 3D/foto varlığın kendisi) dönüştür; bizim renk/tipografi
+   tokenlarımızı değiştirmez.
 
 ---
 
@@ -137,6 +158,22 @@ Her alternatifin **boş durumunu** da göster (ayrı küçük çerçeve ya da no
 
 ---
 
+## Adım 5.5 — Masaüstü HTML aynası (Figma'ya ek, onun yerine değil)
+
+Kullanıcı Figma açmadan da kıyaslayabilsin diye üç çerçeveyi **masaüstüne** tek bir HTML
+dosyası olarak da yansıt:
+
+1. Her çerçeve için `get_design_context` ile gerçek düzeni/rengi/tipografiyi/aralığı oku
+   (Adım 7'de zaten yapılacak okumanın üçü için erken hali — burada üçü de okunur, seçim
+   sonrası yalnız seçilen tekrar okunmaz).
+2. Aynı veriyle 393×852 telefon-çerçevesi HTML/CSS üret — **yeniden yorumlama**: Figma'da
+   okunan renk/font/aralık birebir. Yorum, ikon veya boşluk uydurma yok.
+   `C:\Users\user\Desktop\<ekran-adi>-secenekler.html` olarak kaydet.
+3. Bu dosya Figma'nın **yedeği** değil eşlik edenidir — tek doğruluk kaynağı hâlâ Figma
+   çerçevesi; HTML'de fark görülürse Figma yanlış okunmuş demektir, düzelt.
+
+---
+
 ## Adım 6 — Kullanıcı seçimi (ZORUNLU DURAK)
 
 Üçünü **kısa** sun ve **dur**:
@@ -146,6 +183,7 @@ A — Sade: <tek cümle>
 B — Bilgi yoğun: <tek cümle>
 C — Alternatif düzen: <tek cümle>
 Figma: <bağlantı>
+Masaüstü önizleme: <ekran-adi>-secenekler.html
 ```
 
 Kullanıcı seçene kadar **Compose kodu yazma.** Bu, bu projedeki tek istisnasız duraklamadır
@@ -156,6 +194,9 @@ Seçimden sonra o çerçeve **tek doğruluk kaynağıdır**.
 ---
 
 ## Adım 7 — Seçilen tasarımı çöz
+
+`get_design_context` çağırmadan **önce** `/figma-design-to-code` skill'ini yükle (MCP'nin
+kendi zorunlu kuralı — atlanırsa üretilen kod bizim bileşen/token kurallarımızı yok sayar).
 
 `get_design_context` ile seçilen çerçeveyi oku: düzen, aralık, tipografi, renk, bileşen,
 durumlar.
@@ -243,3 +284,7 @@ için kalıcı kayıt tutmak, hafıza dosyalarını gereksiz şişirir.
 | Var olan bileşeni yeniden yazmak | İki `SeksiyonKarti` | Adım 3 listesine bak |
 | `createAutoLayout` beyaz dolgu getirir | Zümrüt kartın içinde beyaz dikdörtgen | Yerleşim kapsayıcılarında `f.fills = []` |
 | Inter'de emoji glifi yok | 🍽️ yerine kutu görünür | İkon yerine renkli kare/rozet kullan |
+| HTML aynası Figma'dan sapıyor | Kullanıcı iki dosyada farklı şey görür | `get_design_context` çıktısını birebir kullan, tahmin etme |
+| Weave aracı onaysız çalıştırılıyor | Kredi habersiz harcanır | Adım 4.5 — araç adı + maliyetle önce sor |
+| Dış Community dosyası birebir kopyalanıyor | Telif/özgünlük riski, bizim tasarım sistemimize oturmaz | Adım 4.6 — yalnız malzeme/desen olarak kullan, kendi tokenlarımızla yeniden inşa et |
+| İndirilen varlığın kaynağı unutuluyor | Hangi Figma dosyasından geldiği kaybolur | Adım 4.4 — kaynak dosya adı + link'i not al |

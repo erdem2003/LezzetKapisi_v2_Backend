@@ -15,7 +15,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from services.chatbot.config import settings
-from services.chatbot.db import business_pool
+from services.chatbot import db
 from services.chatbot.repository import business_repo
 
 # business_stats.labels[8] — NLP Worker'ın doldurduğu sayaçların sırası.
@@ -69,7 +69,7 @@ async def isletme_adlarini_ekle(foods: list[dict]) -> list[dict]:
     if not ids:
         return foods
 
-    kayitlar = await business_repo.by_ids(business_pool(), [UUID(str(i)) for i in ids])
+    kayitlar = await business_repo.by_ids(db.business_http(), [UUID(str(i)) for i in ids])
     ad = {str(b["business_id"]): b["business_name"] for b in kayitlar}
 
     for f in foods:

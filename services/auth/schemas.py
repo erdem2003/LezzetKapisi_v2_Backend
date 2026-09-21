@@ -28,6 +28,13 @@ class ResendRequest(BaseModel):
     email: EmailStr
 
 
+class BroadcastRequest(BaseModel):
+    """#53 — admin bildirim yayını isteği."""
+    hedef: Literal["all", "user", "business"]
+    baslik: str = Field(min_length=1, max_length=80)
+    metin: str = Field(min_length=1, max_length=240)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
@@ -45,6 +52,12 @@ class LogoutRequest(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+class BroadcastResponse(BaseModel):
+    """#53 — kaç hesaba event bırakıldığı (gerçekten teslim edildiği değil —
+    teslim push_worker'ın işi, burada yalnız fan-out sayısı görünür)."""
+    alici_sayisi: int
 
 
 class TokenResponse(BaseModel):

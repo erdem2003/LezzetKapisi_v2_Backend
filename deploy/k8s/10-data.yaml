@@ -44,7 +44,8 @@ spec:
           ports: [{containerPort: 5432}]
           volumeMounts:
             - {name: pgdata, mountPath: /var/lib/postgresql/data}
-            # Konteyner İLK kez açılırken 4 veritabanı + chatbot_ro rolü oluşur.
+            # Konteyner İLK kez açılırken 4 veritabanı oluşur (chatbot_ro rolü F4'te
+            # kaldırıldı — chatbot artık Postgres'e bağlanmıyor).
             - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
           readinessProbe:
             exec: {command: ["pg_isready", "-U", "lezzet"]}
@@ -72,8 +73,7 @@ data:
   README: |
     Bu ConfigMap dağıtımda deploy/docker/postgres/init/ klasöründen üretilir:
       kubectl -n lezzet create configmap postgres-init --from-file=deploy/docker/postgres/init/
-    İçindekiler: 01-init-databases.sh (4 veritabanı + PostGIS),
-                 02-chatbot-readonly-user.sh (chatbot_ro SALT OKUNUR rolü).
+    İçindekiler: 01-init-databases.sh (4 veritabanı + PostGIS).
 ---
 # --- Redis (cache) — dolunca eskiyi atar, veri kaybı sorun değil ---
 apiVersion: v1

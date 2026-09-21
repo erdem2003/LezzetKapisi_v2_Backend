@@ -8,7 +8,7 @@
 >
 > **Devir:** `dagitim-devops` + `k8s-dagitim` (#39, #41) · `yapay-zeka` + `model-olcum` (#38) ·
 > `yuk-testi` skill'i (#40) · `backend-mikroservis` + `backend-dilim` (#42, #43, #44, #45).
-> **Durum:** **6/8 ✅** · açık: **#38** BERT ölçümü (⬜ hiç başlanmadı, rapor bloklayıcı) · **#41** Prometheus+Grafana (⏸) · **Son güncelleme:** 2026-08-23
+> **Durum:** **7/8 ✅** · açık: **#38** BERT ölçümü (⬜ hiç başlanmadı, rapor bloklayıcı) · **Son güncelleme:** 2026-09-17
 
 ---
 
@@ -40,7 +40,7 @@ Faz 1–3 **ürün** üretir; bu faz **kanıt** üretir. Üç ayrı sebeple:
 | 3 | **#39** | CI/CD — GitHub Actions | D1 | 🟢⭐ | ⏸ | #F6 riskini kapatır |
 | 4 | **#43** | Birleşik OpenAPI (gateway) | D7 | 🟢 | ⏸ | #F5 ile birlikte |
 | 5 | **#40** | Yük testi | D2 | 🟢⭐ | ⏸ | `DURUM.md` §2.2 |
-| 6 | **#41** | Prometheus + Grafana | D3 | 🟡 | ⏸ | #F6 HPA sinyali |
+| 6 | **#41** | Prometheus + Grafana | D3 | 🟡 | ✅ | #F6 HPA sinyali |
 | 7 | **#44** | Idempotency-Key (yazma yolu) | D8 | 🟢 | ⏸ | — |
 | 8 | **#45** | Yedekleme / geri yükleme | D9 | 🟢 | ⏸ | — |
 
@@ -126,7 +126,7 @@ tam da bu yüzden değerli.
 
 ---
 
-## #41 — Prometheus + Grafana 🟡 ⏸ *(eski D3)*
+## #41 — Prometheus + Grafana 🟡 ✅ *(eski D3)*
 
 `prometheus-fastapi-instrumentator` ile uçlar bir satırda enstrümante edilir. Asıl değerli metrik
 **kuyruk derinliği** (`XLEN stream:*`) — hem Grafana panosu olur hem **#F6**'daki HPA'nın
@@ -136,6 +136,92 @@ tam da bu yüzden değerli.
 
 **Bitti sayılma ölçütü.** Grafana'da istek gecikmesi + kuyruk derinliği paneli var; #F6'daki HPA
 bu metriği okuyor; 1000 event bırakıldığında panoda tepe ve düşüş görülüyor.
+
+**Sonuç (2026-09-17).** Uçtan uca doğrulandı, `docker compose --profile monitoring up -d`
+ile açılır (varsayılan çekirdekte değil — `ai`/`chatbot` ile aynı desen, RAM baskısı).
+
+*Enstrümantasyon.* 8 FastAPI servisinin (auth/business/menu/user/media/chatbot/nlp/
+food-classification) `main.py`'sine tek satır: `Instrumentator().instrument(app).expose(app,
+include_in_schema=False)`. Bağımlılık kök `requirements.txt`'e eklendi (8 servisin hepsi zaten
+onu okuyor, tek yer). `/metrics` gateway'den **dışarı açılmaz** — health/ready gibi bilinçli
+olarak internal kaldı; Prometheus servislere doğrudan compose ağından (`auth:8000/metrics` vb.)
+bağlanıyor. Tüm 8 imaj (NLP ve YOLO **dahil** — daha önce hiç derlenmemişlerdi) yeniden
+derlendi ve `docker compose ps` ile `healthy` görüldü; Prometheus `/api/v1/targets`'ta 8'i de
+`up` gösterdi.
+
+*Kuyruk derinliği exporter'ı — canlı testte gerçek bir tasarım hatası yakalandı.* Yeni küçük bir
+servis: `monitoring/queue_exporter` (ayrı `requirements.txt`, `shared/event_bus.py`'ye ihtiyacı
+var diğer taraftan hiçbir ağır bağımlılığı yok). Stream listesi `STREAM_*` sabitlerinden
+**otomatik** çıkarılıyor (yeni stream = exporter koduna dokunmadan panoya düşer). İlk tasarım
+tek metrik olarak ham `XLEN` veriyordu — görev tanımındaki ilk öneri de buydu. Canlı denemede
+`stream:star` zaten ~1000 kayıt taşıyordu ve `lag=0` (hepsi işlenmişti); 1000 yeni event
+bırakılıp işlendikten sonra `XLEN` **2007**'ye çıkıp orada SABİT KALDI — çünkü Redis Streams'te
+ACK'lenen kayıt kendiliğinden silinmez, yalnızca `MAXLEN ~10000` aşılınca budanır. Yani ham
+XLEN "tepe+düşüş" ölçütünü **karşılayamıyordu** — tam olarak #40(c)'de zaten yazılı olan
+"yalnız `XPENDING`'e bakmak yanlış" bulgusunun bir başka görünümü. Çözüm: exporter artık İKİ
+metrik veriyor —
+
+- `lk_queue_backlog{stream=...}` = tüketici grubunun `lag+pending` toplamı (panonun **asıl**
+  metriği, `scripts/load/kuyruk.py`'deki `bekleyen()` ile aynı mantık),
+- `lk_queue_depth{stream=...}` = ham `XLEN` (ikincil/teşhis paneli — "MAXLEN budamasına ne
+  kadar yaklaştık").
+
+Stream→tüketici grubu haritası (`cg-rating`, `cg-mail`, `cg-nlp`, `cg-push`, `cg-account`) her
+worker'ın kendi `worker.py`'sindeki `GROUP` sabitiyle elle senkron tutuluyor (worker paketlerini
+import etmek config/bağımlılık ağacını sürüklerdi).
+
+*Canlı doğrulama (kanıt, tahmin değil).* `stream:star`'a 1000 gerçek `business_id`'li event
+bırakıldı (`redis-cli`/pipe ile). Prometheus'tan 4 saniyelik aralıklarla sorgulanan
+`sum(lk_queue_backlog{stream="stream:star"})`:
+
+| t | backlog |
+|---|--------:|
+| +0 sn | **1000** |
+| +4 sn | **522** |
+| +8 sn | **0** |
+
+Aynı pencerede `lk_queue_depth{stream="stream:star"}` **1007 → 2007**'ye çıkıp orada kaldı —
+iki metriğin neden ayrı tutulduğunun sayısal kanıtı. Bu, faz4.md'nin bitti ölçütündeki "tepe ve
+düşüş" beklentisini karşılıyor.
+
+*Grafana.* Datasource (Prometheus) ve dashboard (`monitoring/grafana/dashboards/
+lezzet-kapisi.json`: p95 gecikme + backlog + ham XLEN + req/sn + exporter durumu, 5 panel)
+**provizyon dosyalarından otomatik** yükleniyor — "tek komutla ayağa kalksın" ilkesi, elle "Add
+data source" tıklama YOK. `curl localhost:3000/api/search` ile dashboard'un ve
+`localhost:3000/api/datasources` ile datasource'un gerçekten yüklendiği doğrulandı.
+
+*Gateway (#54'e hazırlık).* `/admin/grafana/` reverse-proxy eklendi (`gateway/nginx.conf`,
+chatbot/food-classification'daki "değişkenli proxy_pass, resolver istek anında çözer" deseniyle
+aynı — `monitoring` profili kapalıyken yalnız bu yol 502 döner). Grafana
+`GF_SERVER_SERVE_FROM_SUB_PATH` ile aynı path'ten servis veriyor. **Bilinçli sınır:** nginx bir
+JWT katmanı değil (dosyanın kendi notu); Grafana `GF_AUTH_ANONYMOUS` ile salt-okunur açık.
+Gerçek "yalnız admin görsün" kısıtı #54'te mobilin JWT kontrolünden SONRA bu ekrana
+yönlendirmesiyle sağlanacak — bitirme kapsamında yeterli, üretimde Grafana OAuth/SSO gerekirdi.
+`curl localhost:8080/admin/grafana/login` → 200 ile doğrulandı; `curl localhost:8080/metrics` ve
+`/health` hâlâ 404 (tek kapı ilkesi bozulmadı).
+
+**Kalan:** #F6'daki HPA'nın `lk_queue_backlog`'u gerçekten okuması (K8s manifestleri henüz
+yazılmadı — bu, `k8s-dagitim` skill'inin F2/F3 sonrası adımı).
+
+**Ek bulgu (2026-09-17, Faz 6 canlı test sırasında) — NLP servisi bu enstrümantasyon eklendiğinden
+beri kırıktı, kimse fark etmedi.** `nlp-worker` `ai` profilinde olduğu için normal `docker compose
+up -d` onu hiç başlatmıyor — bu yüzden `/nlp-api/internal/classify`'a hiçbir gerçek istek
+gitmiyordu ve pytest'teki chatbot/nlp testleri ASGITransport ile mock'landığı için gerçek konteyner
+imajını hiç çalıştırmıyordu. Faz 6'da 30 gerçek yorum eklenip `nlp-worker` ilk kez elle açılınca
+HER istek 500 döndü: `services/nlp/requirements.txt`'te `fastapi>=0.115` (üst sınırsız) diğer 7
+servisin hepsinin sabitlediği `fastapi==0.115.5`'ten farklı olarak en son `fastapi==0.141.1` +
+`starlette==0.52.1`'i çekmiş; bu ikili `prometheus-fastapi-instrumentator==7.1.0` ile uyumsuz
+(`route.path` → `AttributeError: '_IncludedRouter' object has no attribute 'path'`, yalnız
+`app.include_router()` ile bağlanan uçlarda — `/health`/`/ready` `@app.get` ile doğrudan tanımlı
+olduğu için healthcheck hep yeşil kalmış, sorunu gizlemiş). **Düzeltme:** `fastapi>=0.115` →
+`fastapi==0.115.5` (diğer servislerle aynı), imaj yeniden derlendi, 25 yorum DLQ'ya düşmüştü
+(`stream:comment:dlq`) — kök neden giderildikten sonra tek seferlik bir betikle `stream:comment`'e
+geri yayınlandı (`scripts/dlq.py`'nin kendi notu "DLQ okunur, düzeltilince kaynağından yeniden
+tetiklenir" ilkesine uygun). Sonuç: 36/36 yorum gerçek BERT etiketleriyle sınıflandı, doğrulandı.
+**Ders:** pinsiz bir üst sınır (`>=`) tek bir serviste unutulursa, o servisin imajı her yeniden
+derlendiğinde farklı (ve giderek daha uyumsuz) bir sürüm çekebilir — healthcheck'in kapsamadığı
+gerçek uçlar sessizce kırılabilir. `nlp/requirements.txt`'in kendi notu ("torch/numpy pinlenmez,
+transformers sabitlenir çünkü API'si sürümle değişir") fastapi için de geçerliydi, atlanmıştı.
 
 ---
 
@@ -176,6 +262,15 @@ Maddeler ✅ olduğunda `hafiza-senkron` skill'i ile:
 > Bu faz bittiğinde sunumda söylenecek cümle şu olmalı: *"Kararlarımı anlatmıyorum, ölçtüm."*
 
 ---
+
+## Bu turda ne yapıldı (2026-09-17) — Faz 4: 7/8
+
+**#41 Prometheus + Grafana** ✅ — ayrıntılar yukarıda kendi bölümünde ("Sonuç (2026-09-17)").
+Kısaca: 8 servise tek satır enstrümantasyon · `monitoring/queue_exporter` (canlı testte ham
+`XLEN`'in "tepe+düşüş" ölçütünü karşılamadığı bulundu, `lag+pending` backlog metriğine
+geçildi) · Grafana dashboard'u provizyon dosyalarından otomatik yükleniyor · gateway'e
+`/admin/grafana/` (Faz 5 #54'ün ön koşulu artık karşılandı). Geriye yalnız **#38** (BERT
+ölçümü) kaldı.
 
 ## Bu turda ne yapıldı (2026-08-22) — Faz 4: 6/8
 

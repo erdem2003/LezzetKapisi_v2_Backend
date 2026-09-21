@@ -35,14 +35,10 @@ os.environ["MENU_DB_URL"] = f"{PG}/menu_test_db"
 os.environ["JWT_SECRET"] = "test-jwt-secret-sadece-testler-icin"
 os.environ["INTERNAL_TOKEN"] = "test-internal-token"
 
-# Chatbot iki veritabanını SALT OKUNUR okur. Testlerde `lezzet` kullanıcısı
-# kullanılıyor, `chatbot_ro` değil: test veritabanları her oturumda silinip
-# yeniden kuruluyor, chatbot_ro'nun yetkileri onlarda yok.
-# Salt okunurluk zaten bir DAĞITIM özelliğidir (Postgres GRANT'leri) ve
-# deploy/docker/postgres/chatbot_ro.sql ile verilir; uygulama kodunun
-# davranışını değiştirmez, o yüzden testler etkilenmez.
-os.environ["CHATBOT_MENU_DB_URL"] = f"{PG}/menu_test_db"
-os.environ["CHATBOT_BUSINESS_DB_URL"] = f"{PG}/business_test_db"
+# F4 mimari denetimi: chatbot artık menu_db/business_db'ye DOĞRUDAN bağlanmıyor
+# (eski chatbot_ro salt-okunur rolü veritabanından kaldırıldı) — CHATBOT_MENU_DB_URL/
+# CHATBOT_BUSINESS_DB_URL burada artık AYARLANMIYOR. chatbot_client fixture'ı
+# business_client/menu_client'ın ASGITransport'una yönlendirir (bkz. aşağısı).
 os.environ.setdefault("OPENAI_API_KEY", "test-anahtar-kullanilmayacak")
 
 # Redis: testlerde kuyruk/cache best-effort. Erişilemezse kod zaten sessizce
@@ -267,18 +263,23 @@ async def menu_client():
 
 
 @pytest_asyncio.fixture
-async def chatbot_client():
-    """Chatbot servisi — İKİ salt okunur havuz açar (menu_test_db + business_test_db).
+async def chatbot_client(business_client, menu_client, monkeypatch):
+    """Chatbot servisi.
 
-    Diğer servislerden farkı: kendi veritabanı yok, iki DB'yi de o servislerin
-    tabloları üzerinden okur. Bu yüzden her iki tablo kümesi de temizlenir.
+    F4'TEN SONRA: chatbot'un menu_db/business_db'ye hiçbir bağlantısı yok (eski
+    chatbot_ro rolü veritabanından da kaldırıldı) — repository katmanı business/menu
+    servislerinin internal uçlarını YALNIZCA HTTP ile çağırıyor. Testte GERÇEK AĞ yok:
+    `business_client`/`menu_client` zaten ASGITransport ile o servislerin FastAPI
+    uygulamalarına bağlı istemciler — chatbot'un paylaşılan HTTP istemcilerini
+    (`db.business_http`/`db.menu_http`) doğrudan BUNLARA yönlendiriyoruz.
+    `db.init_pools()` artık yalnızca bu HTTP istemcilerini açıyor (DB havuzu yok).
     """
     from services.chatbot import db
     from services.chatbot.main import app
 
     await db.init_pools()
-    await _truncate(db.menu_pool(), os.environ["CHATBOT_MENU_DB_URL"], SERVICES["menu"][1])
-    await _truncate(db.business_pool(), os.environ["CHATBOT_BUSINESS_DB_URL"], SERVICES["business"][1])
+    monkeypatch.setattr(db, "business_http", lambda: business_client)
+    monkeypatch.setattr(db, "menu_http", lambda: menu_client)
     client = await _client(app)
     try:
         yield client
@@ -294,10 +295,17 @@ async def chatbot_veri(chatbot_client):
     Tool'lar iki DB'yi birleştirdiği için veri de İKİ tarafa yazılır:
     işletme business_test_db'ye, menüsü menu_test_db'ye. `business_id` iki
     tarafta da aynı — cross-db FK yok, bağ uygulama seviyesinde.
+
+    F4'TEN SONRA: chatbot'un kendi DB havuzu yok, o yüzden yazma BUSINESS/MENU
+    servislerinin KENDİ havuzlarıyla yapılır (`chatbot_client` zaten `business_client`/
+    `menu_client`'a bağımlı olduğu için bu havuzlar bu noktada açık) — chatbot yine
+    veriyi kendi yazmıyor, yalnızca test kurulumu gerçek DB'ye gerçek servis
+    havuzuyla yazıyor.
     """
     from uuid import UUID
 
-    from services.chatbot import db
+    from services.business import db as business_db
+    from services.menu import db as menu_db
 
     isletmeler = [
         # (id, ad, plaka, ilce, lat, lng, yildiz, yorum, labels)
@@ -308,7 +316,7 @@ async def chatbot_veri(chatbot_client):
         ("aaaaaaaa-0000-0000-0000-000000000003", "Uzak Lokanta", "34", "Kadıköy",
          40.9900, 29.0300, 4.9, 2, [0, 0, 0, 0, 0, 0, 2, 0]),
     ]
-    bp = db.business_pool()
+    bp = business_db.get_pool()
     for bid, ad, plaka, ilce, lat, lng, yildiz, yorum, labels in isletmeler:
         await bp.execute(
             """
@@ -337,7 +345,7 @@ async def chatbot_veri(chatbot_client):
         ("bbbbbbbb-0000-0000-0000-000000000003", isletmeler[1][0], "Köfte Ekmek",
          120.0, [1], 4.2, 7.0, 6),
     ]
-    mp = db.menu_pool()
+    mp = menu_db.get_pool()
     for mid, bid, ad, fiyat, kat, yildiz, fp, yorum in yemekler:
         await mp.execute(
             """

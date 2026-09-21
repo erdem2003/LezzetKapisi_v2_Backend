@@ -1,0 +1,116 @@
+{
+  "id": null,
+  "uid": "lezzet-kapisi-genel",
+  "title": "Lezzet Kapısı — Genel Bakış (#41)",
+  "description": "İstek gecikmesi (prometheus-fastapi-instrumentator) + kuyruk derinliği (Redis Streams XLEN, monitoring/queue_exporter). Bitme ölçütü: 1000 event bırakıldığında ikinci panelde tepe ve düşüş görülmeli.",
+  "tags": ["lezzet-kapisi", "faz4", "f41"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "İstek gecikmesi — p95 (servis bazında)",
+      "description": "histogram_quantile(0.95, ...) — prometheus-fastapi-instrumentator'ın her serviste tek satırla eklediği http_request_duration_seconds histogramı.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le, service))",
+          "legendFormat": "{{service}} p95",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Kuyruk derinliği — bekleyen iş (lag+pending, #41 asıl değerli metrik)",
+      "description": "monitoring/queue_exporter servisinin 2 sn'de bir sorguladığı tüketici grubu backlog'u (lag+pending). Ham XLEN İLE AYNI DEĞİL: XLEN yalnızca büyür/sabit kalır (ACK'lenen kayıt stream'den otomatik silinmez, bkz. queue_exporter/main.py'deki not) — TEPE+DÜŞÜŞ (bitme ölçütü) yalnızca gerçek bekleyen işte görülür.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 9 },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "lk_queue_backlog",
+          "legendFormat": "{{stream}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Kuyruk toplam boyutu — XLEN stream:* (ikincil/teşhis)",
+      "description": "Stream'in TOPLAM kayıt sayısı (MAXLEN~10000 budamasına ne kadar yaklaşıldığını gösterir). İşlenen kayıt otomatik silinmediği için tek başına 'bekleyen iş' anlamına GELMEZ — üstteki panele bakın.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 24 },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 5, "lineWidth": 1 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "lk_queue_depth",
+          "legendFormat": "{{stream}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Kuyruk exporter durumu",
+      "description": "1 = son Redis sorgusu başarılı. 0 ise queue-exporter Redis'e ulaşamıyor demektir (bkz. monitoring/queue_exporter/main.py).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 18 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "KOPUK" }, "1": { "text": "AYAKTA" } } }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "lk_queue_exporter_up", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "İstek hızı — req/sn (servis bazında)",
+      "description": "sum(rate(http_requests_total[1m])) by (service) — p95 panelini yorumlarken 'kaç isteğin ortalaması' sorusuna cevap.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 16, "x": 8, "y": 18 },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total[1m])) by (service)",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

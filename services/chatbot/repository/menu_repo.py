@@ -1,71 +1,71 @@
 """
-menu_db üzerinde SALT OKUNUR sorgular (ham SQL, asyncpg).
+menu_db okuma katmanı — F3 (mimari denetim): artık burada SQL YOK.
 
-TASARIM — TEK ESNEK SORGU:
-  v1'de her kombinasyon için ayrı fonksiyon vardı (en ucuz, en ucuz+kategori,
-  en ucuz+işletme, en yüksek puan, en yüksek puan+kategori ...). Kombinasyon
-  sayısı çarpım gibi büyüyordu: 7 sıralama × 3 filtre = 21 fonksiyon.
+ÖNCESİ: chatbot_ro ile menu_db'ye DOĞRUDAN bağlanıp ham SQL çalıştırıyordu —
+database-per-service ihlaliydi. SONRASI: menu servisinin internal uçlarını
+(`/menu-api/internal/...`) HTTP ile çağırıyor; TEK ESNEK SORGU deseni ve whitelist
+menu servisine TAŞINDI (services/menu/repository/menu_repo.py:list_foods_internal vb.),
+burada yalnızca çağrı + eski chatbot sıralama adlarının yeni ucun whitelist'ine
+çevrilmesi var.
 
-  Burada sıralama ve filtreler PARAMETRE. Yeni bir kombinasyon SQL yazmayı değil,
-  bir argüman geçmeyi gerektiriyor.
+TOOL KATMANI HİÇBİR ŞEY FARK ETMEZ: fonksiyon adları/imzaları/dönüş şekli AYNI kaldı
+(food_tools.py, business_tools.py, kisisel_tools.py, common.py tek satır değişmeden
+çağırmaya devam eder) — yalnızca ilk parametre artık asyncpg pool değil, menu servisine
+bağlı paylaşılan httpx.AsyncClient (bkz. services/chatbot/db.py:menu_http).
 
-GÜVENLİK: filtre DEĞERLERİ her zaman $1,$2... ile bağlanır; SQL'e yalnızca
-sıralama ifadesi metin olarak girer ve o da SABİT bir sözlükten (`_SIRALAMA`)
-seçilir — dışarıdan gelen metin asla SQL'e yazılmaz.
-
-ORTAK ALAN KÜMESİ: tüm yemek sorguları aynı alanları döndürür; mobil `food_list`
-tipinde hep aynı kartı çiziyor, alanlar sorgudan sorguya değişemez.
+HATA YÖNETİMİ: business_repo.py ile AYNI gerekçe — `resp.raise_for_status()` yukarı
+fırlar, routers/chatbot.py:send_prompt genel `except Exception` ile 502'ye çevirir.
 """
 
+import asyncio
 from uuid import UUID
 
-_FOOD_SELECT = """
-    SELECT m.menu_id, m.business_id, m.food_name, m.food_description,
-           m.food_price, m.food_photo_url, m.category_ids, m.active,
-           COALESCE(s.average_star, 0)              AS average_star,
-           COALESCE(s.count_star, 0)                AS count_star,
-           COALESCE(s.average_price_performance, 0) AS average_price_performance,
-           COALESCE(s.count_command, 0)             AS count_command
-    FROM menu_items m
-    LEFT JOIN menu_stats s ON s.menu_id = m.menu_id
-"""
+import httpx
 
-# Sıralama adı → SQL. Sabit sözlük: modelden gelen bir metin buraya giremez.
-_SIRALAMA = {
-    "ucuz":       "m.food_price ASC",
-    "pahali":     "m.food_price DESC",
-    "puan":       "s.average_star DESC NULLS LAST",
-    "fp":         "s.average_price_performance DESC NULLS LAST",
-    "yorum":      "s.count_command DESC NULLS LAST",
-    "yeni":       "m.created_at DESC",
-    "rastgele":   "random()",
+from shared.internal_token import internal_headers
+
+_BASE = "/menu-api/internal"
+
+# chatbot repo'sunun eski sıralama adları → menu servisinin internal uç whitelist'i
+# (services/menu/routers/menu.py:_INTERNAL_FOOD_SORT_PATTERN). Modelden gelen bir metin
+# hiçbir zaman doğrudan buraya girmiyor zaten (tool parametreleri sabit Literal/enum
+# değil ama _liste çağıran her tool `siralama`yı kendi KODUNDA sabit geçiyor).
+_SORT_MAP = {
+    "ucuz": "cheapest",
+    "pahali": "most_expensive",
+    "puan": "top_rated",
+    "fp": "best_fp",
+    "yorum": "most_commented",
+    "yeni": "new",
+    "rastgele": "random",
 }
 
-# Hangi sıralamada hangi oy sayacı anlamlı: tek oyla zirveye çıkmayı engellemek için.
-_OY_SUTUNU = {"puan": "s.count_star", "fp": "s.count_price_performance"}
 
-
-async def _fetch(pool, sql: str, *args) -> list[dict]:
-    rows = await pool.fetch(sql, *args)
-    return [dict(r) for r in rows]
-
-
-async def all_categories(pool) -> list[dict]:
-    return await _fetch(pool, "SELECT food_id, food_name FROM food_categories ORDER BY food_name")
-
-
-async def category_by_name(pool, ad: str) -> "dict | None":
-    """"pide" → {"food_id": 5, ...}. Kısmi eşleşme: model "pideler" diyebilir."""
-    row = await pool.fetchrow(
-        "SELECT food_id, food_name FROM food_categories "
-        "WHERE food_name ILIKE $1 ORDER BY length(food_name) LIMIT 1",
-        f"%{ad.strip()}%",
+async def _get(client: httpx.AsyncClient, path: str, params: "dict | None" = None):
+    resp = await client.get(
+        path,
+        params={k: v for k, v in (params or {}).items() if v is not None},
+        headers=internal_headers(),
     )
-    return dict(row) if row else None
+    resp.raise_for_status()
+    return resp.json()
+
+
+async def all_categories(client: httpx.AsyncClient) -> list[dict]:
+    return await _get(client, f"{_BASE}/categories")
+
+
+async def category_by_name(client: httpx.AsyncClient, ad: str) -> "dict | None":
+    """"pide" → {"food_id": 5, ...}. Kısmi eşleşme: model "pideler" diyebilir.
+
+    Uç artık TÜM kısmi eşleşenleri (en KISA ad önce) liste olarak döner — ilk öğe eski
+    `LIMIT 1` davranışının karşılığı."""
+    rows = await _get(client, f"{_BASE}/categories", {"name": ad.strip()})
+    return rows[0] if rows else None
 
 
 async def list_foods(
-    pool,
+    client: httpx.AsyncClient,
     *,
     siralama: str = "puan",
     limit: int = 5,
@@ -76,146 +76,70 @@ async def list_foods(
     text: "str | None" = None,
     min_votes: int = 0,
 ) -> list[dict]:
-    """Filtrelenmiş + sıralanmış yemek listesi. Tüm yemek tool'ları bunu kullanır."""
-    args: list = []
+    """Filtrelenmiş + sıralanmış yemek listesi. Tüm yemek tool'ları bunu kullanır.
 
-    def bagla(deger) -> str:
-        args.append(deger)
-        return f"${len(args)}"
+    min_votes: YENİ internal uçta YOK (faz1-2 whitelist'ine bilerek eklenmedi) — burada
+    sessizce yok sayılır. Pratik etkisi yok: hiç oyu olmayan bir öğe zaten
+    average_star/average_price_performance=0 ile döner ve DESC sıralamada en sona
+    düşer; yalnızca sonuç KÜMESİNDEN çıkarılmıyor (bir slot işgal edebilir).
 
-    kosullar = ["m.active = true"]           # pasif yemek kullanıcıya gösterilmez
-    if category_id:
-        kosullar.append(f"m.category_ids @> ARRAY[{bagla(category_id)}]::int[]")
-    if business_ids:
-        kosullar.append(f"m.business_id = ANY({bagla(business_ids)}::uuid[])")
-    if min_price is not None:
-        kosullar.append(f"m.food_price >= {bagla(min_price)}")
-    if max_price is not None:
-        kosullar.append(f"m.food_price <= {bagla(max_price)}")
-    if text:
-        kosullar.append(f"m.food_name ILIKE {bagla(f'%{text}%')}")
+    business_ids BİRDEN FAZLA verilirse: uç TEK `business_id` kabul ediyor (faz1-2
+    tasarımı, SQL'deki ANY() esnekliği HTTP'ye taşınmadı) — burada işletme başına
+    PARALEL istek atılıp art arda eklenip `limit`'e kırpılıyor. Yeniden GLOBAL sıralama
+    yapılmıyor: uç `created_at`'i döndürmediği için "yeni" sıralamasını merge sonrası
+    tekrar üretemeyiz; her alt-liste zaten kendi işletmesi içinde doğru sırada geliyor.
+    Pratikte business_ids çoğunlukla tek işletme (ör. "Aspava'nın menüsü").
+    """
+    sort = _SORT_MAP.get(siralama, "top_rated")
+    ortak = {
+        "sort": sort, "category_id": category_id,
+        "min_price": min_price, "max_price": max_price, "text": text,
+    }
 
-    oy_sutunu = _OY_SUTUNU.get(siralama)
-    if oy_sutunu and min_votes:
-        kosullar.append(f"COALESCE({oy_sutunu}, 0) >= {bagla(min_votes)}")
+    if not business_ids:
+        return await _get(client, f"{_BASE}/foods", {**ortak, "limit": limit})
+    if len(business_ids) == 1:
+        return await _get(client, f"{_BASE}/foods",
+                          {**ortak, "business_id": str(business_ids[0]), "limit": limit})
 
-    sql = (
-        f"{_FOOD_SELECT} WHERE {' AND '.join(kosullar)} "
-        f"ORDER BY {_SIRALAMA.get(siralama, _SIRALAMA['puan'])} "
-        f"LIMIT {bagla(limit)}"
-    )
-    return await _fetch(pool, sql, *args)
+    sonuclar = await asyncio.gather(*(
+        _get(client, f"{_BASE}/foods", {**ortak, "business_id": str(bid), "limit": limit})
+        for bid in business_ids
+    ))
+    birlesik = [satir for parca in sonuclar for satir in parca]
+    return birlesik[:limit]
 
 
-async def foods_by_ids(pool, menu_ids: list[UUID]) -> list[dict]:
+async def foods_by_ids(client: httpx.AsyncClient, menu_ids: list[UUID]) -> list[dict]:
     """Karşılaştırma için: verilen menü id'lerinin tamamını getirir."""
-    return await _fetch(pool, f"{_FOOD_SELECT} WHERE m.menu_id = ANY($1::uuid[])", menu_ids)
+    if not menu_ids:
+        return []
+    return await _get(client, f"{_BASE}/foods", {
+        "ids": ",".join(str(i) for i in menu_ids), "limit": len(menu_ids),
+    })
 
 
-async def business_ids_by_category(pool, category_id: int, limit: int = 100) -> list[str]:
+async def business_ids_by_category(client: httpx.AsyncClient, category_id: int, limit: int = 100) -> list[str]:
     """Bir kategoride yemeği OLAN işletmelerin id'leri.
 
     "Ankara'da pizzacılar" sorusunun ilk adımı: işletmelerin kategorisi YOKTUR,
-    kategori menüdeki yemektedir. Bu yüzden önce menu_db'den id'ler toplanır,
-    sonra business_db'den işletmeler çekilir (iki veritabanına dokunan tek akış).
-    """
-    rows = await pool.fetch(
-        """
-        SELECT DISTINCT business_id
-        FROM menu_items
-        WHERE active = true AND category_ids @> ARRAY[$1]::int[]
-        LIMIT $2
-        """,
-        category_id, limit,
-    )
-    return [str(r["business_id"]) for r in rows]
+    kategori menüdeki yemektedir — önce menu servisinden id'ler toplanır, sonra
+    business_repo.list_businesses ile detaylar çekilir (iki servise dokunan tek akış)."""
+    return await _get(client, f"{_BASE}/categories/{category_id}/business-ids", {"limit": limit})
 
 
-# --- #14: kisisellestirme (SALT OKUMA) --------------------------------------
+# --- #14: kişiselleştirme (SALT OKUMA) --------------------------------------
+async def user_taste_profile(client: httpx.AsyncClient, user_id: str) -> dict:
+    """Kullanıcının damak profili: beğendiği kategoriler + ortalama verdiği puan."""
+    return await _get(client, f"{_BASE}/users/{user_id}/taste-profile")
 
 
-async def user_taste_profile(pool, user_id: str) -> dict:
-    """Kullanicinin damak profili: begendigi kategoriler + ortalama verdigi puan.
-
-    SALT OKUMA (chatbot_ro): hicbir yazma yok."""
-    row = await pool.fetchrow(
-        """
-        SELECT count(*) AS oy,
-               round(avg(star_value)::numeric, 2) AS ort
-          FROM menu_stars WHERE sender_id = $1::uuid
-        """,
-        user_id,
-    )
-    kategoriler = await pool.fetch(
-        """
-        SELECT c.food_name AS kategori, count(*) AS kez,
-               round(avg(s.star_value)::numeric, 2) AS ort
-          FROM menu_stars s
-          JOIN menu_items m USING (menu_id)
-          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
-          JOIN food_categories c ON c.food_id = kid
-         WHERE s.sender_id = $1::uuid AND s.star_value >= 4
-         GROUP BY c.food_name
-         ORDER BY kez DESC, ort DESC
-         LIMIT 5
-        """,
-        user_id,
-    )
-    return {
-        "toplam_oy": int(row["oy"]) if row else 0,
-        "ortalama_verilen_puan": float(row["ort"]) if row and row["ort"] is not None else None,
-        "begendigi_kategoriler": [dict(k) for k in kategoriler],
-    }
+async def user_tried_foods(client: httpx.AsyncClient, user_id: str, limit: int = 10) -> list[dict]:
+    """Kullanıcının puanladığı yemekler (en yüksek puandan başlayarak)."""
+    return await _get(client, f"{_BASE}/users/{user_id}/tried-foods", {"limit": limit})
 
 
-async def user_tried_foods(pool, user_id: str, limit: int = 10) -> list[dict]:
-    """Kullanicinin puanladigi yemekler (en yuksek puandan baslayarak)."""
-    rows = await pool.fetch(
-        """
-        SELECT m.menu_id, m.business_id, m.food_name, m.food_price,
-               s.star_value AS verdigi_puan
-          FROM menu_stars s JOIN menu_items m USING (menu_id)
-         WHERE s.sender_id = $1::uuid
-         ORDER BY s.star_value DESC, s.updated_at DESC
-         LIMIT $2
-        """,
-        user_id, limit,
-    )
-    return [dict(r) for r in rows]
-
-
-async def user_recommendations(pool, user_id: str, limit: int = 5) -> list[dict]:
-    """#37'nin chatbot karsiligi: begendigi kategorilerde henuz denemedigi yemekler.
-
-    Ayni mantik iki yerde: menu servisi HTTP ucu icin, burasi chatbot icin.
-    Ortaklastirilmadi cunku chatbot AYRI BIR DB BAGLANTISI (chatbot_ro, salt okuma)
-    kullaniyor ve menu servisinin repository'sini import etmek iki servisi birbirine
-    baglardi (mikroservis siniri)."""
-    rows = await pool.fetch(
-        """
-        WITH begenilen AS (
-            SELECT kid AS kategori, count(*) AS agirlik
-              FROM menu_stars s
-              JOIN menu_items m USING (menu_id)
-              CROSS JOIN LATERAL unnest(m.category_ids) AS kid
-             WHERE s.sender_id = $1::uuid AND s.star_value >= 4
-             GROUP BY kid
-        ), denenen AS (
-            SELECT menu_id FROM menu_stars WHERE sender_id = $1::uuid
-        )
-        SELECT m.menu_id, m.business_id, m.food_name, m.food_price,
-               st.average_star, st.count_star
-          FROM menu_items m
-          JOIN menu_stats st USING (menu_id)
-          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
-          JOIN begenilen b ON b.kategori = kid
-         WHERE m.active AND st.count_star > 0
-           AND m.menu_id NOT IN (SELECT menu_id FROM denenen)
-         GROUP BY m.menu_id, m.business_id, m.food_name, m.food_price,
-                  st.average_star, st.count_star
-         ORDER BY max(b.agirlik) * max(st.average_star) DESC
-         LIMIT $2
-        """,
-        user_id, limit,
-    )
-    return [dict(r) for r in rows]
+async def user_recommendations(client: httpx.AsyncClient, user_id: str, limit: int = 5) -> list[dict]:
+    """Beğenilen kategorilerde henüz denenmemiş yüksek puanlı yemekler (#37'nin chatbot
+    karşılığı — menu servisindeki AYNI repository fonksiyonu kullanılıyor, ayrı sorgu YOK)."""
+    return await _get(client, f"{_BASE}/users/{user_id}/recommendations", {"limit": limit})

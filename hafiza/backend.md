@@ -201,7 +201,7 @@ Tek Redis teknik olarak ikisini de yapar ama **eviction politikası çakışır*
 - **Yakınımdakiler:** `GET /business-api/nearby?lat=&lng=&radius=` → `ST_DWithin` ile yarıçap içi, `ST_Distance` ile mesafeye göre sıralı.
 - **Kullanım:** işletme sayfasında harita + yol tarifi; ana akışta "yakınımdaki işletmeler"; kartlarda mesafe; Chatbot'a konum tool'u ("yakınımdaki en iyi dönerci").
 - **Cache:** konuma özel sorgular düz cache'lenmez; gerekirse **geohash hücresi** başına cache (sonraki optimizasyon).
-- **Chatbot:** `get_nearby_businesses(lat, lng, radius)` benzeri bir tool ile konum-bazlı öneri (PostGIS read-model).
+- **Chatbot:** `get_nearby_businesses(lat, lng, radius)` benzeri bir tool ile konum-bazlı öneri (Business servisinin internal HTTP ucu üzerinden, PostGIS orada çalışır).
 
 ---
 
@@ -219,7 +219,7 @@ Tek Redis teknik olarak ikisini de yapar ama **eviction politikası çakışır*
 
 ## 9. Servisler Arası İletişim
 
-- **Senkron:** Mobil → API Gateway → ilgili servis (HTTP/JSON). Servisler arası zorunlu senkron çağrılar için iç HTTP (örn. Chatbot → Menu/Business Service veya doğrudan read-model).
+- **Senkron:** Mobil → API Gateway → ilgili servis (HTTP/JSON). Servisler arası zorunlu senkron çağrılar için iç HTTP (örn. Chatbot → Menu/Business Service internal uçları — doğrudan DB read-model DENENMİŞ ve F3-F4'te mimari denetimle kapatılmıştı, artık kullanılmıyor).
 - **Asenkron:** Redis Streams/queue üzerinden event yayınlama (`star.created`, `comment.created`, `price_performance.created`, `comment.deleted`).
 - **Hardcoded IP YASAK.** v1'de `http://10.113.158.102:5758` gibi sabit IP'ler vardı. v2'de servisler **Kubernetes Service DNS adı** (örn. `http://nlp-service:8000`) ve **env/ConfigMap** ile çözülür.
 
@@ -303,7 +303,7 @@ Worker'lar benzer: `app/main.py` (consumer döngüsü) · `consumer.py` (XREADGR
 
 - **NLP (Comment Classification):** `BertMultiLabel` modeli, `best_model.pt`, tokenizer `dbmdz/bert-base-turkish-cased`, `max_length=128`, sigmoid çıkış, eşik 0.5. Girdi metni `clean_text` ile temizlenir. Ağır model → ayrı pod, kuyruktan beslenir.
 - **Food Classification:** Ultralytics YOLO, RGB görsel, `conf > 0.5`. Menü foto eklerken kategori önerisi için mobil tarafından çağrılır.
-- **Chatbot:** `gpt-4o-mini`, `bind_tools` ile ~50 tool (işletme/yemek/şehir/kategori sorguları, karşılaştırma), Chroma vektör DB + `text-embedding-3-small`, query expansion, RAG eşiği 0.55, Whisper (`gpt-4o-mini-transcribe`) ile ses→metin. v2'de tool'lar **Firestore yerine PostgreSQL** (Business/Menu Service read-model'i) üzerinden çalışacak.
+- **Chatbot:** `gpt-4o-mini`, `bind_tools` ile ~50 tool (işletme/yemek/şehir/kategori sorguları, karşılaştırma), Chroma vektör DB + `text-embedding-3-small`, query expansion, RAG eşiği 0.55, Whisper (`gpt-4o-mini-transcribe`) ile ses→metin. ⚠️ v1'de Firestore idi; v2'de önce PostgreSQL'e (`chatbot_ro` roluyle Business/Menu DB'lerine DOĞRUDAN salt-okunur bağlantı) taşındı, ama bu database-per-service kuralını ihlal ediyordu — bir mimari denetimde yakalandı ve F3-F4'te kapatıldı: tool'lar artık Business/Menu Service'in **internal HTTP uçlarını** çağırıyor, chatbot'un Postgres'e hiçbir bağlantısı yok, `chatbot_ro` rolü veritabanından silindi.
 
 ---
 

@@ -14,7 +14,7 @@ AYRI soru olduğu için üç tool — daha fazlası bölünmezdi.
 from langchain_core.tools import tool
 
 from services.chatbot import kimlik
-from services.chatbot.db import menu_pool
+from services.chatbot import db
 from services.chatbot.repository import menu_repo
 from services.chatbot.tools.common import (
     bos,
@@ -40,7 +40,7 @@ async def get_my_taste_profile() -> dict:
     if not uid:
         return bos("taste_profile", _KIMLIKSIZ)
 
-    profil = await menu_repo.user_taste_profile(menu_pool(), uid)
+    profil = await menu_repo.user_taste_profile(db.menu_http(), uid)
     if not profil["toplam_oy"]:
         return bos(
             "taste_profile",
@@ -61,7 +61,7 @@ async def get_my_tried_foods(limit: int = 10) -> dict:
     if not uid:
         return bos("food_list", _KIMLIKSIZ)
 
-    rows = await menu_repo.user_tried_foods(menu_pool(), uid, min(limit, 20))
+    rows = await menu_repo.user_tried_foods(db.menu_http(), uid, min(limit, 20))
     if not rows:
         return bos("food_list", "Kullanıcı henüz hiçbir yemeği puanlamamış.")
     return yanit("food_list", await isletme_adlarini_ekle(satirlar(rows)))
@@ -81,7 +81,7 @@ async def recommend_for_me(limit: int = 5) -> dict:
     if not uid:
         return bos("food_list", _KIMLIKSIZ)
 
-    rows = await menu_repo.user_recommendations(menu_pool(), uid, min(limit, 15))
+    rows = await menu_repo.user_recommendations(db.menu_http(), uid, min(limit, 15))
     if not rows:
         return bos(
             "food_list",

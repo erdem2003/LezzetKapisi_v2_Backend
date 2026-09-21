@@ -160,6 +160,16 @@ class BusinessOut(BaseModel):
     # "verified" (yeşil ✓) · "unverified" (GRİ — kırmızı değil) · "none"
     display_star_source: str = "none"
 
+    # --- #56: hijyen/şikâyet uyarı rozeti ---
+    # Yalnız GET /businesses/{id} (detay ucu) doldurur; liste/arama uçlarında False
+    # kalır (label_trend'e benzer sorgu her satır için pahalı olurdu — bkz.
+    # businesses_repo.hijyen_uyarisi docstring'i).
+    hijyen_uyarisi: bool = False
+
+    # --- #60: canlı doluluk göstergesi ---
+    # Aynı gerekçeyle yalnız GET /businesses/{id} doldurur (liste uçlarında 0 kalır).
+    aktif_checkin: int = 0
+
 class BusinessNearbyOut(BusinessOut):
     """Yakınımdaki (nearby) yanıtı — BusinessOut + kullanıcıya UZAKLIK (metre).
     mesafe_m, PostGIS ST_Distance ile hesaplanır; arayüzde '1.2 km' olarak gösterilir."""
@@ -643,3 +653,11 @@ class SearchResultOut(BaseModel):
 
     filters: AppliedFiltersOut
     items: list[BusinessOut]
+
+
+class InternalCommentsOut(BaseModel):
+    """İÇ UÇ — chatbot'un yorum özeti (#15) için ham metinler. Yalnızca GÖRÜNÜR yorumun
+    metni döner; yazar/tarih/doğrulama gibi alanlar taşınmaz (özet üretimi metinden
+    başka bir şey kullanmıyor, gereksiz alan taşımak PII yüzeyini büyütür)."""
+
+    comments: list[str]

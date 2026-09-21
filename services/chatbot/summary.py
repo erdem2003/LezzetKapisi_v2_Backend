@@ -11,9 +11,10 @@ NE ZAMAN ÇALIŞIR — İSTEK YOLUNDA DEĞİL:
     Kullanıcı işletme sayfasını açtığında Business servisi yalnızca CACHE OKUR
     (`summary:business:{id}`) → LLM gecikmesi hiçbir kullanıcıyı bekletmez.
 
-VERİYİ NEREDEN OKUR: chatbot'un zaten sahip olduğu SALT OKUNUR business_db bağlantısı.
-Business servisine HTTP atmıyoruz çünkü chatbot bu veritabanını okumak üzere kurulmuş
-bir read-model'dir (chatbot_ro; yazma yetkisi Postgres seviyesinde YOK).
+VERİYİ NEREDEN OKUR — F3'TEN SONRA: business servisinin `/business-api/internal/comments/{id}`
+ucundan HTTP ile (mimari denetim; chatbot_ro'nun business_db'ye DOĞRUDAN bağlantısı
+kapatıldı). Sorgu ZATEN vardı (br.recent_comments_for_summary), yalnızca HTTP zarfına
+alındı — yeni SQL yok.
 
 MALİYET FRENLERİ (her biri para demek):
   - En az MIN_YORUM yorum yoksa özet ÜRETİLMEZ (3 yorumu özetlemenin anlamı da yok).
@@ -24,6 +25,7 @@ MALİYET FRENLERİ (her biri para demek):
 import logging
 
 from shared import cache
+from shared.internal_token import internal_headers
 
 from services.chatbot import db
 from services.chatbot.config import settings
@@ -54,17 +56,14 @@ def ozet_anahtari(business_id: str) -> str:
 
 
 async def _yorumlari_al(business_id: str) -> list[str]:
-    """En yeni GÖRÜNÜR yorumların metinleri (salt okunur bağlantı)."""
-    rows = await db.business_pool().fetch(
-        """
-        SELECT comment FROM business_comments
-        WHERE business_id = $1::uuid AND status = 'visible'
-        ORDER BY created_at DESC
-        LIMIT $2
-        """,
-        business_id, MAX_YORUM,
+    """En yeni GÖRÜNÜR yorumların metinleri — business servisinin internal ucundan."""
+    resp = await db.business_http().get(
+        f"/business-api/internal/comments/{business_id}",
+        params={"limit": MAX_YORUM},
+        headers=internal_headers(),
     )
-    return [r["comment"] for r in rows]
+    resp.raise_for_status()
+    return resp.json()["comments"]
 
 
 async def ozet_uret(business_id: str, zorla: bool = False) -> dict | None:

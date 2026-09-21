@@ -8,7 +8,7 @@ PostGIS ile artık yarıçap içi arama ve mesafeye göre sıralama yapılabiliy
 
 from langchain_core.tools import tool
 
-from services.chatbot.db import business_pool
+from services.chatbot import db
 from services.chatbot.repository import business_repo
 from services.chatbot.tools.common import (
     bos,
@@ -29,7 +29,7 @@ async def get_all_cities() -> dict:
     Genellikle GEREKMEZ: şehir alan tool'lar şehir ADINI kabul eder ve plakayı
     kendileri çözer. Yalnızca kullanıcı "hangi şehirler var" diye sorarsa çağır.
     """
-    rows = await business_repo.all_cities(business_pool())
+    rows = await business_repo.all_cities(db.business_http())
     return yanit("city_list", satirlar(rows))
 
 
@@ -39,12 +39,12 @@ async def get_districts_by_city(city: str) -> dict:
     s = city.strip()
     plaka = s.zfill(2) if s.isdigit() else None
     if plaka is None:
-        kayit = await business_repo.city_by_name(business_pool(), s)
+        kayit = await business_repo.city_by_name(db.business_http(), s)
         if not kayit:
             return bos("city_list", f"'{city}' diye bir şehir bulunamadı.")
         plaka = kayit["plate"]
 
-    rows = await business_repo.districts_of_city(business_pool(), plaka)
+    rows = await business_repo.districts_of_city(db.business_http(), plaka)
     if not rows:
         return bos("city_list", f"{city} için ilçe kaydı yok.")
     return yanit("city_list", satirlar(rows))
@@ -60,13 +60,13 @@ async def get_businesses_by_district(city: str, district: str, k: int = 5) -> di
     s = city.strip()
     plaka = s.zfill(2) if s.isdigit() else None
     if plaka is None:
-        kayit = await business_repo.city_by_name(business_pool(), s)
+        kayit = await business_repo.city_by_name(db.business_http(), s)
         if not kayit:
             return bos("business_list", f"'{city}' diye bir şehir bulunamadı.")
         plaka = kayit["plate"]
 
     rows = await business_repo.list_businesses(
-        business_pool(), siralama="puan", plate=plaka, district=district, limit=limitle(k)
+        db.business_http(), siralama="puan", plate=plaka, district=district, limit=limitle(k)
     )
     if not rows:
         return bos("business_list", f"{city}/{district} bölgesinde işletme bulunamadı.")
@@ -87,7 +87,7 @@ async def get_nearby_businesses(
     konum yoksa bunun yerine şehir/ilçe tabanlı tool'ları kullan.
     """
     yaricap = max(100, min(int(radius_m or VARSAYILAN_YARICAP_M), EN_FAZLA_YARICAP_M))
-    rows = await business_repo.nearby(business_pool(), latitude, longitude, yaricap, limitle(k))
+    rows = await business_repo.nearby(db.business_http(), latitude, longitude, yaricap, limitle(k))
     if not rows:
         return bos("business_list", f"{yaricap} metre çevrede işletme bulunamadı.")
     return yanit("business_list", [etiketleri_adlandir(b) for b in satirlar(rows)],

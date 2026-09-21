@@ -27,10 +27,12 @@ from shared.event_bus import (
     EVENT_PUSH_CEKILIS_IPTAL,
     EVENT_PUSH_CEKILIS_SONUC,
     EVENT_PUSH_CEKILIS_KAZANDIN,
+    EVENT_PUSH_ADMIN_DUYURU,
     EVENT_PUSH_CEKILIS_YENI,
     EVENT_PUSH_COMMENT_REPLY,
     EVENT_PUSH_LABELS_READY,
     EVENT_PUSH_NEW_COMMENT,
+    EVENT_PUSH_PRICE_CHANGE,
     STREAM_PUSH,
 )
 from shared.logging_setup import setup_logging
@@ -79,6 +81,16 @@ SABLONLAR = {
     EVENT_PUSH_CEKILIS_SONUC: (
         "Çekiliş sonuçlandı",
         "Katıldığın çekiliş yapıldı. Sonucu ve adalet kanıtını görebilirsin.",
+    ),
+    EVENT_PUSH_ADMIN_DUYURU: (
+        "Duyuru",
+        "Yönetimden yeni bir duyuru var.",
+    ),
+    # #61 — genel yedek metin; router (services/menu) her zaman bağlamlı title/body
+    # yollar ("İskender Kebap fiyatı %15 düştü."), bu yalnızca onlar eksikse devreye girer.
+    EVENT_PUSH_PRICE_CHANGE: (
+        "Fiyat değişti",
+        "Değerlendirdiğin bir yemeğin fiyatı değişti.",
     ),
 }
 

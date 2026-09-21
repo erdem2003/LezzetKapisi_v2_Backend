@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
 from shared import cache, event_bus
@@ -44,6 +45,11 @@ setup_logging("menu")
 
 app = FastAPI(title="Menu Service", lifespan=lifespan)
 install_request_id(app, "menu")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
+
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# menu:8000/metrics'e sorar — health/ready gibi bilinçli olarak dış yüzeyde değil.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
 
 
 @app.get("/health")

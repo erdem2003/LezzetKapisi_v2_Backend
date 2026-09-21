@@ -3,13 +3,15 @@ Chatbot servisinin ayarları.
 
 Ortak ayarlar (JWT, Redis, internal token) shared/config.py'da.
 
-BURADAKİ ÖZEL DURUM — İKİ VERİTABANI:
-Chatbot, diğer servislerden farklı olarak KENDİ veritabanına sahip değildir;
-menu_db ve business_db'yi SALT OKUNUR okur. Bağlantılar `chatbot_ro`
-kullanıcısıyla kurulur — o kullanıcının INSERT/UPDATE/DELETE yetkisi Postgres
-seviyesinde YOKTUR (bkz. deploy/docker/postgres/chatbot_ro.sql).
+BURADAKİ ÖZEL DURUM — KENDİ VERİTABANI YOK:
+Chatbot, diğer servislerden farklı olarak kendi veritabanına sahip değildir;
+menu_db ve business_db'ye DOĞRUDAN de bağlanmaz. F3'te (mimari denetim) doğrudan
+SQL erişimi kaldırıldı, F4'te de eski `chatbot_ro` salt-okunur Postgres rolü
+veritabanından silindi (bkz. hafiza/backend.md). Veri artık YALNIZCA business/menu
+servislerinin internal HTTP uçlarından okunuyor.
 
-Yani "chatbot yazmıyor" bir söz değil, veritabanının zorladığı bir kural.
+Yani "chatbot yazmıyor" bir söz değil, HTTP ucunun yalnızca okuma sunmasının
+zorladığı bir kural.
 """
 
 import os
@@ -18,15 +20,19 @@ from shared.config import BaseConfig
 
 
 class ChatbotConfig(BaseConfig):
-    # --- Salt okunur veri kaynakları ---
-    menu_db_url = os.getenv("CHATBOT_MENU_DB_URL")
-    business_db_url = os.getenv("CHATBOT_BUSINESS_DB_URL")
+    # --- F3: mimari denetim — chatbot_ro'nun DOĞRUDAN DB bağlantısı yerine
+    # business/menu servislerinin internal uçları (diğer servislerdeki
+    # *_SERVICE_URL deseninin aynısı; varsayılan yerel geliştirme portu). ---
+    business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
+    menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
 
     # --- OpenAI ---
     openai_api_key = os.getenv("OPENAI_API_KEY")
     chat_model = os.getenv("CHATBOT_MODEL", "gpt-4o-mini")
     embedding_model = os.getenv("CHATBOT_EMBEDDING_MODEL", "text-embedding-3-small")
     transcribe_model = os.getenv("CHATBOT_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
+    tts_model = os.getenv("CHATBOT_TTS_MODEL", "gpt-4o-mini-tts")   # #62 — Whisper'ın (STT) tersi
+    tts_voice = os.getenv("CHATBOT_TTS_VOICE", "alloy")
 
     # --- RAG (Chroma) ---
     chroma_dir = os.getenv("CHROMA_DIR", "./services/chatbot/chroma")

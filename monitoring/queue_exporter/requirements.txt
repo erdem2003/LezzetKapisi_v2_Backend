@@ -1,0 +1,7 @@
+# Kuyruk derinligi exporter'inin (#41) bagimliliklari — kok requirements.txt'i
+# BILEREK kullanmiyor: bu servis shared/event_bus.py'nin ihtiyac duydugu
+# redis paketi disinda hicbir seye (fastapi, jose, dotenv...) ihtiyac duymuyor,
+# imaji kucuk tutmak icin ayri tutuldu.
+
+redis==5.2.1              # STREAM_* icin XLEN sorgusu (shared/event_bus.py ile ayni surum)
+prometheus-client==0.21.1 # /metrics ucunu kendi basina sunar (FastAPI gerekmez)

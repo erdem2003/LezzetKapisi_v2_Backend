@@ -3,7 +3,8 @@
 #   Başlat:   docker compose up -d --build          (ÇEKİRDEK — ~1.2 GB RAM)
 #   + AI:     docker compose --profile ai up -d      (BERT + YOLO, ~4 GB daha)
 #   + Chef:   docker compose --profile chatbot up -d (~0.4 GB daha)
-#   Hepsi:    docker compose --profile ai --profile chatbot up -d
+#   + İzleme: docker compose --profile monitoring up -d  (Prometheus+Grafana, #41, ~0.3 GB)
+#   Hepsi:    docker compose --profile ai --profile chatbot --profile monitoring up -d
 #   Durum:    docker compose ps
 #   Loglar:   docker compose logs -f business
 #   Migrate:  docker compose run --rm migrate        (elle; up zaten çalıştırır)
@@ -26,10 +27,13 @@
 #   Günlük mobil test (giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme)
 #   çekirdek yığınla çalışır.
 #
-#     `ai`      → nlp + nlp-worker + food-classification
-#                 Gerekli olduğu yerler: yorum etiketleri (#8/#27), fotoğrafla arama (#17)
-#     `chatbot` → chatbot
-#                 Gerekli olduğu yerler: Chef sekmesi (#F3), sesli yorum (#26)
+#     `ai`         → nlp + nlp-worker + food-classification
+#                    Gerekli olduğu yerler: yorum etiketleri (#8/#27), fotoğrafla arama (#17)
+#     `chatbot`    → chatbot
+#                    Gerekli olduğu yerler: Chef sekmesi (#F3), sesli yorum (#26)
+#     `monitoring` → prometheus + grafana + queue-exporter (#41)
+#                    Gerekli olduğu yerler: Faz 4 kanıt paneli, #F6 HPA'nın kuyruk
+#                    derinliği sinyali, Faz 5 #54 admin gözlemlenebilirlik paneli
 #
 #   ⚠️ nlp-worker NEDEN `ai` PROFİLİNDE: çekirdekte kalsaydı, NLP servisi kapalıyken
 #   yorum event'lerini işlemeye çalışır ve 5 denemede DLQ'ya atardı. Yani özellik
@@ -53,9 +57,6 @@ x-adresler: &adresler
   USER_DB_URL: postgresql://lezzet:lezzet@postgres:5432/user_db
   BUSINESS_DB_URL: postgresql://lezzet:lezzet@postgres:5432/business_db
   MENU_DB_URL: postgresql://lezzet:lezzet@postgres:5432/menu_db
-  # Chatbot: SALT OKUNUR rol (chatbot_ro) — yetkisi Postgres seviyesinde kısıtlı.
-  CHATBOT_MENU_DB_URL: postgresql://chatbot_ro:chatbot_ro@postgres:5432/menu_db
-  CHATBOT_BUSINESS_DB_URL: postgresql://chatbot_ro:chatbot_ro@postgres:5432/business_db
   # İki ayrı Redis: ikisi de KENDİ konteynerinde 6379 dinler (host eşlemesi farklıydı).
   REDIS_CACHE_URL: redis://redis-cache:6379/0
   REDIS_QUEUE_URL: redis://redis-queue:6379/0
@@ -101,7 +102,9 @@ services:
       - "5433:5432"                  # testler + host'ta geliştirme için
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Konteyner İLK KEZ ayağa kalkarken auth_db/user_db/business_db/menu_db + chatbot_ro açılır.
+      # Konteyner İLK KEZ ayağa kalkarken auth_db/user_db/business_db/menu_db açılır.
+      # (F4 mimari denetimi: eski chatbot_ro salt-okunur rolü kaldırıldı — chatbot
+      # artık Postgres'e hiç bağlanmıyor, business/menu'nün internal HTTP uçlarını kullanıyor.)
       - ./deploy/docker/postgres/init:/docker-entrypoint-initdb.d:ro
     mem_limit: 1g            # shared_buffers + 4 veritabanı + PostGIS
     healthcheck:
@@ -384,6 +387,71 @@ services:
       timeout: 3s
       retries: 3
 
+  # === İzleme (#41) — Prometheus + Grafana + kuyruk derinliği exporter'ı ====
+  # `monitoring` profilinde: her geliştirme oturumunda kalkması gerekmiyor,
+  # yalnızca ölçüm/demoda `--profile monitoring` ile açılır.
+  queue-exporter:
+    <<: *servis
+    profiles: [monitoring]
+    build: {context: ., dockerfile: monitoring/queue_exporter/Dockerfile}
+    image: lezzet-queue-exporter
+    container_name: lezzet-queue-exporter
+    environment:
+      REDIS_QUEUE_URL: redis://redis-queue:6379/0
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: lezzet-prometheus
+    profiles: [monitoring]
+    restart: unless-stopped
+    networks: [lezzet]
+    mem_limit: 256m
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheusdata:/prometheus
+    # Host'ta doğrudan görüntülemek/hata ayıklamak için port açık bırakıldı —
+    # postgres/redis'teki İSTİSNA ile AYNI gerekçe: bu bir uygulama ucu değil,
+    # ölçüm altyapısı (dosyanın başındaki not). Prod'da (GKE) Ingress ile
+    # yalnızca kimlik doğrulamalı erişim açılır.
+    ports:
+      - "9090:9090"
+    depends_on:
+      queue-exporter: {condition: service_started}
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: lezzet-grafana
+    profiles: [monitoring]
+    restart: unless-stopped
+    networks: [lezzet]
+    mem_limit: 256m
+    environment:
+      # "Tek komutla ayağa kalksın" ilkesi: datasource + dashboard elle
+      # tıklanarak kurulmaz, aşağıdaki provisioning klasörlerinden OKUNUR.
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-lezzet-admin}"
+      # Gateway'de /admin/grafana/ altında gömülü çalışması için (bkz. gateway/nginx.conf).
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:%(http_port)s/admin/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # ⚠️ BİLİNÇLİ SINIR: anonim salt-okunur erişim — gateway/nginx bir JWT/OIDC
+      # katmanı DEĞİL, yalnızca yol yönlendirir (nginx.conf'un başındaki not:
+      # "JWT doğrulaması burada yok"). Gerçek admin-only erişim #54'te mobil
+      # tarafın kendi JWT kontrolünden SONRA bu adrese yönlendirmesiyle sağlanır;
+      # bu adres tek başına internet'e açılmamalı (yalnızca compose ağı + host
+      # geliştirme portu). Üretimde (GKE) bunun yerine Grafana OAuth/SSO kullanılır.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      prometheus: {condition: service_started}
+
 networks:
   lezzet:
     name: lezzet-net
@@ -391,3 +459,5 @@ networks:
 volumes:
   pgdata:
   redisqueue:
+  prometheusdata:
+  grafanadata:

@@ -71,7 +71,7 @@ graph TB
     GW --> AUTH & USER & BIZ & MENU & MEDIA & CHAT & YOLO
 
     AUTH & USER & BIZ & MENU --> PG
-    CHAT -.salt okunur.-> PG
+    CHAT -.internal HTTP.-> BIZ & MENU
     BIZ & MENU --> RC
     AUTH & USER & BIZ & MENU -- "iş bırakır" --> RQ
     RQ -- "iş tüketir" --> RW & NW & MW
@@ -106,7 +106,7 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | **Menu** | 8005 | 26 | Yemek CRUD, yıldız, **fiyat/performans**, yorum, **zam takibi · fiyat endeksi · haftalık F/P şampiyonları · fotoğrafla arama** | `menu_db` |
 | **User** | 8006 | 9 | Kullanıcı profili, **favoriler** | `user_db` |
 | **NLP** | 8007 | 1 | Türkçe BERT çok-etiketli yorum sınıflandırma | — |
-| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 33 tool, **yorum özeti üretimi** | *(salt okunur)* |
+| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 33 tool, **yorum özeti üretimi** | *(kendi DB'si yok — business/menu'yü internal HTTP ile okur)* |
 
 <sub>* Geliştirme portları. Konteynerde hepsi **8000** dinler; dışarı açılan tek port gateway'inkidir.</sub>
 
@@ -323,17 +323,20 @@ graph LR
     A["🌐 Dış dünya"] -->|1| B["Gateway<br/>/*/internal/* → 404<br/>varsayılan kapalı"]
     B -->|2| C["JWT<br/>Authorization: Bearer"]
     C -->|3| D["X-Internal-Token<br/>servisler-arası sır"]
-    D -->|4| E["Postgres GRANT<br/>chatbot_ro: yalnızca SELECT"]
-    E --> F["🗄️ Veri"]
+    D --> F["🗄️ Veri"]
 ```
 
 1. **Gateway** — tek regex tüm `internal` uçlarını dışarıya kapatır; tanımsız her yol 404.
 2. **JWT** — her korumalı uçta kimlik; işlem yapan `sub` ile hedef eşleşmezse 403.
-3. **Internal token** — worker'ların çağırdığı uçlarda JWT olamaz (worker'ın hesabı yok);
-   paylaşılan sır kullanılır, karşılaştırma `compare_digest` ile (timing attack).
-   Sır tanımlı değilse uçlar **açılmaz**, 503 döner (fail-closed).
-4. **Veritabanı yetkisi** — chatbot `chatbot_ro` kullanıcısıyla bağlanır;
-   `INSERT/UPDATE/DELETE` yetkisi **yoktur**. Kod hatası bile veriyi bozamaz.
+3. **Internal token** — worker'ların ve chatbot'un çağırdığı uçlarda JWT olamaz (bunların
+   kullanıcı hesabı yok); paylaşılan sır kullanılır, karşılaştırma `compare_digest` ile
+   (timing attack). Sır tanımlı değilse uçlar **açılmaz**, 503 döner (fail-closed).
+
+Not: chatbot eskiden (`chatbot_ro` rolüyle) business_db/menu_db'ye doğrudan bağlanıp
+salt okuyordu — bu, database-per-service kuralının ihlaliydi ve bir mimari denetimde
+yakalandı (F3-F4). Artık chatbot'un DB'lere hiçbir bağlantısı yok; veriye yalnızca
+business/menu servislerinin internal HTTP uçlarından, yukarıdaki 3. katmandan geçerek
+ulaşıyor.
 
 Ayrıca: şifreler `bcrypt`, doğrulama kodu DB'de **SHA-256 hash** olarak,
 3 yanlış denemede kod geçersiz, sırlar repoda değil env/K8s Secret'ta.
@@ -342,8 +345,11 @@ Ayrıca: şifreler `bcrypt`, doğrulama kodu DB'de **SHA-256 hash** olarak,
 
 ## Chatbot mimarisi
 
-LangGraph tabanlı agent. Kendi veritabanı yoktur; `menu_db` ve `business_db`'yi
-**salt okunur** okur.
+LangGraph tabanlı agent. Kendi veritabanı yoktur; `menu_db` ve `business_db`'ye hiç
+bağlanmaz — verilere business/menu servislerinin **internal HTTP uçlarından** ulaşır
+(eskiden `chatbot_ro` roluyle DOĞRUDAN SQL okuyordu; bir mimari denetim bunu
+database-per-service ihlali olarak işaretledi, F3'te HTTP'ye taşındı, F4'te
+`chatbot_ro` rolü veritabanından tamamen kaldırıldı).
 
 ```mermaid
 graph LR
@@ -416,7 +422,7 @@ docker compose up -d --build          # ÇEKİRDEK — ~410 MB RAM
 ```
 Bu komut sırasıyla:
 1. **postgres** (PostGIS) + **redis-cache** + **redis-queue** açar; ilk açılışta
-   `auth_db`, `user_db`, `business_db`, `menu_db` ve salt okunur `chatbot_ro` oluşur,
+   `auth_db`, `user_db`, `business_db`, `menu_db` oluşur,
 2. **migrate** (dbmate) işini çalıştırıp dört veritabanının şemasını uygular ve çıkar,
 3. **çekirdek 5 servis + 5 worker**'ı başlatır (nlp-worker `ai` profilinde),
 4. **gateway**'i açar → `http://localhost:8080`.
@@ -428,7 +434,8 @@ Ağır servisler (torch taşıyanlar) `profiles:` ile işaretli; yukarıdaki kom
 ```bash
 docker compose --profile ai up -d                        # nlp + nlp-worker + food-classification
 docker compose --profile chatbot up -d                   # chatbot
-docker compose --profile ai --profile chatbot up -d      # hepsi (16 konteyner, ~1,9 GB)
+docker compose --profile monitoring up -d                # Prometheus + Grafana + kuyruk exporter'ı (#41)
+docker compose --profile ai --profile chatbot --profile monitoring up -d   # hepsi
 ```
 
 | Profil | Neyi çalıştırır | Hangi özellik buna bağlı |
@@ -436,6 +443,12 @@ docker compose --profile ai --profile chatbot up -d      # hepsi (16 konteyner, 
 | *(yok)* | gateway · auth · user · business · menu · media · 5 worker | giriş, işletme, menü, yıldız, yorum, favori, panel, hesap silme |
 | `ai` | nlp · nlp-worker · food-classification | yorum etiketleri · etiket trendi · fotoğrafla arama · menü kategori önerisi |
 | `chatbot` | chatbot | Chef sekmesi · sesli yorum · yorum özeti |
+| `monitoring` | prometheus · grafana · queue-exporter | Faz 4 #41 kanıt paneli (istek gecikmesi + kuyruk derinliği), Faz 5 #54'ün ön koşulu |
+
+`monitoring` açıkken: Grafana `http://localhost:3000` (anon salt-okunur) ya da gateway
+üzerinden `http://localhost:8080/admin/grafana/`; Prometheus `http://localhost:9090`.
+Dashboard ve datasource elle kurulmaz, `monitoring/grafana/provisioning/`'den otomatik
+yüklenir.
 
 > **`nlp-worker` neden `ai` profilinde:** çekirdekte kalsaydı NLP servisi kapalıyken yorum
 > event'lerini işlemeye çalışır, 5 denemede DLQ'ya atardı — özellik "kapalı" değil **bozuk**

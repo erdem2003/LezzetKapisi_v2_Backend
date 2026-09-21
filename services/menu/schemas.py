@@ -268,3 +268,53 @@ class MenuMatchOut(BaseModel):
     ocr_metni: str
     skor: int
     menu: MenuItemOut
+
+
+# --- internal: chatbot artık menu_db'ye DOĞRUDAN bağlanmıyor -----------------
+# Bu şemalar chatbot'un eski (chatbot_ro ile salt okuduğu) alanlarıyla AYNI şekli
+# taşır — karşı taraf yalnızca bağlantı yöntemini (SQL → HTTP) değiştiriyor.
+
+
+class InternalFoodOut(BaseModel):
+    """İÇ UÇ yanıtı — GET /menu-api/internal/foods. Stats (average_star vb.) SORGUDA
+    hazır bindirilmiş döner; ayrı bir çağrıya gerek yok (chatbot tek istekte alır)."""
+    menu_id: UUID
+    business_id: UUID
+    food_name: str
+    food_description: str | None
+    food_price: float
+    food_photo_url: str | None
+    category_ids: list[int]
+    active: bool
+    average_star: float = 0
+    count_star: int = 0
+    average_price_performance: float = 0
+    count_command: int = 0
+
+
+class InternalTasteProfileOut(BaseModel):
+    """İÇ UÇ — GET /menu-api/internal/users/{id}/taste-profile (#14 kişiselleştirme)."""
+    toplam_oy: int
+    ortalama_verilen_puan: float | None = None
+    begendigi_kategoriler: list[dict] = Field(default_factory=list)
+
+
+class InternalTriedFoodOut(BaseModel):
+    """İÇ UÇ — GET /menu-api/internal/users/{id}/tried-foods listesindeki tek öğe."""
+    menu_id: UUID
+    business_id: UUID
+    food_name: str
+    food_price: float
+    verdigi_puan: float
+
+
+class InternalRecommendationOut(BaseModel):
+    """İÇ UÇ — GET /menu-api/internal/users/{id}/recommendations listesindeki tek öğe.
+    #37'nin ("Senin için") sunucu tarafındaki repository fonksiyonu (recommend_for_user)
+    burada da kullanılır; chatbot AYRI bir sorgu üretmez."""
+    menu_id: UUID
+    business_id: UUID
+    food_name: str
+    food_price: float
+    average_star: float = 0
+    count_star: int = 0

@@ -17,6 +17,7 @@ import logging
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel
 
 from shared.logging_setup import install_request_id, setup_logging
@@ -36,6 +37,13 @@ setup_logging("nlp")
 
 app = FastAPI(title="NLP Comment Classification Service")
 install_request_id(app, "nlp")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
+
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# nlp:8000/metrics'e sorar. NLP zaten dışarı hiç açılmıyor (yalnız NLP Worker
+# çağırır) — bu ek internal_token korumalı `router`a DEĞİL app'e bağlı, çünkü
+# Prometheus'un internal token göndermesini beklemek gereksiz bir bağımlılık olurdu.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
 
 # NLP servisinin dışa açık HİÇBİR ucu yok — yalnızca NLP Worker çağırır.
 # Bu yüzden koruma router seviyesinde (health/ready app'te, onlar hariç).

@@ -35,7 +35,7 @@ CREATE TABLE credentials (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email         TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,          -- bcrypt
-    role          TEXT NOT NULL CHECK (role IN ('user','business')),
+    role          TEXT NOT NULL CHECK (role IN ('user','business','admin')),  -- #52: 'admin' 2026-09-17'de eklendi (migration, register API'den asla geçmez)
     email_verified BOOLEAN NOT NULL DEFAULT false,  -- SMTP doğrulama sonrası true
     verified_at   TIMESTAMPTZ,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()

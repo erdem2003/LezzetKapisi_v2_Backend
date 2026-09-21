@@ -56,6 +56,57 @@ async def test_recompute_dogru_token_gecer(business_client, internal_headers):
 
 
 # ---------------------------------------------------------------------------
+# internal/businesses (chatbot — mimari denetim)
+# ---------------------------------------------------------------------------
+async def test_internal_businesses_tokensiz_403(business_client):
+    resp = await business_client.get("/business-api/internal/businesses?city=06")
+    assert resp.status_code == 403
+
+
+async def test_internal_businesses_dogru_token_gecer(business_client, internal_headers):
+    resp = await business_client.get(
+        "/business-api/internal/businesses?city=06", headers=internal_headers
+    )
+    assert resp.status_code == 200
+    assert isinstance(resp.json(), list)
+
+
+# ---------------------------------------------------------------------------
+# internal/businesses/nearby (chatbot — mimari denetim)
+# ---------------------------------------------------------------------------
+async def test_internal_businesses_nearby_tokensiz_403(business_client):
+    resp = await business_client.get(
+        "/business-api/internal/businesses/nearby?lat=39.92&lng=32.85"
+    )
+    assert resp.status_code == 403
+
+
+async def test_internal_businesses_nearby_dogru_token_gecer(business_client, internal_headers):
+    resp = await business_client.get(
+        "/business-api/internal/businesses/nearby?lat=39.92&lng=32.85",
+        headers=internal_headers,
+    )
+    assert resp.status_code == 200
+    assert isinstance(resp.json(), list)
+
+
+# ---------------------------------------------------------------------------
+# internal/comments/{business_id} (chatbot — mimari denetim)
+# ---------------------------------------------------------------------------
+async def test_internal_comments_tokensiz_403(business_client):
+    resp = await business_client.get(f"/business-api/internal/comments/{uuid4()}")
+    assert resp.status_code == 403
+
+
+async def test_internal_comments_dogru_token_gecer(business_client, internal_headers):
+    resp = await business_client.get(
+        f"/business-api/internal/comments/{uuid4()}", headers=internal_headers
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"comments": []}
+
+
+# ---------------------------------------------------------------------------
 # JWT internal ucu AÇMAZ — iki mekanizma birbirinin yerine geçmez
 # ---------------------------------------------------------------------------
 async def test_jwt_internal_uca_yetmez(business_client, auth_header):

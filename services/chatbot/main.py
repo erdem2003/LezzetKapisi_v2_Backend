@@ -3,11 +3,12 @@ Chatbot servisi — LangGraph agent + RAG.
 
 DİĞER SERVİSLERDEN İKİ FARKI VAR:
 
-1. KENDİ VERİTABANI YOK. menu_db ve business_db'yi `chatbot_ro` kullanıcısıyla
-   SALT OKUNUR okur (bkz. config.py). Yazma yetkisi Postgres seviyesinde yoktur.
+1. KENDİ VERİTABANI YOK. menu_db/business_db'ye hiç bağlanmaz; veriyi business/menu
+   servislerinin internal HTTP uçlarından okur (bkz. db.py, F4 mimari denetimi —
+   eski `chatbot_ro` salt-okunur Postgres rolü kaldırıldı).
 
-2. DIŞ SERVİSE BAĞIMLI (OpenAI). Bu yüzden /ready yalnızca veritabanlarına bakar:
-   OpenAI'ye her yoklamada istek atmak hem para harcar hem gereksiz gecikme yaratır.
+2. DIŞ SERVİSE BAĞIMLI (OpenAI). Bu yüzden /ready yalnızca business/menu servislerine
+   bakar: OpenAI'ye her yoklamada istek atmak hem para harcar hem gereksiz gecikme yaratır.
    Anahtar eksikse uçlar 503 döner, servis yine de ayakta kalır.
 
 Çalıştırma (proje kökünden):
@@ -17,6 +18,7 @@ DİĞER SERVİSLERDEN İKİ FARKI VAR:
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
 from fastapi.responses import JSONResponse
@@ -30,7 +32,7 @@ from services.chatbot.routers.chatbot import router as chatbot_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # --- açılış: iki salt okunur havuzu da trafik gelmeden hazırla ---
+    # --- açılış: business/menu'ye giden paylaşılan HTTP istemcilerini hazırla ---
     await db.init_pools()
     # #15 — üretilen yorum özeti Cache Redis'e yazılır; Business servisi AYNI anahtarı okur
     # (summary:business:{id}). İki servis arasındaki tek bağ bu anahtar — senkron çağrı yok.
@@ -49,6 +51,11 @@ setup_logging("chatbot")
 app = FastAPI(title="Chatbot Service", lifespan=lifespan)
 install_request_id(app, "chatbot")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
+# #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
+# Gateway bunu dışarı AÇMAZ: prometheus servisi compose ağı içinden doğrudan
+# chatbot:8000/metrics'e sorar — health/ready gibi bilinçli olarak dış yüzeyde değil.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
 
 @app.get("/health")
 async def health():
@@ -58,7 +65,7 @@ async def health():
 
 @app.get("/ready")
 async def ready():
-    """Readiness probe: iki veritabanına da bağlanabiliyor muyuz?
+    """Readiness probe: business/menu servislerine ulaşabiliyor muyuz?
 
     `openai_key` bilgisi teşhis içindir; eksikse servis 'not ready' SAYILMAZ —
     veri uçları çalışmaya devam eder, yalnızca sohbet 503 döner.

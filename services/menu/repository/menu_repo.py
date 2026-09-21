@@ -208,6 +208,21 @@ async def soft_delete(db: DB, menu_id: UUID) -> None:
     await db.execute("UPDATE menu_items SET active = false, updated_at = now() WHERE menu_id = $1", menu_id)
 
 
+async def ilgilenen_kullanicilar(db: DB, menu_id: UUID) -> list[UUID]:
+    """#61 — fiyat değişim bildirimi hedef kitlesi: bu öğeye yıldız verenler + yorum yazanlar.
+
+    UNION kendiliğinden tekilleştirir (biri hem yıldız hem yorum bırakmışsa tek satır)."""
+    rows = await db.fetch(
+        """
+        SELECT sender_id FROM menu_stars WHERE menu_id = $1
+        UNION
+        SELECT sender_id FROM menu_comments WHERE menu_id = $1
+        """,
+        menu_id,
+    )
+    return [r["sender_id"] for r in rows]
+
+
 async def list_food_categories(db: DB) -> list[asyncpg.Record]:
     """22 yemek kategorisi (food_id + ad). Statik → cache'lenir."""
     return await db.fetch("SELECT food_id, food_name FROM food_categories ORDER BY food_id")
@@ -967,3 +982,166 @@ async def delete_menu_data(pool: asyncpg.Pool, sub_id: UUID, anonim_id: UUID) ->
                 "DELETE FROM menu_items WHERE business_id = $1 RETURNING menu_id", sub_id,
             )
     return [r["menu_id"] for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# internal — chatbot artık menu_db'ye DOĞRUDAN bağlanmıyor (mimari denetim bulgusu)
+#
+# Chatbot servisi `chatbot_ro` ile menu_db'yi salt okur sorguluyordu — bu, database-
+# per-service kuralının ihlaliydi (bir servisin verisine başka bir servisin bağlantı
+# dizesiyle dokunulması). Aşağıdaki fonksiyonlar chatbot'un eski repository'sindeki
+# sorguların TAŞINMIŞ hâli; chatbot bundan sonra bunları HTTP ile (internal token'lı)
+# çağıracak. Sorgu mantığı olabildiğince BİREBİR korunur — burada yeniden icat etmek,
+# davranışı sessizce değiştirme riski taşırdı.
+# ---------------------------------------------------------------------------
+
+# Chatbot'un tek esnek sorgusu için JOIN'li SELECT — menu_stats LEFT JOIN çünkü henüz
+# hiç oy almamış öğe de listelenebilmeli (COALESCE ile 0'a düşer).
+_INTERNAL_FOOD_SELECT = """
+    SELECT m.menu_id, m.business_id, m.food_name, m.food_description,
+           m.food_price, m.food_photo_url, m.category_ids, m.active,
+           COALESCE(s.average_star, 0)              AS average_star,
+           COALESCE(s.count_star, 0)                AS count_star,
+           COALESCE(s.average_price_performance, 0) AS average_price_performance,
+           COALESCE(s.count_command, 0)             AS count_command
+    FROM menu_items m
+    LEFT JOIN menu_stats s ON s.menu_id = m.menu_id
+"""
+
+# Sıralama adı → SQL. WHITELIST: chatbot'tan (dolayısıyla modelden) gelen bir metin
+# asla doğrudan buraya giremez, yalnızca bu sabit sözlükteki ifadeler kullanılır.
+_INTERNAL_FOOD_SORT = {
+    "cheapest":        "m.food_price ASC",
+    "most_expensive":  "m.food_price DESC",
+    "top_rated":       "s.average_star DESC NULLS LAST",
+    "best_fp":         "s.average_price_performance DESC NULLS LAST",
+    "most_commented":  "s.count_command DESC NULLS LAST",
+    "new":             "m.created_at DESC",
+    "random":          "random()",
+}
+
+
+async def list_foods_internal(
+    db: DB,
+    *,
+    sort: str = "top_rated",
+    limit: int = 5,
+    category_id: int | None = None,
+    business_id: UUID | None = None,
+    min_price: float | None = None,
+    max_price: float | None = None,
+    text: str | None = None,
+    ids: list[UUID] | None = None,
+) -> list[asyncpg.Record]:
+    """İÇ UÇ — GET /internal/foods. Chatbot'un TÜM yemek tool'larının dayandığı tek esnek
+    sorgu (eskiden chatbot_repo.list_foods + foods_by_ids, İKİ ayrı fonksiyondu).
+
+    ids verilirse ("bu id'leri karşılaştır" senaryosu) diğer filtrelerle BİRLİKTE
+    kullanılabilir — chatbot ayrı bir uca gitmediği için karşılaştırma isteği burada
+    N+1'e düşmez, tek sorguda döner."""
+    args: list = []
+
+    def bagla(deger) -> str:
+        args.append(deger)
+        return f"${len(args)}"
+
+    kosullar = ["m.active = true"]           # pasif yemek chatbot'a da gösterilmez
+    if ids:
+        kosullar.append(f"m.menu_id = ANY({bagla(ids)}::uuid[])")
+    if category_id:
+        kosullar.append(f"m.category_ids @> ARRAY[{bagla(category_id)}]::int[]")
+    if business_id:
+        kosullar.append(f"m.business_id = {bagla(business_id)}")
+    if min_price is not None:
+        kosullar.append(f"m.food_price >= {bagla(min_price)}")
+    if max_price is not None:
+        kosullar.append(f"m.food_price <= {bagla(max_price)}")
+    if text:
+        kosullar.append(f"m.food_name ILIKE {bagla(f'%{text}%')}")
+
+    sql = (
+        f"{_INTERNAL_FOOD_SELECT} WHERE {' AND '.join(kosullar)} "
+        f"ORDER BY {_INTERNAL_FOOD_SORT.get(sort, _INTERNAL_FOOD_SORT['top_rated'])} "
+        f"LIMIT {bagla(limit)}"
+    )
+    return await db.fetch(sql, *args)
+
+
+async def category_search(db: DB, name: str | None = None) -> list[asyncpg.Record]:
+    """İÇ UÇ — GET /internal/categories. name verilmezse TÜM kategoriler (food_id sırasıyla,
+    list_food_categories ile aynı); verilirse KISMİ eşleşenler, en KISA ad önce (chatbot
+    'pideler' diyebilir, kısa 'pide' kategorisi ilk sırada gelmeli — chatbot_repo.
+    category_by_name'in TAŞINMIŞ hâli, ama tek eşleşme yerine liste döner)."""
+    if name:
+        return await db.fetch(
+            "SELECT food_id, food_name FROM food_categories "
+            "WHERE food_name ILIKE $1 ORDER BY length(food_name) LIMIT 10",
+            f"%{name.strip()}%",
+        )
+    return await list_food_categories(db)
+
+
+async def business_ids_by_category(db: DB, category_id: int, limit: int = 100) -> list[asyncpg.Record]:
+    """İÇ UÇ — GET /internal/categories/{id}/business-ids. "Ankara'da pizzacılar" sorusunun
+    ilk adımı: işletmelerin kategorisi YOKTUR, kategori menüdeki yemektedir. Bu yüzden
+    id'ler önce burada (menu_db) toplanır; chatbot işletmeleri business_db'den ayrıca
+    çeker (cross-DB join değil, id listesi taşınır — curated'daki desenin aynısı)."""
+    return await db.fetch(
+        """
+        SELECT DISTINCT business_id
+        FROM menu_items
+        WHERE active = true AND category_ids @> ARRAY[$1]::int[]
+        LIMIT $2
+        """,
+        category_id, limit,
+    )
+
+
+async def user_taste_profile_internal(db: DB, user_id: UUID) -> dict:
+    """İÇ UÇ — GET /internal/users/{id}/taste-profile (#14 kişiselleştirme).
+    Kullanıcının damak profili: beğendiği kategoriler + ortalama verdiği puan.
+    chatbot_repo.user_taste_profile'ın BİREBİR taşınmış hâli."""
+    row = await db.fetchrow(
+        """
+        SELECT count(*) AS oy,
+               round(avg(star_value)::numeric, 2) AS ort
+          FROM menu_stars WHERE sender_id = $1
+        """,
+        user_id,
+    )
+    kategoriler = await db.fetch(
+        """
+        SELECT c.food_name AS kategori, count(*) AS kez,
+               round(avg(s.star_value)::numeric, 2) AS ort
+          FROM menu_stars s
+          JOIN menu_items m USING (menu_id)
+          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+          JOIN food_categories c ON c.food_id = kid
+         WHERE s.sender_id = $1 AND s.star_value >= 4
+         GROUP BY c.food_name
+         ORDER BY kez DESC, ort DESC
+         LIMIT 5
+        """,
+        user_id,
+    )
+    return {
+        "toplam_oy": int(row["oy"]) if row else 0,
+        "ortalama_verilen_puan": float(row["ort"]) if row and row["ort"] is not None else None,
+        "begendigi_kategoriler": [dict(k) for k in kategoriler],
+    }
+
+
+async def user_tried_foods_internal(db: DB, user_id: UUID, limit: int = 10) -> list[asyncpg.Record]:
+    """İÇ UÇ — GET /internal/users/{id}/tried-foods. Kullanıcının puanladığı yemekler
+    (en yüksek puandan başlayarak). chatbot_repo.user_tried_foods'un taşınmış hâli."""
+    return await db.fetch(
+        """
+        SELECT m.menu_id, m.business_id, m.food_name, m.food_price,
+               s.star_value AS verdigi_puan
+          FROM menu_stars s JOIN menu_items m USING (menu_id)
+         WHERE s.sender_id = $1
+         ORDER BY s.star_value DESC, s.updated_at DESC
+         LIMIT $2
+        """,
+        user_id, limit,
+    )

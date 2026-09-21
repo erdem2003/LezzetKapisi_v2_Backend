@@ -39,3 +39,10 @@ class PromptResponse(BaseModel):
 
 class TranscribeResponse(BaseModel):
     text: str
+
+
+class SpeakRequest(BaseModel):
+    """#62 — TTS. `PromptRequest.prompt` ile AYNI üst sınır: chatbot'un kendi cevabı zaten
+    bu uzunluğun altında üretiliyor, sınır burada da tutarlı olsun diye tekrarlandı
+    (maliyet/kötüye kullanım sınırı — keyfi uzun bir metin okutma isteği değil)."""
+    text: str = Field(min_length=1, max_length=2000)

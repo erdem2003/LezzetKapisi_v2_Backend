@@ -39,6 +39,10 @@ from services.menu.schemas import (
     CommentOut,
     CommentVoteRequest,
     FoodCategoryOut,
+    InternalFoodOut,
+    InternalRecommendationOut,
+    InternalTasteProfileOut,
+    InternalTriedFoodOut,
     MenuItemCreate,
     MenuItemOut,
     MenuItemUpdate,
@@ -60,6 +64,10 @@ from services.menu.schemas import (
 YORUM_LIMITI = rate_limit("comment", limit=5, window_s=300, role="user")
 OY_LIMITI = rate_limit("star", limit=30, window_s=300, role="user")
 BILDIRIM_LIMITI = rate_limit("report", limit=10, window_s=3600)   # bildirmek herkesin hakkı
+
+# #61 — bu eşiğin ALTINDAKİ fiyat oynamaları (yuvarlama, kuruş farkı) bildirim ÜRETMEZ;
+# her küçük düzenlemede push atmak "bildirim yorgunluğu" yaratırdı.
+FIYAT_BILDIRIM_ESIGI = 0.10   # %10
 
 router = APIRouter(prefix="/menu-api", tags=["menu"])
 logger = logging.getLogger("menu")
@@ -867,6 +875,33 @@ async def update_menu_item(
         pool, menu_id, **merged, old_price=current["food_price"],
     )
     await cache.delete(_menu_key(user.user_id), _item_key(str(menu_id)))   # liste + öğe cache'i
+
+    # #61 — fiyat eşiği aşacak şekilde değiştiyse, bu öğeye yıldız/yorum bırakmış
+    # kullanıcılara push bildirimi. Best-effort: bildirim atılamazsa düzenleme yine kalıcı.
+    eski_fiyat = current["food_price"]
+    if eski_fiyat and eski_fiyat > 0:
+        degisim = (merged["food_price"] - eski_fiyat) / eski_fiyat
+        if abs(degisim) >= FIYAT_BILDIRIM_ESIGI:
+            try:
+                alicilar = await menu_repo.ilgilenen_kullanicilar(pool, menu_id)
+                yuzde = round(abs(degisim) * 100)
+                yon = "düştü" if degisim < 0 else "arttı"
+                for alici in alicilar:
+                    await event_bus.publish(
+                        event_bus.STREAM_PUSH,
+                        {
+                            "type": event_bus.EVENT_PUSH_PRICE_CHANGE,
+                            "recipient_id": str(alici),
+                            "menu_id": str(menu_id),
+                            # title/body: worker'ın genel şablonu yerine burada yazılan
+                            # bağlamlı metin kullanılır (worker.py'nin kendi deseni).
+                            "title": "Fiyat değişti",
+                            "body": f"{merged['food_name']} fiyatı %{yuzde} {yon}.",
+                        },
+                    )
+            except Exception as e:
+                logger.warning("fiyat degisim bildirimi yayinlanamadi (duzenleme yine de kaydedildi): %s", e)
+
     return (await _attach_stats(pool, [dict(row)]))[0]   # mevcut istatistikleri de yansıt
 
 
@@ -1121,3 +1156,110 @@ async def recompute_menu_stats(menu_id: UUID):
     taze listeyi üretir); listeyi üreten hiçbir zamanlayıcı (cron) yok."""
     await menu_repo.recompute_stats(get_pool(), menu_id)
     await _fp_cache_dusur()
+
+
+# ---------------------------------------------------------------------------
+# internal — chatbot artık menu_db'ye DOĞRUDAN bağlanmıyor (mimari denetim bulgusu)
+#
+# Chatbot servisi `chatbot_ro` ile menu_db'yi salt okur sorguluyordu; bu database-
+# per-service kuralının ihlaliydi. Aşağıdaki uçlar chatbot'un eski repository'sinin
+# YERİNE geçer — sorgu mantığı repository'de olabildiğince BİREBİR korunur, burada
+# yalnızca HTTP zarfı var.
+# ---------------------------------------------------------------------------
+_INTERNAL_FOOD_SORT_PATTERN = "^(cheapest|most_expensive|top_rated|best_fp|most_commented|new|random)$"
+
+
+@router.get(
+    "/internal/foods",
+    response_model=list[InternalFoodOut],
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_list_foods(
+    sort: str = Query("top_rated", pattern=_INTERNAL_FOOD_SORT_PATTERN),
+    limit: int = Query(5, ge=1, le=50),
+    category_id: int | None = Query(None, ge=1),
+    business_id: UUID | None = Query(None),
+    min_price: float | None = Query(None, ge=0),
+    max_price: float | None = Query(None, ge=0),
+    text: str | None = Query(None, min_length=1, max_length=120, description="Yemek adında ara"),
+    ids: str | None = Query(None, description="Virgülle ayrılmış menü id'leri (karşılaştırma)"),
+):
+    """İÇ UÇ — chatbot'un TÜM yemek tool'larının (en ucuz/en pahalı/en çok puanlı/karşılaştır...)
+    dayandığı tek esnek sorgu. Eskiden chatbot_repo'da list_foods + foods_by_ids AYRI iki
+    fonksiyondu; burada TEK uçta birleşti — ids verilirse diğer filtrelerle birlikte
+    çalışır, chatbot karşılaştırma isteği için ayrı bir çağrıya (N+1) düşmez."""
+    uuidler: list[UUID] | None = None
+    if ids:
+        try:
+            uuidler = [UUID(p.strip()) for p in ids.split(",") if p.strip()]
+        except ValueError:
+            raise HTTPException(status_code=422, detail="ids listesi geçersiz.")
+    rows = await menu_repo.list_foods_internal(
+        get_pool(), sort=sort, limit=limit, category_id=category_id, business_id=business_id,
+        min_price=min_price, max_price=max_price, text=text, ids=uuidler,
+    )
+    return [dict(r) for r in rows]
+
+
+@router.get(
+    "/internal/categories",
+    response_model=list[FoodCategoryOut],
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_list_categories(
+    name: str | None = Query(None, min_length=1, max_length=80, description="Kısmi ad araması"),
+):
+    """İÇ UÇ — name verilmezse 22 kategorinin tamamı; verilirse en KISA eşleşen adı önce
+    döner (chatbot 'pideler' diyebilir, model listenin ilk öğesini alır)."""
+    rows = await menu_repo.category_search(get_pool(), name)
+    return [dict(r) for r in rows]
+
+
+@router.get(
+    "/internal/categories/{category_id}/business-ids",
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_business_ids_by_category(
+    category_id: int, limit: int = Query(100, ge=1, le=500),
+):
+    """İÇ UÇ — "Ankara'da pizzacılar" sorusunun ilk adımı: işletmelerin kategorisi YOKTUR,
+    kategori menüdeki yemektedir. id'ler burada toplanır; chatbot işletmeleri business
+    servisinden ayrıca çeker (cross-DB join yerine id listesi — curated'daki desenin aynısı)."""
+    rows = await menu_repo.business_ids_by_category(get_pool(), category_id, limit)
+    return [str(r["business_id"]) for r in rows]
+
+
+@router.get(
+    "/internal/users/{user_id}/taste-profile",
+    response_model=InternalTasteProfileOut,
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_user_taste_profile(user_id: UUID):
+    """İÇ UÇ — #14 kişiselleştirme: kullanıcının damak profili (beğendiği kategoriler +
+    ortalama verdiği puan)."""
+    return await menu_repo.user_taste_profile_internal(get_pool(), user_id)
+
+
+@router.get(
+    "/internal/users/{user_id}/tried-foods",
+    response_model=list[InternalTriedFoodOut],
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_user_tried_foods(user_id: UUID, limit: int = Query(10, ge=1, le=50)):
+    """İÇ UÇ — kullanıcının puanladığı yemekler (en yüksek puandan başlayarak)."""
+    rows = await menu_repo.user_tried_foods_internal(get_pool(), user_id, limit)
+    return [dict(r) for r in rows]
+
+
+@router.get(
+    "/internal/users/{user_id}/recommendations",
+    response_model=list[InternalRecommendationOut],
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_user_recommendations(user_id: UUID, limit: int = Query(5, ge=1, le=30)):
+    """İÇ UÇ — #37'nin ("Senin için") kullandığı AYNI repository fonksiyonu
+    (recommend_for_user): beğenilen kategorilerde henüz denenmemiş yüksek puanlı
+    yemekler. Chatbot için AYRI bir sorgu üretilmedi — tek doğruluk kaynağı burası."""
+    pool = get_pool()
+    rows = await menu_repo.recommend_for_user(pool, user_id, limit, None)
+    return await _attach_stats(pool, [_to_json(r) for r in rows])

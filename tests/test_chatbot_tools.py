@@ -320,9 +320,9 @@ KISI = "cccccccc-0000-0000-0000-000000000001"
 
 async def _puan_ver(menu_id: str, user_id: str, deger: float):
     from uuid import UUID
-    from services.chatbot import db
+    from services.menu import db as menu_db
 
-    await db.menu_pool().execute(
+    await menu_db.get_pool().execute(
         """INSERT INTO menu_stars (sender_id, menu_id, star_value)
            VALUES ($1, $2, $3)
            ON CONFLICT (sender_id, menu_id) DO UPDATE SET star_value = EXCLUDED.star_value""",

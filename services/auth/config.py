@@ -15,6 +15,9 @@ from shared.config import BaseConfig
 class AuthConfig(BaseConfig):
     # Auth'a özel: kendi veritabanı (her servisin kendi DB'si var)
     auth_db_url = os.getenv("AUTH_DB_URL")
+    # #63 — native gözlemlenebilirlik özeti (admin/metrics-ozet) Prometheus'u burada sorgular.
+    # Compose ağı içi DNS adı; dışarıya hiç açılmaz (Grafana/queue-exporter zaten aynı adı kullanıyor).
+    prometheus_url = os.getenv("PROMETHEUS_URL", "http://prometheus:9090")
 
 
 # Servis içinde: from services.auth.config import settings

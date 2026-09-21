@@ -4,3 +4,7 @@
 
 python-jose[cryptography]==3.3.0   # JWT üret/doğrula (shared/jwt_utils)
 python-dotenv==1.0.1               # .env dosyasını okuma (shared/config)
+# #41 — her FastAPI servisine tek satırda /metrics ucu ekler (main.py'de
+# Instrumentator().instrument(app).expose(app)). 8 servisin hepsi kullanıyor,
+# bu yüzden tek tek requirements.txt'lere değil BURAYA yazıldı (aynı sürüm, tek yer).
+prometheus-fastapi-instrumentator==7.1.0

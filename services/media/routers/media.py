@@ -65,11 +65,19 @@ async def upload_image(
         raise HTTPException(status_code=502, detail="Görsel yüklenemedi, tekrar deneyin.")
 
     # 5) Eski foto varsa sil (best-effort — silinmezse yeni yükleme yine başarılı)
+    #    GÜVENLİK: old_url yalnızca ÇAĞIRANIN KENDİ klasörünü (profile_photos/{sub}/...)
+    #    gösteriyorsa silinir — yoksa herhangi bir kullanıcı, başka bir işletmenin/
+    #    kullanıcının herkese açık foto URL'ini old_url olarak göndererek onu sildirebilirdi
+    #    (delete_by_url yalnızca bucket'a ait olup olmadığına bakıyor, SAHİPLİĞE bakmıyordu).
     if old_url:
-        try:
-            await asyncio.to_thread(gcs.delete_by_url, old_url)
-        except Exception as e:
-            log.warning("Eski foto silinemedi (yeni foto yüklendi): %s", e)
+        own_prefix = f"profile_photos/{user.user_id}/"
+        if own_prefix not in old_url:
+            log.warning("old_url baskasina ait gorunuyor, silme atlandi: user=%s", user.user_id)
+        else:
+            try:
+                await asyncio.to_thread(gcs.delete_by_url, old_url)
+            except Exception as e:
+                log.warning("Eski foto silinemedi (yeni foto yüklendi): %s", e)
 
     return {"url": url}
 

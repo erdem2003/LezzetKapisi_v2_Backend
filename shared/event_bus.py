@@ -91,6 +91,11 @@ EVENT_PUSH_CEKILIS_IPTAL = "push.cekilis_iptal"        # katılana: çekiliş ip
 # çekiliş akıştan düşüyor). Platformun farklılaştığı iddia "kanıtlanabilir adalet" ise,
 # kanıtı görmesi gereken kişi tam da kaybedendir — bildirim onu oraya götürür.
 EVENT_PUSH_CEKILIS_SONUC = "push.cekilis_sonuc"        # kazanamayana: çekiliş sonuçlandı
+# #53 — admin duyurusu. AYRI stream YOK, aynı gerekçe: STREAM_PUSH + push-worker yeter.
+EVENT_PUSH_ADMIN_DUYURU = "push.admin_duyuru"           # admin'den: tüm/user/business hedefli duyuru
+# #61 — fiyat değişim bildirimi. AYRI stream YOK, aynı gerekçe. Alıcı kümesi: o menü öğesine
+# daha önce yıldız/yorum vermiş kullanıcılar (menu_repo.ilgilenen_kullanicilar).
+EVENT_PUSH_PRICE_CHANGE = "push.price_change"           # ilgilenen kullanıcıya: fiyat belirgin değişti
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

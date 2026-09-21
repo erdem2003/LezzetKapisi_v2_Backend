@@ -15,6 +15,7 @@ baştan denenir, önceden silinmiş olanlar ikinci turda 204 döner.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -40,13 +41,27 @@ def purge(sub_id: str, role: str) -> None:
 
     role'e göre AYRIM YAPILMAZ (iki uç da idempotent ve rol dışı kayıt zaten yok):
     bir kullanıcı hesabının işletme profili olmadığı için business ucu 204 döner.
-    Rol'e göre dallanmak, ileride rol değişirse sessizce eksik silmeye yol açardı."""
+    Rol'e göre dallanmak, ileride rol değişirse sessizce eksik silmeye yol açardı.
+
+    Dört uç PARALEL çağrılır (mimari denetim bulgusu: sıralı hâliyle en kötü durumda
+    ~4×HTTP_TIMEOUT sürüyordu VE ilk hata sonraki uçların hiç denenmesini engelliyordu).
+    Uçlar birbirinden bağımsız ve idempotent olduğu için sıralamanın hiçbir anlamı yok;
+    paralelde biri patlasa bile diğer üçü yine de denenir, yalnızca en yavaş uç kadar sürer."""
     hedefler = [
         f"{settings.user_service_url}/user-api/internal/users/{sub_id}",
         f"{settings.business_service_url}/business-api/internal/businesses/{sub_id}",
         f"{settings.menu_service_url}/menu-api/internal/menu/by-owner/{sub_id}",
         f"{settings.media_service_url}/media/internal/objects/{sub_id}",
     ]
-    for url in hedefler:
-        _sil(url)
-        log.info("Silindi: %s", url)
+    with ThreadPoolExecutor(max_workers=len(hedefler)) as executor:
+        gelecekler = {executor.submit(_sil, url): url for url in hedefler}
+        ilk_hata: Exception | None = None
+        for gelecek, url in gelecekler.items():
+            try:
+                gelecek.result()
+                log.info("Silindi: %s", url)
+            except Exception as e:  # noqa: BLE001 — hepsi denensin, hatayı sonda fırlat
+                log.warning("Silme başarısız: %s (%s)", url, e)
+                ilk_hata = ilk_hata or e
+    if ilk_hata is not None:
+        raise ilk_hata  # consumer.py: exception → ACK'lenmez → retry (idempotent, güvenli)

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from langchain_core.tools import tool
 
-from services.chatbot.db import business_pool, menu_pool
+from services.chatbot import db
 from services.chatbot.repository import business_repo, menu_repo
 from services.chatbot.tools.common import (
     LABEL_NAMES,
@@ -43,7 +43,7 @@ async def _plaka(sehir: str) -> "str | None":
     s = sehir.strip()
     if s.isdigit():
         return s.zfill(2)
-    kayit = await business_repo.city_by_name(business_pool(), s)
+    kayit = await business_repo.city_by_name(db.business_http(), s)
     return kayit["plate"] if kayit else None
 
 
@@ -60,7 +60,7 @@ async def _liste(sehir: str, tip: str = "business_list", **filtreler) -> dict:
         plaka = await _plaka(sehir)
         if not plaka:
             return bos(tip, f"'{sehir}' diye bir şehir bulunamadı.")
-    rows = await business_repo.list_businesses(business_pool(), plate=plaka, **filtreler)
+    rows = await business_repo.list_businesses(db.business_http(), plate=plaka, **filtreler)
     return _isletmeler(rows, tip)
 
 
@@ -75,7 +75,7 @@ async def get_business_id_by_name(names: list[str]) -> dict:
     Örnek: get_business_id_by_name(names=["Aspava", "Burger King"])
     Tam ad eşleşmesi arar; bulunamazsa search_businesses_by_name dene.
     """
-    rows = await business_repo.find_by_names(business_pool(), names)
+    rows = await business_repo.find_by_names(db.business_http(), names)
     if not rows:
         return bos("business_list", f"Şu adlarla işletme bulunamadı: {', '.join(names or [])}")
     return _isletmeler(rows)
@@ -88,7 +88,7 @@ async def search_businesses_by_name(text: str, k: int = 5) -> dict:
     Tam ad bilinmiyorsa bunu kullan. Örnek: "aspava diye bir yer var mı".
     """
     rows = await business_repo.list_businesses(
-        business_pool(), siralama="puan", text=text, limit=limitle(k)
+        db.business_http(), siralama="puan", text=text, limit=limitle(k)
     )
     return _isletmeler(rows)
 
@@ -103,7 +103,7 @@ async def get_businesses_by_id(business_ids: list[str]) -> dict:
     ids = _uuidler(business_ids)
     if not ids:
         return bos("business_list", "Geçerli işletme id'si verilmedi.")
-    return _isletmeler(await business_repo.by_ids(business_pool(), ids))
+    return _isletmeler(await business_repo.by_ids(db.business_http(), ids))
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +172,7 @@ async def get_businesses_by_category(category_id: int, city: str = "", k: int = 
     NOT: işletmelerin kendi kategorisi yoktur; kategori menüdeki yemektedir.
     Bu tool önce o kategoride yemeği olan işletmeleri bulur, sonra detaylarını getirir.
     """
-    ids = await menu_repo.business_ids_by_category(menu_pool(), category_id)
+    ids = await menu_repo.business_ids_by_category(db.menu_http(), category_id)
     if not ids:
         return bos("business_list", "Bu kategoride yemeği olan işletme bulunamadı.")
 
@@ -183,7 +183,7 @@ async def get_businesses_by_category(category_id: int, city: str = "", k: int = 
             return bos("business_list", f"'{city}' diye bir şehir bulunamadı.")
 
     rows = await business_repo.list_businesses(
-        business_pool(), siralama="puan", ids=_uuidler(ids), plate=plaka, limit=limitle(k),
+        db.business_http(), siralama="puan", ids=_uuidler(ids), plate=plaka, limit=limitle(k),
     )
     if not rows:
         return bos("business_list",
@@ -201,7 +201,7 @@ async def compare_businesses(business_ids: list[str]) -> dict:
     ids = _uuidler(business_ids)
     if len(ids) < 2:
         return bos("comparison_business", "Karşılaştırma için en az iki geçerli işletme id'si gerekli.")
-    rows = await business_repo.by_ids(business_pool(), ids)
+    rows = await business_repo.by_ids(db.business_http(), ids)
     return _isletmeler(rows, tip="comparison_business")
 
 
@@ -218,7 +218,7 @@ async def get_business_labels(business_ids: list[str]) -> dict:
     ids = _uuidler(business_ids)
     if not ids:
         return bos("business_list", "Geçerli işletme id'si verilmedi.")
-    rows = await business_repo.by_ids(business_pool(), ids)
+    rows = await business_repo.by_ids(db.business_http(), ids)
     if not rows:
         return bos("business_list", "İşletme bulunamadı.")
 

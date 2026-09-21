@@ -2,15 +2,17 @@
 /chatbot/* uçları.
 
   POST /chatbot/send_prompt  → soru (+ opsiyonel konum) → yapısal cevap
-  POST /chatbot/transcribe   → ses dosyası → metin (Whisper)
+  POST /chatbot/transcribe   → ses dosyası → metin (Whisper, STT)
+  POST /chatbot/speak        → metin → ses (TTS, #62 — transcribe'ın tersi)
 
-İkisi de JWT ister (shared/auth_dep). Kimlik token'dan okunur; istemcinin
+Üçü de JWT ister (shared/auth_dep). Kimlik token'dan okunur; istemcinin
 gönderdiği bir kimliğe GÜVENİLMEZ (bkz. schemas.py notu).
 """
 
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 
 from shared.auth_dep import CurrentUser, get_current_user
 from shared.internal_auth import require_internal_token
@@ -19,7 +21,9 @@ from shared.ratelimit import rate_limit
 from services.chatbot import graph as agent
 from services.chatbot import summary as ozetleyici
 from services.chatbot.config import settings
-from services.chatbot.schemas import PromptRequest, PromptResponse, TranscribeResponse
+from services.chatbot.schemas import (
+    PromptRequest, PromptResponse, SpeakRequest, TranscribeResponse,
+)
 from services.chatbot import kimlik
 
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
@@ -27,6 +31,7 @@ from services.chatbot import kimlik
 # faturayı şişirmesini engeller.
 SOHBET_LIMITI = rate_limit("chatbot", limit=30, window_s=3600)      # 30 soru / saat
 SES_LIMITI = rate_limit("transcribe", limit=20, window_s=3600)      # 20 ses kaydı / saat
+TTS_LIMITI = rate_limit("tts", limit=30, window_s=3600)             # 30 sesli yanıt / saat
 
 router = APIRouter(prefix="/chatbot", tags=["chatbot"])
 log = logging.getLogger("chatbot")
@@ -115,6 +120,39 @@ async def transcribe(
         raise HTTPException(status_code=502, detail="Ses metne çevrilemedi.") from e
 
     return TranscribeResponse(text=sonuc.text)
+
+
+@router.post("/speak")
+async def speak(
+    body: SpeakRequest,
+    user: CurrentUser = Depends(TTS_LIMITI),   # #4: hesap bazlı sınır (her istek = maliyet)
+) -> StreamingResponse:
+    """#62 — metni sese çevirir (TTS). `/transcribe`nin (STT) tersi.
+
+    SES DOSYASI HİÇBİR YERDE SAKLANMAZ — `/transcribe`deki aynı KVKK/depolama gerekçesi:
+    OpenAI'den gelen ses baytları doğrudan istemciye akıtılır, diskte/GCS'te iz kalmaz.
+    Gövde keyfi uzun bir metin DEĞİL (`SpeakRequest` aynı 2000 karakter sınırını taşır) —
+    yoksa bu uç, chatbot'un maliyet sınırını (#4) dolandıran bir "bedava TTS servisi"ne
+    dönüşürdü.
+    """
+    if not settings.openai_api_key:
+        raise HTTPException(status_code=503, detail="Asistan şu an kullanılamıyor.")
+
+    try:
+        from openai import AsyncOpenAI
+
+        istemci = AsyncOpenAI(api_key=settings.openai_api_key)
+        yanit = await istemci.audio.speech.create(
+            model=settings.tts_model,
+            voice=settings.tts_voice,
+            input=body.text,
+            response_format="mp3",
+        )
+    except Exception as e:
+        log.exception("Metin sese cevrilemedi: sub=%s", user.user_id)
+        raise HTTPException(status_code=502, detail="Sesli yanıt üretilemedi.") from e
+
+    return StreamingResponse(iter([yanit.content]), media_type="audio/mpeg")
 
 
 # ---------------------------------------------------------------------------
