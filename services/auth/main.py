@@ -8,6 +8,7 @@ lifespan: uygulama AÇILIRKEN DB havuzunu açar (init_pool), KAPANIRKEN kapatır
     python -m uvicorn services.auth.main:app --reload --port 8001
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,6 +16,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
+from shared.embedded_workers import gomulu_workerlari_baslat
 from shared import event_bus
 
 from services.auth import db
@@ -32,6 +34,9 @@ async def lifespan(app: FastAPI):
     # Mail Worker gönderir. Bağlantı TEMBEL açılır (init_queue ping atmaz) → kuyruk
     # o an erişilemezse bile servis ayağa kalkar.
     await event_bus.init_queue(settings.redis_queue_url)
+    # Ucretsiz bulut planinda worker tipi yok: GOMULU_WORKERLAR verilirse mail
+    # worker'i bu surecin icinde thread olarak doner (bkz. shared/embedded_workers).
+    gomulu_workerlari_baslat(os.getenv("GOMULU_WORKERLAR"))
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
     await event_bus.close_queue()

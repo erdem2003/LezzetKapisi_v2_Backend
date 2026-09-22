@@ -1,0 +1,12 @@
+# Gomulu worker modu (shared/embedded_workers.py) icin EK bagimliliklar.
+#
+# NEDEN AYRI DOSYA: auth/user/business imajlari normalde worker paketlerini
+# icermez. Ucretsiz bulut planinda (Render free: background worker tipi yok)
+# worker'lar servis surecinin icinde donuyor, bu yuzden worker'larin kendi
+# bagimliliklari da servis imajina girmeli.
+#
+# redis ve httpx zaten servislerin requirements'inda var; burada yalnizca
+# eksik kalanlar listelenir.
+
+requests==2.32.3    # rating/mail/push/account worker'larinin internal HTTP cagrilari
+google-auth==2.35.0 # push worker — FCM HTTP v1 icin OAuth jetonu

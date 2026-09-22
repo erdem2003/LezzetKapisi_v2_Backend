@@ -12,7 +12,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
 COPY requirements.txt ./requirements-shared.txt
 COPY services/user/requirements.txt ./requirements-svc.txt
-RUN pip install -r requirements-shared.txt -r requirements-svc.txt
+# Gomulu worker modu (Render free: background worker tipi yok) icin ek paketler.
+COPY requirements-gomulu.txt ./requirements-gomulu.txt
+RUN pip install -r requirements-shared.txt -r requirements-svc.txt -r requirements-gomulu.txt
 
 
 FROM python:3.12-slim
@@ -26,6 +28,8 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY shared/ ./shared/
 COPY services/user/ ./services/user/
+# Worker kaynaklari: GOMULU_WORKERLAR env'i verilirse ayni surecte calisirlar.
+COPY workers/ ./workers/
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \

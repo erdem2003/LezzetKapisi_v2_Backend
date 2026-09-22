@@ -22,7 +22,7 @@ class UserConfig(BaseConfig):
     # (event'le user_db'ye kopyalamak) yeni bir stream, yeni bir worker ve yeni bir
     # tutarsizlik kaynagi demekti; bir profil ekrani icin agir.
     business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
-    menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8003")
+    menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
 
 
 # Servis içinde: from services.user.config import settings

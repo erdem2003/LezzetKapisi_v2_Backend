@@ -12,6 +12,7 @@ kapatır (close_pool). Havuz ilk istekten önce hazır olur (bkz. db.py yarış 
     python -m uvicorn services.business.main:app --reload --port 8002
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,6 +20,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
+from shared.embedded_workers import gomulu_workerlari_baslat
 from shared import cache, event_bus
 
 from services.business import db
@@ -35,6 +37,8 @@ async def lifespan(app: FastAPI):
     await db.init_pool()
     await event_bus.init_queue(settings.redis_queue_url)   # stream:mail'e iş bırakmak için
     await cache.init_cache(settings.redis_cache_url)       # geo gibi statik veriyi cache'lemek için
+    # Ucretsiz bulut planinda worker tipi yok (bkz. shared/embedded_workers).
+    gomulu_workerlari_baslat(os.getenv("GOMULU_WORKERLAR"))
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
     await cache.close_cache()

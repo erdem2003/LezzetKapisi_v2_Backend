@@ -12,6 +12,7 @@ lifespan: uygulama AÇILIRKEN user_db havuzunu açar (init_pool), KAPANIRKEN kap
     python -m uvicorn services.user.main:app --reload --port 8006
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,6 +20,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
+from shared.embedded_workers import gomulu_workerlari_baslat
 from shared import cache, event_bus
 
 from services.user import db
@@ -34,6 +36,8 @@ async def lifespan(app: FastAPI):
     # #4 — hesap bazlı hız sınırı sayaçları Cache Redis'te tutulur (shared/ratelimit.py).
     # Bağlantı kurulmazsa sınır FAIL-OPEN çalışır (istek geçer) — kalkan, kimlik değil.
     await cache.init_cache(settings.redis_cache_url)
+    # Ucretsiz bulut planinda worker tipi yok (bkz. shared/embedded_workers).
+    gomulu_workerlari_baslat(os.getenv("GOMULU_WORKERLAR"))
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
     await cache.close_cache()
