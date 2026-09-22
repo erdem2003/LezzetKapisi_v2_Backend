@@ -1,0 +1,253 @@
+# Render Blueprint — Lezzet Kapısı v2'nin ÜCRETSİZ bulut dağıtımı.
+#
+# NE KADARI BURADA: 6 HTTP servisi + Key Value (Redis) + Postgres.
+# Gateway BURADA DEĞİL: nginx yerine Vercel'in rewrite'ları kapı görevi görüyor
+# (bkz. vercel.json). Sebep: ücretsiz planda her servis 15 dk sonra uyur; araya
+# bir de uyuyan nginx koymak her isteğe İKİNCİ bir soğuk açılış eklerdi.
+#
+# WORKER'LAR NEREDE: Render'ın ücretsiz planında "background worker" tipi yoktur.
+# Altı worker, event'i üreten servisin süreci içinde thread olarak dönüyor
+# (GOMULU_WORKERLAR env'i → shared/embedded_workers.py). Worker kodu değişmedi;
+# compose ve K8s'te hâlâ ayrı konteynerler.
+#
+# AI SERVİSLERİ YOK: nlp (torch + 423 MB BERT) ve food-classification (torch + YOLO)
+# ücretsiz planın 512 MB belleğine sığmaz. Lokalde `--profile ai` ile çalışırlar.
+# chatbot burada VAR: torch kullanmaz, embedding'i OpenAI üretir.
+#
+# SIRLAR: `sync: false` olan değerler repoya YAZILMAZ; Render panosundan ya da
+# MCP ile girilir (JWT_SECRET, INTERNAL_TOKEN, SMTP_PASSWORD, OPENAI_API_KEY...).
+
+databases:
+  - name: lezzet-postgres
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    # DİKKAT: Render'ın ücretsiz veritabanı oluşturulmasından 30 gün sonra SİLİNİR.
+    # Kalıcı ortam için Neon/Supabase'e taşınmalı (migration'lar yeniden çalıştırılır).
+
+services:
+  # --- Redis: cache + kuyruk AYNI örnekte (ücretsiz planda tek örnek hakkı var) ---
+  # Politika noeviction: kuyruk işi kaybolmasın. Cache anahtarlarının TTL'i var,
+  # 25 MB dolduğunda yazma hatası vermemesi için cache TTL'leri kısa tutulmalı.
+  - type: keyvalue
+    name: lezzet-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: noeviction
+    ipAllowList: []          # yalnızca Render iç ağından erişim
+
+  - type: web
+    name: lezzet-auth
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/auth/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: AUTH_DB_URL
+        fromDatabase: { name: lezzet-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: auth
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: REDIS_QUEUE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: REDIS_CACHE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: GOMULU_WORKERLAR      # mail worker bu süreçte döner
+        value: mail
+      - key: AUTH_SERVICE_URL      # mail worker kendi servisine sorar
+        value: http://localhost:8000
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-user
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/user/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: USER_DB_URL
+        fromDatabase: { name: lezzet-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: user_svc
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: REDIS_QUEUE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: REDIS_CACHE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: GOMULU_WORKERLAR      # hesap silme worker'ı
+        value: account
+      - key: USER_SERVICE_URL
+        value: http://localhost:8000
+      - key: BUSINESS_SERVICE_URL
+        value: https://lezzet-business.onrender.com
+      - key: MENU_SERVICE_URL
+        value: https://lezzet-menu.onrender.com
+      - key: MEDIA_SERVICE_URL
+        value: https://lezzet-media.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-business
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/business/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: BUSINESS_DB_URL
+        fromDatabase: { name: lezzet-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: business
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: REDIS_QUEUE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: REDIS_CACHE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: GOMULU_WORKERLAR      # yıldız/fiyat ortalaması, push, çekiliş zamanlayıcı
+        value: rating,push,cekilis
+      - key: BUSINESS_SERVICE_URL
+        value: http://localhost:8000
+      - key: MENU_SERVICE_URL
+        value: https://lezzet-menu.onrender.com
+      - key: USER_SERVICE_URL
+        value: https://lezzet-user.onrender.com
+      - key: AUTH_SERVICE_URL
+        value: https://lezzet-auth.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: QR_SIGNING_SECRET
+        sync: false
+      - key: FCM_PROJECT_ID
+        value: lezzetkapisiv2
+      - key: CEKILIS_POLL_INTERVAL_S
+        value: "60"
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-menu
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/menu/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MENU_DB_URL
+        fromDatabase: { name: lezzet-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: menu
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: REDIS_QUEUE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: REDIS_CACHE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      - key: BUSINESS_SERVICE_URL
+        value: https://lezzet-business.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: QR_SIGNING_SECRET
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-media
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/media/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: GCS_BUCKET
+        value: lezzet-kapisi-bucket
+      - key: MAX_UPLOAD_MB
+        value: "5"
+      # GCS servis hesabı anahtarı: Render'da SECRET FILE olarak yüklenir,
+      # bu değişken o dosyanın yolunu gösterir. Anahtar repoya GİRMEZ.
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/gcs-key.json
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-chatbot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/chatbot/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: REDIS_CACHE_URL
+        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+      # Disk yok: Chroma deposu her açılışta yeniden kurulur (15 belge, birkaç
+      # bin token). Bkz. services/chatbot/docker-entrypoint.sh
+      - key: CHROMA_DIR
+        value: /app/chroma
+      - key: BUSINESS_SERVICE_URL
+        value: https://lezzet-business.onrender.com
+      - key: MENU_SERVICE_URL
+        value: https://lezzet-menu.onrender.com
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO

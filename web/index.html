@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lezzet Kapısı API</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fbfaf8; --fg:#1d1b18; --kutu:#ffffff; --cizgi:#e6e2db; --vurgu:#b4532a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#171614; --fg:#eceae6; --kutu:#201f1c; --cizgi:#31302c; --vurgu:#e0875c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:48px 16px; background:var(--bg); color:var(--fg);
+         font:16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  p.alt { margin: 0 0 32px; opacity: .7; }
+  ul { list-style: none; padding: 0; margin: 0; border:1px solid var(--cizgi);
+       border-radius: 10px; overflow: hidden; background: var(--kutu); }
+  li { display:flex; justify-content:space-between; gap:16px; align-items:center;
+       padding: 12px 16px; border-bottom: 1px solid var(--cizgi); }
+  li:last-child { border-bottom: 0; }
+  code { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .85; }
+  a { color: var(--vurgu); }
+  footer { margin-top: 28px; font-size: 13px; opacity: .65; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lezzet Kapısı API</h1>
+  <p class="alt">Mikroservis backend — tek giriş kapısı.</p>
+  <ul>
+    <li><span>Kimlik</span> <code>/auth/…</code></li>
+    <li><span>Kullanıcı</span> <code>/user-api/…</code></li>
+    <li><span>İşletme</span> <code>/business-api/…</code></li>
+    <li><span>Menü</span> <code>/menu-api/…</code></li>
+    <li><span>Görsel</span> <code>/media/…</code></li>
+    <li><span>Chef (chatbot)</span> <code>/chatbot/…</code></li>
+    <li><span>Konum verisi</span> <code>/geo/…</code></li>
+  </ul>
+  <footer>
+    Servis durumu: <a href="/durum/business">/durum/&lt;servis&gt;</a>.
+    Servisler ücretsiz planda uyuyabilir; ilk istek yavaş olabilir.
+  </footer>
+</main>
+</body>
+</html>
