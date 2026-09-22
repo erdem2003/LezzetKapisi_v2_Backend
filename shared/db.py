@@ -25,6 +25,8 @@ KULLANIM — her servisin kendi db.py'sinde:
     init_pool, get_pool, ping, close_pool = _db.baglantilar()
 """
 
+import os
+
 import asyncpg
 
 COMMAND_TIMEOUT = 60   # bir sorgu bu kadar saniyeden uzun sürerse iptal edilir
@@ -48,11 +50,20 @@ class Database:
         if self._pool is not None:
             return self._pool
 
+        # DB_SCHEMA: ucretsiz bulut planlarinda tek Postgres orneginde birden fazla
+        # veritabani acilamaz. O durumda her servis KENDI SEMASINDA calisir ve
+        # izolasyon veritabani yerine sema + rol duzeyinde surer. Env verilmezse
+        # (compose, K8s, test) davranis degismez: database-per-service aynen gecerli.
+        # public search_path'te KALIR — PostGIS fonksiyonlari orada durur.
+        sema = os.getenv("DB_SCHEMA")
+        server_settings = {"search_path": f"{sema},public"} if sema else None
+
         self._pool = await asyncpg.create_pool(   # bağlanamazsa hata fırlatır
             dsn=self._dsn,                        # postgresql://...  (asyncpg EKİ OLMADAN)
             min_size=self._settings.db_pool_min,
             max_size=self._settings.db_pool_max,
             command_timeout=COMMAND_TIMEOUT,
+            server_settings=server_settings,
             # PgBouncer (transaction pooling) kullanılırsa buraya statement_cache_size=0
             # eklenmeli — yoksa "prepared statement already exists" hatası alınır.
         )
