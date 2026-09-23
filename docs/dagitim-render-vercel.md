@@ -159,3 +159,33 @@ değişen yalnızca `_gonder()` fonksiyonu ve env (`*_API_KEY`). Bu yapılana ka
 kodu e-postası gitmez, yeni kullanıcı hesabını doğrulayamaz.
 
 Test sırasında biriken başarısız mail işleri `stream:mail:dlq` içindedir.
+
+## Mail: SMTP yerine HTTP taşıyıcı
+
+`workers/mail_worker/mailer.py` artık iki taşıyıcı tanıyor, `MAIL_SAGLAYICI` env'i seçer:
+
+- `smtp` (varsayılan) — compose ve K8s'te eskisi gibi çalışır, hiçbir şey değişmedi.
+- `brevo` — gönderimi `https://api.brevo.com/v3/smtp/email` üzerinden yapar (port 443,
+  Render'ın engeline takılmaz). `BREVO_API_KEY` ve `MAIL_FROM` env'leri gerekir.
+
+Canlıda açmak için: Brevo hesabı → gönderen adresi doğrula → API anahtarı üret →
+`lezzet-auth` servisine `MAIL_SAGLAYICI=brevo`, `BREVO_API_KEY=...`, `MAIL_FROM=<doğrulanmış adres>`.
+Kuyruk, consumer group, retry ve DLQ mantığı değişmedi; `stream:mail:dlq`'daki eski işler
+elle yeniden işlenebilir.
+
+Testler: `tests/test_mailer_saglayici.py` (ağa çıkmaz, taşıyıcı seçimi ve Brevo gövdesi).
+
+## Demo verisi
+
+`scripts/demo_veri.py` canlıya gezilebilir bir içerik basar: 3 işletme (profil + 3'er
+menü öğesi), 3 kullanıcı, 6 yıldız + 6 yorum. Hepsi public API üzerinden gider; tek
+istisna demo hesaplarının `email_verified` alanının doğrudan işaretlenmesidir (doğrulama
+kodu e-postayla gider ve DB'de yalnızca hash'i vardır). Betik yalnızca kendi ürettiği
+`erdemk2330+demo-*` hesaplarına dokunur.
+
+```
+python -m scripts.demo_veri        # üret
+python -m scripts.demo_veri --sil  # hesapları sil (account worker kalanı temizler)
+```
+
+Görseller `picsum.photos` üzerinden gelir — Media/GCS gerekmez, alan yalnızca URL ister.
