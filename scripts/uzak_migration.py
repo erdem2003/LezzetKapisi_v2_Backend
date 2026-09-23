@@ -89,6 +89,15 @@ async def uygula(dsn: str, servis: str, sema: str | None) -> int:
             print(f"[{servis}] uygulandi: {dosya.name}")
             yeni += 1
 
+        # Son kontrol: kayitli surum sayisi dosya sayisini tutmali. Betik yarida
+        # kesilirse (zaman asimi, ag kopmasi) bu satir sessiz kalmaz — canli ortamda
+        # eksik migration "column does not exist" olarak cok daha gec fark edilirdi.
+        kayitli = await conn.fetchval("SELECT count(*) FROM schema_migrations")
+        if kayitli != len(dosyalar):
+            print(f"[{servis}] UYARI: kayitli={kayitli} dosya={len(dosyalar)} — EKSIK migration var",
+                  file=sys.stderr)
+            return 1
+
         print(f"[{servis}] bitti. yeni={yeni} toplam={len(dosyalar)}")
         return 0
     finally:
