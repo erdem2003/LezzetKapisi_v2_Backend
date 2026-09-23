@@ -189,3 +189,27 @@ python -m scripts.demo_veri --sil  # hesapları sil (account worker kalanı temi
 ```
 
 Görseller `picsum.photos` üzerinden gelir — Media/GCS gerekmez, alan yalnızca URL ister.
+
+## Canlı doğrulama — demo verisiyle (23.09.2026)
+
+Demo verisi basıldıktan sonra canlı adres üzerinden ölçülenler:
+
+| Kontrol | Sonuç |
+|---|---|
+| İşletme listesi (`/business-api/businesses?city=01\|35\|06`) | 3 işletme, ortalamalarıyla |
+| Rating worker | `average_star` 4.5 · 4.25 · 4.75 — altı oyun aritmetiği birebir doğru |
+| Menü (`/menu-api/menu?business_id=…`) | 9 öğe, fiyatlarıyla |
+| PostGIS (`/business-api/nearby?lat=39.9208&lng=32.8541&radius_m=5000`) | Çankaya'daki işletmeyi buluyor |
+| Chatbot (`/chatbot/send_prompt`) | 200 — "Ankara'da tatlı nerede yenir?" sorusuna demo işletmeyi puanı ve ortalama fiyatıyla öneriyor |
+
+Chatbot yanıtı tek başına şunların hepsini kanıtlıyor: Chroma deposunun açılışta
+kurulması, OpenAI anahtarı, LangGraph tool akışı, `INTERNAL_TOKEN` ile business/menu
+iç uçlarına servis-arası HTTP.
+
+### Yolda çıkan ve düzeltilen hata
+
+Menü ekleme 500 veriyordu: `column "diet_tags" of relation "menu_items" does not exist`.
+İlk migration turunda menu_db'nin 13 dosyasından yalnızca 11'i uygulanmıştı — betik
+zaman aşımına uğramış, eksik kalan iki dosya fark edilmemişti. İkisi uygulandı ve
+`scripts/uzak_migration.py` artık bitişte dosya sayısı ile `schema_migrations` sayısını
+karşılaştırıp tutmuyorsa hata veriyor.
