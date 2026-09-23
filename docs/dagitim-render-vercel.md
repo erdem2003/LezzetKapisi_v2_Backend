@@ -126,3 +126,36 @@ verilmezse kod eskisi gibi davranır.
   `^/[^/]+/internal` **404** ile kesilir; `/durum/<servis>` ilgili servisin `/health`'ine
   bakar.
 - Mobil uygulamanın `BASE_URL`'i bu Vercel adresidir.
+
+## Uçtan uca canlı test (23.09.2026)
+
+Tamamı `https://lezzet-kapisi.vercel.app` üzerinden, yani Vercel kapısı → Render servisi
+→ Postgres/Redis zinciriyle:
+
+| Adım | Sonuç |
+|---|---|
+| `POST /auth/register` ×2 (user + business) | 201, satırlar `auth_db`'de |
+| mail worker | `stream:mail` tüketildi (auth sürecinde, `logger: mail-worker`) |
+| mail gönderimi | **BAŞARISIZ** — `[Errno 101] Network is unreachable` |
+| `POST /auth/login` ×2 | 200, JWT alındı |
+| `POST /business-api/businesses` | 201 (rol kontrolü çalışıyor: yalnız `business` rolü) |
+| `POST /businesses/{id}/star` (4 yıldız) | 200, `verification_level: 0` |
+| rating worker | `average_star=4`, `count_star=1` — **event → worker → internal recompute zinciri canlıda çalışıyor** |
+| `DELETE /auth/account` ×2 | 200; account worker `auth_db`, `businesses` ve `business_stars` kayıtlarını temizledi |
+| `/geo/cities` | 81 il (PostGIS veritabanı canlı) |
+| `/auth/internal/...` | 404 — iç uçlar Vercel kapısında kesiliyor |
+
+Test hesapları ve işletme, kendi silme akışıyla temizlendi; canlıda artık yok.
+
+### Bilinen engel: Render giden SMTP'yi kapatıyor
+
+Render, 25/465/587 portlarına giden bağlantıları tüm planlarda engeller (spam önlemi).
+`smtplib` ile Gmail'e bağlanmak bu yüzden imkânsız; hata `Network is unreachable`.
+Kodda hata yok — aynı worker lokalde ve K8s'te çalışır.
+
+**Çözüm:** mail worker'ın gönderim adımı HTTPS tabanlı bir sağlayıcıya (Brevo / SendGrid /
+Resend) taşınmalı; 443 açık. Kuyruk, consumer group, retry ve DLQ mantığı aynı kalır —
+değişen yalnızca `_gonder()` fonksiyonu ve env (`*_API_KEY`). Bu yapılana kadar doğrulama
+kodu e-postası gitmez, yeni kullanıcı hesabını doğrulayamaz.
+
+Test sırasında biriken başarısız mail işleri `stream:mail:dlq` içindedir.
