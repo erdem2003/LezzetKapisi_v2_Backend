@@ -3,7 +3,7 @@
 > "Şu an neredeyiz, hangi karar neden verildi" dosyası.
 > Sıradaki işler ve madde ayrıntıları burada değil: `RAKIP_ANALIZI.md` (pano) ve `faz0–4.md`.
 >
-> **Son güncelleme:** 2026-09-16
+> **Son güncelleme:** 2026-09-23
 
 ---
 
@@ -143,6 +143,33 @@
 - **Event izolasyonu** stream başına doğru; Rating Worker `stream:mail`'i görmez.
 - **Hardcoded IP yok**; compose ağı servis adlarını DNS ile çözüyor (doğrulandı).
 - Event `{source, target_id}` taşır, **değer taşımaz** → idempotent recompute.
+
+---
+
+> **Son tur (2026-09-23): CANLI ORTAM AÇILDI — Render + Vercel, ücretsiz.**
+> `deploy/k8s/` hâlâ hedef, ama proje artık gerçek bir adreste çalışıyor:
+> **https://lezzet-kapisi.vercel.app**. Altı servis Render free web service olarak
+> (auth · user · business · menu · media · chatbot), kapı Vercel rewrite'ları, veritabanı
+> Render Postgres'te **dört ayrı veritabanı** (database-per-service korundu), Redis tek
+> Key Value örneği. Ayrıntı ve kabul edilen bedeller: `docs/dagitim-render-vercel.md`.
+>
+> Üç mimari uyarlama gerekti, üçü de env ile açılıp kapanıyor — compose ve K8s davranışı
+> değişmedi:
+> 1. **Gömülü worker** (`shared/embedded_workers.py`): Render'ın ücretsiz planında
+>    background worker tipi yok. `GOMULU_WORKERLAR` verilirse worker'lar event'i üreten
+>    servisin sürecinde thread olarak döner. Canlıda mail, rating ve account worker'ların
+>    gerçekten iş işlediği uçtan uca testle kanıtlandı.
+> 2. **Mail taşıyıcısı** (`MAIL_SAGLAYICI=smtp|brevo`): Render 25/465/587 portlarını
+>    kapatıyor, `smtplib` "Network is unreachable" veriyor. Brevo HTTP API'si 443'ten
+>    aynı işi yapar. Kod hazır, anahtar girilmeyi bekliyor.
+> 3. **Chatbot Chroma'sı açılışta kuruluyor** (disk yok, 15 belge birkaç saniyede iner).
+>
+> Canlıda YOK: nlp (BERT), food-classification (YOLO), nlp-worker, Prometheus/Grafana —
+> 512 MB'lık ücretsiz örneğe sığmıyorlar. Media'nın GCS anahtarı ve push worker'ın FCM
+> anahtarı Render'a Secret File olarak yüklenmedi; o iki özellik canlıda çalışmaz.
+>
+> ⚠️ **Render'ın ücretsiz veritabanı 22.10.2026'da silinir** — o tarihten önce Neon'a
+> taşınmalı (migration betiği hazır: `scripts/uzak_migration.py`).
 
 ---
 
