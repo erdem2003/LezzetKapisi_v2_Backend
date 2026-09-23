@@ -115,3 +115,14 @@ verilmezse kod eskisi gibi davranır.
 | lezzet-postgres | `dpg-dapeanajnfac7385tid0-a` | dört veritabanı: auth_db · user_db · business_db · menu_db |
 | lezzet-redis | `red-dape8rqjnfac7385mveg` | `redis://red-dape8rqjnfac7385mveg:6379` (iç ağ) |
 | Blueprint | `exs-dapoq53bc2fs73bh1qp0` | dal `render`, otomatik senkron açık |
+
+## Vercel kapısı (kuruldu)
+
+- Proje: `lezzet-kapisi` (Vercel Hobby, takım `education-2866`)
+- Repo: `erdem2003/LezzetKapisi_v2_Backend`, **production dalı `render`**
+- Root Directory: `web` · Framework preset: Other · build komutu yok (statik + rewrite)
+- Yollar `web/vercel.json`'da: `/auth/*`, `/user-api/*`, `/business-api/*`, `/geo/*`,
+  `/cekilis/*`, `/menu-api/*`, `/media/*`, `/chatbot/*` ilgili Render servisine gider;
+  `^/[^/]+/internal` **404** ile kesilir; `/durum/<servis>` ilgili servisin `/health`'ine
+  bakar.
+- Mobil uygulamanın `BASE_URL`'i bu Vercel adresidir.
