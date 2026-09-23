@@ -213,3 +213,19 @@ Menü ekleme 500 veriyordu: `column "diet_tags" of relation "menu_items" does no
 zaman aşımına uğramış, eksik kalan iki dosya fark edilmemişti. İkisi uygulandı ve
 `scripts/uzak_migration.py` artık bitişte dosya sayısı ile `schema_migrations` sayısını
 karşılaştırıp tutmuyorsa hata veriyor.
+
+## Mobil uygulama canlıya bağlandı
+
+`LezzetKapisiv2` deposunda (ayrı repo):
+
+- `local.properties` → `API_BASE_URL=https://lezzet-kapisi.vercel.app/`
+  (dosya .gitignore'da; yerel geliştirmeye dönmek için `http://10.0.2.2:8080/`)
+- `RetrofitClient.kt` → okuma zaman aşımı 30 sn'den **70 sn**'ye çıkarıldı, bağlantı 20 sn.
+  Sebep: uykudan kalkan Render servisi ilk istekte ~50 sn sürebiliyor; 30 sn'de istemci
+  vazgeçip kullanıcıya "bağlantı hatası" gösteriyordu, oysa istek başarılı olacaktı.
+- Kapıda `food-classification` yolu artık **JSON gövdeli 503** döndürüyor
+  (`web/kapali.json`). Öncesinde Vercel'in HTML 404 sayfası dönüyordu ve mobil istemci
+  JSON bekleyip ayrıştırma hatası veriyordu. Servis canlıda yok; bu yanıt bunu açıkça söylüyor.
+
+Uygulamanın kullandığı yol önekleri — `business-api`, `menu-api`, `user-api`, `auth`,
+`chatbot`, `geo`, `media` — kapı kurallarıyla birebir örtüşüyor.
