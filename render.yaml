@@ -14,28 +14,16 @@
 # ücretsiz planın 512 MB belleğine sığmaz. Lokalde `--profile ai` ile çalışırlar.
 # chatbot burada VAR: torch kullanmaz, embedding'i OpenAI üretir.
 #
-# SIRLAR: `sync: false` olan değerler repoya YAZILMAZ; Render panosundan ya da
-# MCP ile girilir (JWT_SECRET, INTERNAL_TOKEN, SMTP_PASSWORD, OPENAI_API_KEY...).
-
-databases:
-  - name: lezzet-postgres
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: "16"
-    # DİKKAT: Render'ın ücretsiz veritabanı oluşturulmasından 30 gün sonra SİLİNİR.
-    # Kalıcı ortam için Neon/Supabase'e taşınmalı (migration'lar yeniden çalıştırılır).
+# SIRLAR: `sync: false` olan değerler repoya YAZILMAZ; blueprint kurulurken
+# Render panosu sorar (veritabanı adresleri, JWT_SECRET, INTERNAL_TOKEN,
+# QR_SIGNING_SECRET, SMTP_USER/PASSWORD, OPENAI_API_KEY).
+#
+# VERİTABANI ve REDİS burada TANIMLI DEĞİL: ikisi de ayrıca oluşturuldu
+# (lezzet-postgres → dört veritabanı: auth_db/user_db/business_db/menu_db;
+# lezzet-redis → tek örnek, cache + kuyruk). Blueprint aynı adla ikinci kez
+# oluşturmaya çalışmasın diye buradan çıkarıldılar.
 
 services:
-  # --- Redis: cache + kuyruk AYNI örnekte (ücretsiz planda tek örnek hakkı var) ---
-  # Politika noeviction: kuyruk işi kaybolmasın. Cache anahtarlarının TTL'i var,
-  # 25 MB dolduğunda yazma hatası vermemesi için cache TTL'leri kısa tutulmalı.
-  - type: keyvalue
-    name: lezzet-redis
-    plan: free
-    region: frankfurt
-    maxmemoryPolicy: noeviction
-    ipAllowList: []          # yalnızca Render iç ağından erişim
-
   - type: web
     name: lezzet-auth
     runtime: docker
@@ -48,16 +36,14 @@ services:
     envVars:
       - key: PORT
         value: "8000"
-      - key: AUTH_DB_URL
-        fromDatabase: { name: lezzet-postgres, property: connectionString }
-      - key: DB_SCHEMA
-        value: auth
+      - key: AUTH_DB_URL          # servise OZEL veritabani (database-per-service)
+        sync: false
       - key: DB_POOL_MAX
         value: "3"
       - key: REDIS_QUEUE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: REDIS_CACHE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: GOMULU_WORKERLAR      # mail worker bu süreçte döner
         value: mail
       - key: AUTH_SERVICE_URL      # mail worker kendi servisine sorar
@@ -89,16 +75,14 @@ services:
     envVars:
       - key: PORT
         value: "8000"
-      - key: USER_DB_URL
-        fromDatabase: { name: lezzet-postgres, property: connectionString }
-      - key: DB_SCHEMA
-        value: user_svc
+      - key: USER_DB_URL          # servise OZEL veritabani (database-per-service)
+        sync: false
       - key: DB_POOL_MAX
         value: "3"
       - key: REDIS_QUEUE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: REDIS_CACHE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: GOMULU_WORKERLAR      # hesap silme worker'ı
         value: account
       - key: USER_SERVICE_URL
@@ -128,16 +112,14 @@ services:
     envVars:
       - key: PORT
         value: "8000"
-      - key: BUSINESS_DB_URL
-        fromDatabase: { name: lezzet-postgres, property: connectionString }
-      - key: DB_SCHEMA
-        value: business
+      - key: BUSINESS_DB_URL          # servise OZEL veritabani (database-per-service)
+        sync: false
       - key: DB_POOL_MAX
         value: "3"
       - key: REDIS_QUEUE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: REDIS_CACHE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: GOMULU_WORKERLAR      # yıldız/fiyat ortalaması, push, çekiliş zamanlayıcı
         value: rating,push,cekilis
       - key: BUSINESS_SERVICE_URL
@@ -173,16 +155,14 @@ services:
     envVars:
       - key: PORT
         value: "8000"
-      - key: MENU_DB_URL
-        fromDatabase: { name: lezzet-postgres, property: connectionString }
-      - key: DB_SCHEMA
-        value: menu
+      - key: MENU_DB_URL          # servise OZEL veritabani (database-per-service)
+        sync: false
       - key: DB_POOL_MAX
         value: "3"
       - key: REDIS_QUEUE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: REDIS_CACHE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: BUSINESS_SERVICE_URL
         value: https://lezzet-business.onrender.com
       - key: JWT_SECRET
@@ -234,7 +214,7 @@ services:
       - key: PORT
         value: "8000"
       - key: REDIS_CACHE_URL
-        fromService: { name: lezzet-redis, type: keyvalue, property: connectionString }
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       # Disk yok: Chroma deposu her açılışta yeniden kurulur (15 belge, birkaç
       # bin token). Bkz. services/chatbot/docker-entrypoint.sh
       - key: CHROMA_DIR
