@@ -30,12 +30,13 @@ iş bırakılıyor ve aynı süreçteki rating thread'i işi hemen alıyor. Tek 
 - Key Value: `red-dape8rqjnfac7385mveg` — `lezzet-redis`
 - Workspace: `tea-d37s6v9r0fns738ae1ag` (My Workspace)
 
-Ücretsiz planda tek Postgres **örneği** ve o örnekte tek **veritabanı** var; yeni
-veritabanı açılamıyor. Bu yüzden database-per-service kuralı canlıda **şema-per-servis**
-olarak uygulanır: `auth`, `user_svc`, `business`, `menu` şemaları. Servisler `DB_SCHEMA`
-env'i ile kendi şemalarına bağlanır (`shared/db.py`, `search_path`). Uzantılar
-(`postgis`, `pgcrypto`) `public` şemasında tutulur, her servis oradan kullanır.
-Compose ve K8s'te hiçbir şey değişmez: orada hâlâ dört ayrı veritabanı vardır.
+Ücretsiz planda tek Postgres **örneği** var, ama Render'ın verdiği rol `CREATEDB`
+yetkisine sahip: o örnekte dört ayrı veritabanı açıldı — `auth_db`, `user_db`,
+`business_db`, `menu_db`. **Database-per-service kuralı canlıda da aynen geçerli**,
+şema hilesine gerek kalmadı. Her servis yalnızca kendi DSN'ini bilir.
+
+(`shared/db.py` içindeki `DB_SCHEMA` desteği duruyor ama kullanılmıyor: tek veritabanı
+dayatan bir sağlayıcıya taşınırsak gerekecek.)
 
 ## Kurulum adımları
 
@@ -45,19 +46,26 @@ Compose ve K8s'te hiçbir şey değişmez: orada hâlâ dört ayrı veritabanı 
 - `REDIS_INTERNAL_URL` — Render panosu → Key Value → Connections → Internal Key Value URL
 
 ### 2. Migration
+Önce dört veritabanı açılır (`CREATE DATABASE auth_db;` …), sonra her biri için:
 ```
-python -m scripts.uzak_migration --dsn "<POSTGRES_EXTERNAL_URL>" --servis auth     --sema auth
-python -m scripts.uzak_migration --dsn "<POSTGRES_EXTERNAL_URL>" --servis user     --sema user_svc
-python -m scripts.uzak_migration --dsn "<POSTGRES_EXTERNAL_URL>" --servis business --sema business
-python -m scripts.uzak_migration --dsn "<POSTGRES_EXTERNAL_URL>" --servis menu     --sema menu
+python -m scripts.uzak_migration --dsn ".../auth_db?sslmode=require"     --servis auth
+python -m scripts.uzak_migration --dsn ".../user_db?sslmode=require"     --servis user
+python -m scripts.uzak_migration --dsn ".../business_db?sslmode=require" --servis business
+python -m scripts.uzak_migration --dsn ".../menu_db?sslmode=require"     --servis menu
 ```
+Uygulanan: auth 4 · user 3 · business 17 · menu 11 migration. Doğrulandı:
+PostGIS 3.6, `cities` 81, `districts` 973.
+
+Dış erişim varsayılan olarak kapalıdır; migration için Render → Networking →
+PostgreSQL Inbound IP Rules'a izin kaydı eklenir (şu an `0.0.0.0/0`).
 Betik dbmate ile uyumludur: `-- migrate:up` bölümünü çalıştırır, `schema_migrations`
 tablosuna yazar, ikinci çalıştırmada uygulanmışları atlar.
 
 ### 3. Servisler
-`render.yaml` blueprint'i altı servisin tamamını tanımlar. Panodan "New Blueprint
-Instance" ile kurulursa veritabanı ve Redis bağlantıları otomatik bağlanır
-(`fromDatabase` / `fromService`); `sync: false` işaretli sırlar elle girilir:
+`render.yaml` blueprint'i altı servisin tamamını tanımlar; Postgres ve Key Value
+blueprint'te DEĞİLDİR (ayrıca oluşturuldu, aynı adla çakışmasın diye çıkarıldılar).
+Panodan "New Blueprint Instance" → repo + dal `render` seçilir. `sync: false` işaretli
+sırlar kurulum ekranında elle girilir (21 alan):
 `JWT_SECRET`, `INTERNAL_TOKEN`, `QR_SIGNING_SECRET`, `SMTP_USER`, `SMTP_PASSWORD`,
 `OPENAI_API_KEY`.
 
@@ -93,3 +101,17 @@ Bu dağıtım `deploy/k8s/` setinin yerine geçmez. GKE hedefi duruyor: orada wo
 ayrı Deployment'lar, servisler ClusterIP (dışa kapalı), veritabanları ayrı ve gateway
 nginx'tir. Gömülü worker modu yalnızca `GOMULU_WORKERLAR` env'i verildiğinde çalışır;
 verilmezse kod eskisi gibi davranır.
+
+## Canlı kaynak kimlikleri (23.09.2026)
+
+| Kaynak | Render ID | Adres |
+|---|---|---|
+| lezzet-auth | `srv-dapout6gekts73em1bbg` | https://lezzet-auth.onrender.com |
+| lezzet-user | `srv-dapout6gekts73em1bcg` | https://lezzet-user.onrender.com |
+| lezzet-business | `srv-dapout6gekts73em1ba0` | https://lezzet-business.onrender.com |
+| lezzet-menu | `srv-dapout6gekts73em1bjg` | https://lezzet-menu.onrender.com |
+| lezzet-media | `srv-dapout6gekts73em1bkg` | https://lezzet-media.onrender.com |
+| lezzet-chatbot | `srv-dapout6gekts73em1bd0` | https://lezzet-chatbot.onrender.com |
+| lezzet-postgres | `dpg-dapeanajnfac7385tid0-a` | dört veritabanı: auth_db · user_db · business_db · menu_db |
+| lezzet-redis | `red-dape8rqjnfac7385mveg` | `redis://red-dape8rqjnfac7385mveg:6379` (iç ağ) |
+| Blueprint | `exs-dapoq53bc2fs73bh1qp0` | dal `render`, otomatik senkron açık |
