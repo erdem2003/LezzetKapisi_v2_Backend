@@ -105,6 +105,9 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(kayit, ensure_ascii=False)
 
 
+_KURULU = False   # setup_logging bir kez kurar; bkz. fonksiyon içindeki not.
+
+
 def setup_logging(service: str, level: "str | None" = None) -> None:
     """Kök logger'ı JSON formatına alır (stdout).
 
@@ -112,6 +115,19 @@ def setup_logging(service: str, level: "str | None" = None) -> None:
     Var olan handler'lar temizlenir — uvicorn kendi handler'ını kurmuş olabilir; iki
     handler kalırsa her satır iki kez basılır.
     """
+    # İLK KURULUM KAZANIR. Gömülü worker modunda (shared/embedded_workers.py) worker
+    # modülü import edilirken kendi setup_logging("rating-worker") çağrısını yapar ve
+    # süreç ZATEN business servisi olduğu hâlde tüm logların "service" alanını
+    # "rating-worker" yazardı — HTTP erişim logları dahil. Süreci kim açtıysa ad onun.
+    # Worker'ın kimliği zaten her satırdaki "logger" alanında duruyor.
+    global _KURULU
+    if _KURULU:
+        logging.getLogger(__name__).debug(
+            "setup_logging tekrar cagrildi, ilk ad korunuyor: istenen=%s", service
+        )
+        return
+    _KURULU = True
+
     seviye = (level or os.getenv("LOG_LEVEL", "INFO")).upper()
 
     handler = logging.StreamHandler(sys.stdout)
