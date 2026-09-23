@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import pathlib
 import sys
+import time
 
 import asyncpg
 import requests
@@ -125,11 +126,27 @@ def _foto(tohum: str, w: int = 800, h: int = 600) -> str:
 
 # --- HTTP yardımcıları -----------------------------------------------------
 def _istek(yol: str, yontem: str = "GET", jeton: str | None = None, govde=None):
+    """Tek istek — zaman asiminda iki kez daha dener.
+
+    NEDEN: ucretsiz planda servis 15 dk sessizlikten sonra uyur ve ilk istek uyandirma
+    suresini bekler; Vercel de 30 sn'de kapatabilir. Ilk deneme bosa gitse bile ikincisi
+    uyanmis servise duser. Betigin yarida kalmasindansa birkac saniye beklemek yeglenir.
+    """
     basliklar = {"Content-Type": "application/json"}
     if jeton:
         basliklar["Authorization"] = f"Bearer {jeton}"
-    y = requests.request(yontem, GATEWAY + yol, headers=basliklar, json=govde, timeout=ZAMAN_ASIMI)
-    return y
+
+    son_hata = None
+    for deneme in range(3):
+        try:
+            return requests.request(
+                yontem, GATEWAY + yol, headers=basliklar, json=govde, timeout=ZAMAN_ASIMI
+            )
+        except requests.exceptions.RequestException as e:
+            son_hata = e
+            print(f"  (tekrar deneniyor: {yol} — {type(e).__name__})")
+            time.sleep(5)
+    raise RuntimeError(f"{yol} icin 3 deneme de basarisiz: {son_hata}")
 
 
 def kayit(eposta: str, rol: str) -> None:
@@ -210,7 +227,15 @@ def uret(dsn_kok: str, kuyruk: str) -> None:
         else:
             raise RuntimeError(f"isletme olusturulamadi: {y.status_code} {y.text[:160]}")
 
+        # Betik birden fazla kez calistirilabilsin: zaten duran menu ogeleri tekrar
+        # eklenmez (menu ucu idempotent degil, ayni adi ikinci kez kabul eder).
+        mevcut_menu = _istek(f"/menu-api/menu?business_id={isletme_id[sira]}", "GET", jeton)
+        mevcut_adlar = {m["food_name"] for m in mevcut_menu.json()} if mevcut_menu.status_code == 200 else set()
+
         for m_sira, (ad, aciklama, fiyat, kategoriler) in enumerate(isl["menu"]):
+            if ad in mevcut_adlar:
+                print(f"    menu zaten var: {ad}")
+                continue
             ym = _istek("/menu-api/menu", "POST", jeton, {
                 "food_name": ad,
                 "food_description": aciklama,
@@ -238,7 +263,21 @@ def uret(dsn_kok: str, kuyruk: str) -> None:
     for isl_sira, kul_sira, yildiz, yorum in DEGERLENDIRMELER:
         bid = isletme_id[isl_sira]
         jeton = kullanici_jeton[kul_sira]
+        # Yildiz upsert: kullanici basina tek oy, tekrar calistirmak guvenli.
         ys = _istek(f"/business-api/businesses/{bid}/star", "POST", jeton, {"star_value": yildiz})
+
+        # Yorum ise her cagrida yenisini yazar -> once ayni metin var mi bakilir.
+        mevcut = _istek(f"/business-api/businesses/{bid}/comments", "GET", jeton)
+        metinler = set()
+        if mevcut.status_code == 200:
+            govde = mevcut.json()
+            kayitlar = govde if isinstance(govde, list) else govde.get("items", [])
+            metinler = {k.get("comment") for k in kayitlar}
+
+        if yorum in metinler:
+            print(f"  {ISLETMELER[isl_sira]['business_name']}: yildiz {ys.status_code}, yorum zaten var")
+            continue
+
         yy = _istek(f"/business-api/businesses/{bid}/comment", "POST", jeton, {"comment": yorum})
         print(f"  {ISLETMELER[isl_sira]['business_name']}: yildiz {ys.status_code}, yorum {yy.status_code}")
 
