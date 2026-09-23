@@ -1,20 +1,71 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
-    { "src": "^/[^/]+/internal(/.*)?$", "status": 404, "dest": "/404.html" },
-    { "src": "^/(auth/.*)$", "dest": "https://lezzet-auth.onrender.com/$1" },
-    { "src": "^/(user-api/.*)$", "dest": "https://lezzet-user.onrender.com/$1" },
-    { "src": "^/(business-api/.*)$", "dest": "https://lezzet-business.onrender.com/$1" },
-    { "src": "^/(geo/.*)$", "dest": "https://lezzet-business.onrender.com/$1" },
-    { "src": "^/(cekilis/.*)$", "dest": "https://lezzet-business.onrender.com/$1" },
-    { "src": "^/(menu-api/.*)$", "dest": "https://lezzet-menu.onrender.com/$1" },
-    { "src": "^/(media/.*)$", "dest": "https://lezzet-media.onrender.com/$1" },
-    { "src": "^/(chatbot/.*)$", "dest": "https://lezzet-chatbot.onrender.com/$1" },
-    { "src": "^/durum/auth$", "dest": "https://lezzet-auth.onrender.com/health" },
-    { "src": "^/durum/user$", "dest": "https://lezzet-user.onrender.com/health" },
-    { "src": "^/durum/business$", "dest": "https://lezzet-business.onrender.com/health" },
-    { "src": "^/durum/menu$", "dest": "https://lezzet-menu.onrender.com/health" },
-    { "src": "^/durum/media$", "dest": "https://lezzet-media.onrender.com/health" },
-    { "src": "^/durum/chatbot$", "dest": "https://lezzet-chatbot.onrender.com/health" }
+    {
+      "src": "^/[^/]+/internal(/.*)?$",
+      "status": 404,
+      "dest": "/404.html"
+    },
+    {
+      "src": "^/food-classification(/.*)?$",
+      "status": 503,
+      "dest": "/kapali.json"
+    },
+    {
+      "src": "^/(auth/.*)$",
+      "dest": "https://lezzet-auth.onrender.com/$1"
+    },
+    {
+      "src": "^/(user-api/.*)$",
+      "dest": "https://lezzet-user.onrender.com/$1"
+    },
+    {
+      "src": "^/(business-api/.*)$",
+      "dest": "https://lezzet-business.onrender.com/$1"
+    },
+    {
+      "src": "^/(geo/.*)$",
+      "dest": "https://lezzet-business.onrender.com/$1"
+    },
+    {
+      "src": "^/(cekilis/.*)$",
+      "dest": "https://lezzet-business.onrender.com/$1"
+    },
+    {
+      "src": "^/(menu-api/.*)$",
+      "dest": "https://lezzet-menu.onrender.com/$1"
+    },
+    {
+      "src": "^/(media/.*)$",
+      "dest": "https://lezzet-media.onrender.com/$1"
+    },
+    {
+      "src": "^/(chatbot/.*)$",
+      "dest": "https://lezzet-chatbot.onrender.com/$1"
+    },
+    {
+      "src": "^/durum/auth$",
+      "dest": "https://lezzet-auth.onrender.com/health"
+    },
+    {
+      "src": "^/durum/user$",
+      "dest": "https://lezzet-user.onrender.com/health"
+    },
+    {
+      "src": "^/durum/business$",
+      "dest": "https://lezzet-business.onrender.com/health"
+    },
+    {
+      "src": "^/durum/menu$",
+      "dest": "https://lezzet-menu.onrender.com/health"
+    },
+    {
+      "src": "^/durum/media$",
+      "dest": "https://lezzet-media.onrender.com/health"
+    },
+    {
+      "src": "^/durum/chatbot$",
+      "dest": "https://lezzet-chatbot.onrender.com/health"
+    }
   ]
 }

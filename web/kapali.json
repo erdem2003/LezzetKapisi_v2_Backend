@@ -1,0 +1,1 @@
+{"detail":"Bu servis canli ortamda kapali. Yemek tanima (YOLO) ucretsiz planin 512 MB bellek sinirina sigmadigi icin dagitilmadi; lokalde `docker compose --profile ai` ile calisir."}
