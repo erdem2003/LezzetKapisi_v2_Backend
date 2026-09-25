@@ -298,7 +298,7 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 | **#67** | Moderasyon (işletme engelleme + mesaj şikâyeti) | 🟢 | ✅ | #64 |
 | **#68** | Sosyal keşif (arkadaş puanı rozeti + aktivite akışı) | 🟡 | ✅ | #63 |
 | **#69** | Mobil ekranlar (Compose) | 🔴 | ✅ | #63–#68 |
-| **#70** | Dağıtım (compose · Render · K8s) + çok replica ölçümü | 🟡 | 🟠 | hepsi |
+| **#70** | Dağıtım (compose · Render · K8s) + çok replica ölçümü | 🟡 | ✅ | hepsi |
 
 > **Ürün kararı — kullanıcılar arası engelleme YOK.** Kullanıcının kendi önerisi:
 > engelleme yerine arkadaşlıktan çıkarma. Açık kapıyı (çıkarılan kişinin istek

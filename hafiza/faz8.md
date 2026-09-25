@@ -10,7 +10,7 @@
 > şikâyeti. Kullanıcı engelleme konusunda kendi kuralını koydu (aşağıda).
 >
 > **Devir:** `backend-mikroservis` (F1–F7, F9) + mobil (F8, ayrı depo).
-> **Durum:** **#63–#69 ✅ · #70 🟠 (canlıda çalışıyor; çok replica / yük ölçümü kaldı)**
+> **Durum:** **#63–#70 ✅** (Render 1 örnek; çok kopya yerelde ölçüldü)
 > **Son güncelleme:** 2026-09-25
 
 ---
@@ -40,7 +40,7 @@
 | 5 | **#67** | Moderasyon (işletme engelleme + mesaj şikâyeti) | 🟢 | ✅ | #64 |
 | 6 | **#68** | Sosyal keşif (arkadaş puanı + aktivite akışı) | 🟡 | ✅ | #63, business_stars |
 | 7 | **#69** | Mobil ekranlar (Compose) | 🔴 | ✅ | #63–#68 |
-| 8 | **#70** | Dağıtım (compose · Render · K8s) + ölçüm | 🟡 | 🟠 | hepsi |
+| 8 | **#70** | Dağıtım (compose · Render · K8s) + ölçüm | 🟡 | ✅ | hepsi |
 
 🟢 ucuz · 🟡 orta · 🔴 pahalı — ✅ bitti · 🟠 kısmen · ⬜ başlanmadı
 
@@ -259,7 +259,40 @@ Secret File (`fcm.json`) olarak yüklendi, yol `render.yaml`'da.
 **Canlıda uçtan uca doğrulandı (Vercel APK + emülatör):** demo hesap mert ile giriş → jeton
 kaydı · elif'in mesajı uygulama arka plandayken "elif_gezgin / Canlı push testi: akşam 8?"
 bildirimi olarak geldi → dokununca sohbet açıldı · uygulamadan canlıya mesaj gönderildi.
-**Kalan:** `--scale message=2` ve k6 WebSocket ölçümü.
+**Render örnek sayısı: 1** (kullanıcı kararı, 2026-09-25). Render'ın yük dengeleyicisi birden çok
+örneği aynı adresin arkasına koyuyor ama ücretsiz planda ölçekleme yok; ücretli tipe geçilmedi.
+Çok kopya yerelde (compose) ve K8s manifestlerinde (2–6 HPA) kanıtlanıyor.
+
+### Çok kopya ölçümü (yerel compose, 2026-09-25) — `scripts/load/mesaj_ws.py`
+
+**Zemin:** Windows 11 + Docker Desktop (12 CPU, 8 GB), compose; tek Postgres, iki Redis,
+nginx gateway (`/message-api/` rate-limit'siz; servis içi 300 mesaj/saat/kullanıcı).
+Senaryo: N çift kullanıcı, 2N eşzamanlı WebSocket (gateway üzerinden), 5 tur; her turda
+N gönderici AYNI ANDA birer mesaj POST eder; ölçülen = POST anından alıcının soketine
+`message.new` düşmesine kadar (uçtan uca teslim).
+
+**Doğruluk (2 kopya):** Ayşe kopya 1'e, Burak kopya 2'ye doğrudan bağlıyken çapraz teslim
+55–92 ms, "yazıyor" 3 ms, çift teslim yok. Gateway 40 isteği 19/21 dağıttı; 200 soket 101/99.
+
+| Koşul | Soket | Eşzamanlı gönderici | teslim p50 | p95 | p99 | Hata |
+|---|---|---|---|---|---|---|
+| 2 kopya, 10 çift | 20 | 10 | 120 ms | 193 ms | 224 ms | 0 |
+| 1 kopya, 100 çift, **4 istemci süreci** | 200 | 100 | ~490 ms | ~690 ms | — | 0 |
+| **2 kopya**, 100 çift, 4 istemci süreci | 200 | 100 | **~275 ms** | **~490 ms** | ~560 ms | 0 |
+
+Her koşulda: 0 bağlantı hatası, 0 POST hatası, 0 kayıp mesaj.
+
+**Hipotez** ("200 soket, p95 < 200 ms"): düşük eşzamanlılıkta TUTTU (p95 193 ms); 100 mesajlık
+eşzamanlı patlamada **ÇÜRÜDÜ** (p95 ~490 ms, 2 kopya). İkinci kopya p50'yi ~%45, p95'i ~%30 düşürdü.
+
+**Ölçüm hatası dersi:** ilk ölçüm tek Python sürecinden yapıldı ve p95 **2,6 sn** çıktı; 1 ile 2 kopya
+aynı sonucu verdi. Ayırma adımları: sunucu içi POST süresi (log `duration_ms`) p50 12 / p95 266 ms
+→ gecikme uygulamanın DIŞINDA; gateway atlanınca değişmedi (nginx değil); `synchronous_commit=off`
+değiştirmedi (fsync değil, ayar geri alındı); yük 4 sürece bölününce p95 2,6 sn → 0,69 sn. Yani
+ilk sayının ~%75'i **yük üreticisinin kendisiydi**. Rapordaki sayılar dağıtık üreticiyle.
+
+Tekrar: `docker compose up -d --no-deps --scale message=2 message`, sonra ağ içinden
+`python -m scripts.load.mesaj_ws --cift 25 --tur 5 --ofset {0,50,100,150}` (4 paralel süreç).
 
 ## Ortak notlar
 
