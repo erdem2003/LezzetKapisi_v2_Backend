@@ -32,8 +32,8 @@
       "dest": "https://lezzet-business.onrender.com/$1"
     },
     {
-      "_comment": "WebSocket Vercel rewrite'indan GECMEZ; mobil ws://lezzet-message.onrender.com/message-api/ws adresine DOGRUDAN baglanir. Buradan yalnizca REST gecer.",
-      "src": "^/(message-api/(?!ws$).*)$",
+      "_comment": "WebSocket Vercel rewrite'indan GECMEZ (Upgrade tasinmaz); mobil wss://lezzet-message.onrender.com/message-api/ws adresine DOGRUDAN baglanir. Negatif ileri bakis (?!ws) kaldirildi: Vercel eslesmesinde desteklenmiyordu, tum /message-api 404 donuyordu.",
+      "src": "^/(message-api/.*)$",
       "dest": "https://lezzet-message.onrender.com/$1"
     },
     {
