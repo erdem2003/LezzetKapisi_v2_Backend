@@ -184,7 +184,9 @@ async def denetim(
 # ---------------------------------------------------------------------------
 async def _ic_get(client: httpx.AsyncClient, url: str, params: dict | None = None):
     try:
-        r = await client.get(url, params=params, headers=internal_headers(), timeout=5)
+        # 25 sn: Render ücretsiz planında uyuyan servis ilk istekte ~23 sn'de uyanır; 5 sn'de
+        # admin ekranı ilk açılışta her satırı "veri yok" gösteriyordu (canlı testte görüldü).
+        r = await client.get(url, params=params, headers=internal_headers(), timeout=25)
         r.raise_for_status()
         return r.json()
     except Exception as e:
@@ -602,14 +604,14 @@ async def uyari_karar(
 # Faz 9 · F5 — sistem sağlığı + DLQ
 #
 # Sağlık: her servisin /ready'si (DB'ye ping atar) + yanıt süresi. Render ücretsiz
-# planında uyuyan servis ilk istekte ~30 sn uyanır; zaman aşımı 8 sn → "yanit_yok",
-# bu bir arıza değil uyku olabilir (mobil bunu ayrı renkle gösterir).
+# planında uyuyan servis ilk istekte ~23-30 sn uyanır; zaman aşımı 25 sn → "uykuda",
+# bu bir arıza değil uyku olabilir (mobil bunu amber gösterir).
 # Kuyruk: shared/dlq.py (scripts/dlq.py ile aynı kaynak).
 # ---------------------------------------------------------------------------
 async def _saglik(client: httpx.AsyncClient, ad: str, temel: str) -> dict:
     baslangic = time.perf_counter()
     try:
-        r = await client.get(f"{temel}/ready", timeout=8)
+        r = await client.get(f"{temel}/ready", timeout=25)     # uyanma payı (_ic_get ile aynı)
         durum = "ayakta" if r.status_code == 200 else "hazir_degil"
     except httpx.TimeoutException:
         durum = "uykuda"            # Render ücretsiz plan: ilk istekte ~30 sn uyanır
