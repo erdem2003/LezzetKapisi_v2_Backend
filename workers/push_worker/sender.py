@@ -63,6 +63,14 @@ def kuru_mod() -> bool:
     return not (settings.fcm_credentials_file and settings.fcm_project_id)
 
 
+MESAJ_KANALI_TURLERI = {"push.new_message", "push.friend_request", "push.friend_accepted"}
+
+
+def android_kanali(veri: dict | None) -> str:
+    """Bildirimin düşeceği Android kanalı (mobildeki BildirimKanallari ile aynı adlar)."""
+    return "mesajlar" if (veri or {}).get("type") in MESAJ_KANALI_TURLERI else "genel"
+
+
 def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None) -> list[str]:
     """Bildirimi gönderir. Döner: GEÇERSİZ olduğu anlaşılan jetonlar (silinecekler).
 
@@ -92,7 +100,12 @@ def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None)
                 "notification": {"title": baslik, "body": metin},
                 # data: mobil bildirime dokununca hangi ekranı açacağını buradan bilir
                 "data": {k: str(v) for k, v in (veri or {}).items()},
-                "android": {"priority": "high"},
+                # channel_id: uygulama ARKA PLANDAYKEN bildirimi sistem çizer; hangi
+                # Android kanalına (ses/önem) düşeceğini bu alan söyler. Mesaj ve arkadaşlık
+                # "mesajlar" (yüksek önem), geri kalanı "genel". Kanallar mobilde açılışta
+                # oluşturulur (LezzetApp → BildirimKanallari).
+                "android": {"priority": "high",
+                            "notification": {"channel_id": android_kanali(veri)}},
             }
         }
         resp = requests.post(url, headers=yetki, json=govde, timeout=HTTP_TIMEOUT)

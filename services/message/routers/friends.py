@@ -17,6 +17,7 @@ from shared.auth_dep import CurrentUser, require_role
 from shared.internal_auth import require_internal_token
 from shared.ratelimit import rate_limit
 
+from services.message import user_client
 from services.message.db import get_pool
 from services.message.repository import friends_repo as fr
 from services.message.routers import ws as gercek_zamanli
@@ -153,6 +154,22 @@ async def internal_arkadas_idleri(user_id: UUID) -> dict:
     return {"user_id": str(user_id), "friend_ids": [str(i) for i in ids]}
 
 
+async def _arkadaslik_olayi(olay: str, hedef_user_id, kaynak_user_id) -> dict:
+    """Push olayı. Başlık/gövde kullanıcı adıyla ("burak_mesaj sana arkadaşlık isteği
+    gönderdi"); ad çözülemezse worker şablonu kullanılır."""
+    alanlar = {"type": olay, "recipient_id": str(hedef_user_id),
+               "from_user_id": str(kaynak_user_id)}
+    ad = await user_client.kullanici_adi(kaynak_user_id)
+    if ad:
+        if olay == event_bus.EVENT_PUSH_FRIEND_REQUEST:
+            alanlar["title"] = "Arkadaşlık isteği"
+            alanlar["body"] = f"{ad} sana arkadaşlık isteği gönderdi."
+        elif olay == event_bus.EVENT_PUSH_FRIEND_ACCEPTED:
+            alanlar["title"] = "İstek kabul edildi"
+            alanlar["body"] = f"{ad} arkadaşlık isteğini kabul etti."
+    return alanlar
+
+
 async def _yayinla(olay: str, hedef_user_id, kaynak_user_id) -> None:
     """Push bildirimi yayını — BEST EFFORT.
 
@@ -173,8 +190,7 @@ async def _yayinla(olay: str, hedef_user_id, kaynak_user_id) -> None:
             event_bus.STREAM_PUSH,
             # Alan adları push_worker'ın beklediği sözleşme: type + recipient_id.
             # `from_user_id` data'ya düşer; mobil bildirime dokununca o profili açar.
-            {"type": olay, "recipient_id": str(hedef_user_id),
-             "from_user_id": str(kaynak_user_id)},
+            await _arkadaslik_olayi(olay, hedef_user_id, kaynak_user_id),
         )
     except Exception as e:
         logger.warning("Bildirim kuyruga birakilamadi (islem yine de tamam): %s", e)

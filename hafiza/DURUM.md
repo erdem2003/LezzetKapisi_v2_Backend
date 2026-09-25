@@ -28,6 +28,12 @@ kapat. Ekran başına soket açmak hem bağlantı sayısını katlardı hem de b
 "yeni mesaj / istek" olaylarını kaçırırdı. Reddedilen alternatif: ekranların kendi soketini
 açması (ilk taslak böyleydi ve hiç bağlanmadığı test turunda ortaya çıktı).
 
+**Mimari karar (2026-09-25) — push her mesajda, bastırma istemcide:** sunucu alıcının
+WebSocket'le bağlı olmasına bakıp push'u kesmiyor artık. Bağlılık "o sohbeti görüyor"
+anlamına gelmiyordu ve çok replica'da yalnız yerel süreç için biliniyordu. Aynı sohbet
+ekrandaysa mobil (`AktifSohbet`) bildirimi çizmez. Bedel: uygulama açıkken de FCM çağrısı.
+FCM jetonu sunucuda (`auth_db.device_tokens`) kalıcı; cihaz kurulumuna ait, çıkışta silinir.
+
 **Puan:** mimari tasarım **8/10** · teslim edilebilirlik **7/10**
 (git ✅ gateway ✅ compose ✅ k8s manifest ✅ — **gerçek kümede dağıtım hâlâ yok**).
 

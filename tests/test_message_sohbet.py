@@ -435,3 +435,40 @@ async def test_admin_olmayan_kuyrugu_goremez(message_client, auth_header):
         "/message-api/admin/message-reports", headers=auth_header(ELIF, role="user")
     )
     assert resp.status_code == 403
+
+
+async def test_yeni_mesaj_bildirimi_sohbete_goturecek_bilgiyi_tasir(
+    message_client, auth_header, monkeypatch
+):
+    """Push olayı: başlık gönderenin adı, data'da mobilin sohbeti açacağı üçlü
+    (conversation_id · kind · from_id). Alıcı bağlı değil → bildirim üretilir."""
+    from shared import event_bus as eb
+
+    yakalanan = []
+
+    async def yakala(stream, fields, **kw):
+        if fields.get("type") == eb.EVENT_PUSH_NEW_MESSAGE:
+            yakalanan.append(fields)
+        return "0-0"
+
+    monkeypatch.setattr(eb, "publish", yakala)
+
+    await _arkadas_yap(message_client, auth_header, ELIF, MERT)
+    cid = await _dm_ac(message_client, auth_header, ELIF, MERT)
+    await message_client.post(
+        f"/message-api/conversations/{cid}/messages",
+        json={"body": "akşam kebap?"}, headers=auth_header(ELIF, role="user"),
+    )
+    olay = yakalanan[-1]
+    assert olay["recipient_id"] == MERT
+    assert olay["title"] == f"ad-{ELIF[:8]}"
+    assert olay["body"] == "akşam kebap?"
+    assert (olay["conversation_id"], olay["kind"], olay["from_id"]) == (cid, "dm", ELIF)
+
+    # Kart paylaşımında gövde ham başlık değil, ne paylaşıldığını söyler.
+    await message_client.post(
+        f"/message-api/conversations/{cid}/messages",
+        json={"body": "Ustanın Yeri", "kind": "business_card", "ref_id": ISLETME},
+        headers=auth_header(ELIF, role="user"),
+    )
+    assert yakalanan[-1]["body"] == "İşletme kartı paylaştı: Ustanın Yeri"

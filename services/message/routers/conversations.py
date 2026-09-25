@@ -24,7 +24,7 @@ from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.internal_auth import require_internal_token
 from shared.ratelimit import rate_limit
 
-from services.message import business_client
+from services.message import business_client, user_client
 from services.message.db import get_pool
 from services.message.repository import chat_repo as cr
 from services.message.repository import friends_repo as fr
@@ -166,14 +166,15 @@ async def mesaj_gonder(
     # SIRA ÖNEMLİ: veritabanı → duyuru → bildirim.
     # Duyuru önce gitseydi, yazma patladığında alıcı olmayan bir mesaj görürdü.
     alici = cr.karsi_taraf(conv, kimlik)
-    yerel_teslim = await gercek_zamanli.yayinla(
+    await gercek_zamanli.yayinla(
         str(alici), {"type": "message.new", "message": _msg_json(row)}
     )
-    # Alıcı BU SÜREÇTE bağlıysa ekranda zaten görüyor; push göndermek gürültü olur.
-    # Başka replica'da bağlıysa bunu buradan bilemeyiz — o durumda bildirim gider
-    # ve mobil, sohbet açıkken gelen bildirimi kendi bastırır (kabul edilen bedel).
-    if yerel_teslim == 0:
-        await _bildir(conv, kimlik, body.body)
+    # Push HER mesajda gider (2026-09-25 kararı). Önceki kural "alıcı WebSocket'le
+    # bağlıysa gönderme" idi; ama bağlı olmak o sohbeti GÖRMEK demek değil — uygulama
+    # açıkken başka ekrandaki kullanıcı bildirimi kaçırıyordu. Ayrıca çok replica'da
+    # sunucu bağlılığı zaten yalnız kendi sürecinde biliyordu. Artık "gürültü mü?"
+    # kararını ekranı bilen taraf verir: mobil, AYNI sohbet açıksa bildirimi bastırır.
+    await _bildir(conv, kimlik, user.role, body.body, body.kind)
     return dict(row)
 
 
@@ -337,20 +338,42 @@ async def _isletme_yazilabilir_mi(business_id: UUID, kullanici_id: UUID) -> None
         raise HTTPException(status_code=403, detail="Bu işletme mesajlaşmayı kapatmış.")
 
 
-async def _bildir(conv, gonderen: UUID, metin: str) -> None:
+async def _gonderen_adi(conv, gonderen: UUID, rol: str) -> str | None:
+    """Bildirim başlığı: işletme yazdıysa işletme adı, kullanıcı yazdıysa kullanıcı adı.
+    Bulunamazsa None → push worker şablon başlığı ("Yeni mesaj") kullanır."""
+    try:
+        if rol == "business":
+            ayar = await business_client.mesajlasma_ayari(conv["business_id"])
+            return ayar.get("business_name")
+        return await user_client.kullanici_adi(gonderen)
+    except Exception as e:
+        logger.warning("Gonderen adi cozulemedi: %s", e)
+        return None
+
+
+async def _bildir(conv, gonderen: UUID, rol: str, metin: str, tur: str = "text") -> None:
     """Yeni mesaj bildirimi — BEST EFFORT (kuyruk yazılamazsa mesaj yine gitti).
 
-    KAPSAM NOTU: "alıcı sohbeti açık tutuyorsa bildirim gönderme" kararı F4'te,
-    ConnectionManager alıcının bağlı olup olmadığını bilince verilecek. Şimdilik
-    her mesaj bildirim üretir."""
+    Her mesajda çağrılır (bkz. mesaj_gonder); aynı sohbet ekrandaysa mobil bastırır.
+
+    data alanları mobilin "dokununca hangi sohbet" sorusunun cevabı: conversation_id +
+    kind + from_id. from_id alıcıya göre "karşı taraf"tır — işletme sohbetinde işletme
+    yazdıysa business_id (= işletme hesabının kimliği), kullanıcı yazdıysa user_id."""
     try:
         alici = cr.karsi_taraf(conv, gonderen)
-        ozet = metin if len(metin) <= 80 else metin[:77] + "..."
-        await event_bus.publish(
-            event_bus.STREAM_PUSH,
-            {"type": event_bus.EVENT_PUSH_NEW_MESSAGE, "recipient_id": str(alici),
-             "body": ozet, "conversation_id": str(conv["conversation_id"]),
-             "from_id": str(gonderen)},
-        )
+        if tur == "business_card":
+            ozet = f"İşletme kartı paylaştı: {metin}"
+        elif tur == "menu_card":
+            ozet = f"Yemek kartı paylaştı: {metin}"
+        else:
+            ozet = metin
+        ozet = ozet if len(ozet) <= 80 else ozet[:77] + "..."
+        olay = {"type": event_bus.EVENT_PUSH_NEW_MESSAGE, "recipient_id": str(alici),
+                "body": ozet, "conversation_id": str(conv["conversation_id"]),
+                "kind": conv["kind"], "from_id": str(gonderen)}
+        baslik = await _gonderen_adi(conv, gonderen, rol)
+        if baslik:
+            olay["title"] = baslik
+        await event_bus.publish(event_bus.STREAM_PUSH, olay)
     except Exception as e:
         logger.warning("Mesaj bildirimi kuyruga birakilamadi (mesaj yine de gitti): %s", e)

@@ -190,12 +190,49 @@ sınıfından — testsiz kalsaydı canlıda çıkardı):
 - **Mesajlaşma kapatma en geç 60 sn'de etkili** — message servisi işletme ayarını
   `MESSAGE_BUSINESS_SETTING_TTL` kadar önbellekliyor (tasarım kararı; her mesajda business'a
   sorulmasın). Test turunda gözlendi, kabul edildi.
-- **Push bildirimi mobilde alınmıyor** — uygulamada `FirebaseMessagingService` yok (#13'ten
-  beri backend tarafı hazır, mobil alıcı hiç yazılmamış). Faz 8'e özgü değil; ayrı iş.
+- ~~**Push bildirimi mobilde alınmıyor**~~ → **2026-09-25'te kapandı**, aşağıdaki "Push bildirimi" bölümü.
 - **Yazı tipi Nunito değil** — uygulamanın hiçbir ekranında gömülü Nunito yok; mesajlaşma
   ekranları da sistem yazı tipinde. Tüm uygulamaya birlikte eklenmeli.
 - Yan bulgu: işletme araması "izmit" ile "İzmit"i bulmuyor (Türkçe İ/i küçültme). Mesajlaşmadan
   bağımsız, ayrı madde.
+
+## Push bildirimi — mobil alıcı (2026-09-25) ✅
+
+Backend #13'ten beri hazırdı (`auth_db.device_tokens`, `POST/DELETE /auth/device-token`,
+push worker FCM HTTP v1 + ölü jeton temizliği); mobilde Firebase SDK'sı hiç yoktu.
+
+**Kullanıcının sorusu — "FCM jetonunu kalıcı tutmalı mıyım?"** Evet, SUNUCUDA (zaten tutuluyor):
+gönderen taraf telefonu yalnız jetondan bulur. İnce ayar: jeton hesaba değil **cihaz
+kurulumuna** aittir (bir hesap = birden çok satır; PK jeton olduğu için aynı telefonda hesap
+değişince satır yeni hesaba geçer), **değişebilir** (`onNewToken` → yeniden kayıt), **çıkışta
+silinir** (telefonu devralan eski hesabın mesajlarını görmesin). Telefonda ayrıca saklanmaz;
+FCM SDK kendisi saklar.
+
+**Yapılanlar:**
+- Mobil: `firebase-messaging` (BOM) + google-services eklentisi · `push/LezzetMessagingService`
+  (önde gelen bildirim; aynı sohbet açıksa bastırır) · `BildirimKanallari` (`mesajlar` yüksek
+  önem / `genel`) · girişte jeton kaydı, çıkışta silme (`AuthRepository.logout`, oturum
+  silinmeden ÖNCE) · Android 13+ izni ana ekrana ilk varışta · bildirime dokununca
+  `BekleyenBildirim` → NavHost → ilgili sohbet / Arkadaşlar (`MainActivity` singleTop + onNewIntent).
+- Backend: bildirim başlığı gönderenin adı (`services/message/user_client.py`, mevcut
+  `/user-api/internal/users/batch` ucu, 10 dk önbellek; işletmeyse işletme adı) · data'ya
+  `kind` · kart mesajında "İşletme kartı paylaştı: X" · arkadaşlık bildirimlerinde
+  "eylul_mesaj sana arkadaşlık isteği gönderdi." · FCM gövdesine `android.notification.channel_id`.
+- WebSocket artık yalnız uygulama **öndeyken** açık (ActivityLifecycleCallbacks) — pil.
+
+**Karar değişikliği (kullanıcı onayıyla):** önceki kural "alıcı WebSocket'le bağlıysa push
+gönderme" idi. Bağlı olmak o sohbeti görmek demek değil — uygulama açıkken başka ekrandaki
+kullanıcı bildirimi kaçırıyordu; çok replica'da sunucu bağlılığı zaten yalnız kendi sürecinde
+biliyordu. Artık push **her mesajda** gider; "gürültü mü?" kararını ekranı bilen mobil verir
+(aynı sohbet açıksa bastırır). `test_bagli_aliciya_da_push_gider` kuralı sabitliyor.
+
+**Emülatörde doğrulandı (Google Play imajı, yerel compose, gerçek FCM):** giriş → jeton satırı ·
+arka planda "burak_mesaj / mesaj" bildirimi (`mesajlar` kanalı, önem 4) → dokununca sohbet ·
+aynı sohbet açıkken bildirim YOK (mesaj canlı düştü) · Keşfet'teyken bildirim VAR → dokununca
+sohbet · arkadaşlık isteği bildirimi → Arkadaşlar · çıkışta jeton satırı silindi.
+
+**Canlıda:** push worker lezzet-business sürecinde gömülü; FCM servis hesabı Render'a Secret File
+olarak yüklenmeden canlıda "kuru mod"da kalır (#70).
 
 ## #70 — Dağıtım 🟠
 

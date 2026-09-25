@@ -288,3 +288,13 @@ def test_olu_jeton_exception_firlatmaz_ve_listelenir(monkeypatch):
     monkeypatch.setattr(sender.requests, "post", lambda *a, **k: SahteYanit())
     olu = sender.gonder(["olu-jeton"], "B", "M")
     assert olu == ["olu-jeton"]
+
+
+def test_mesaj_bildirimi_mesajlar_kanalina_duser():
+    """Faz 8 — arka planda sistem bildirimi çizer; kanal sunucudan gelir."""
+    from workers.push_worker import sender
+
+    assert sender.android_kanali({"type": "push.new_message"}) == "mesajlar"
+    assert sender.android_kanali({"type": "push.friend_request"}) == "mesajlar"
+    assert sender.android_kanali({"type": "push.campaign"}) == "genel"
+    assert sender.android_kanali(None) == "genel"

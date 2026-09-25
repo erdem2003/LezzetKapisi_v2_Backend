@@ -226,6 +226,8 @@ services:
         value: redis://red-dape8rqjnfac7385mveg:6379
       - key: BUSINESS_SERVICE_URL
         value: https://lezzet-business.onrender.com
+      - key: USER_SERVICE_URL       # push başlığında gönderenin kullanıcı adı
+        value: https://lezzet-user.onrender.com
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN

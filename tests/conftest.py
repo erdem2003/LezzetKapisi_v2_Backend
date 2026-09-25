@@ -453,6 +453,18 @@ def drand_agsiz(monkeypatch):
     monkeypatch.setattr(drand, "fetch_randomness", _rastgelelik_yok)
 
 
+@pytest.fixture(autouse=True)
+def kullanici_adi_agsiz(monkeypatch):
+    """Faz 8 — message servisi push başlığı için user servisine sorar; testte user
+    servisi yok. Ağa çıkmak yerine deterministik bir ad döner ("ad-<ilk 8 hane>")."""
+    from services.message import user_client
+
+    async def _sahte(user_id):
+        return f"ad-{str(user_id)[:8]}"
+
+    monkeypatch.setattr(user_client, "kullanici_adi", _sahte)
+
+
 @pytest.fixture
 def kuyruk_bozuk(monkeypatch):
     """Kuyruğa yazma hatasını simüle eder (C2'nin 503 davranışını sınamak için)."""

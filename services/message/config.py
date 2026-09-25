@@ -28,6 +28,9 @@ class MessageConfig(BaseConfig):
     # kullanıcı en geç bu kadar sonra "kapalı" yanıtını almalı.
     business_setting_ttl = int(os.getenv("MESSAGE_BUSINESS_SETTING_TTL", "60"))
 
+    # Push başlığında gönderenin kullanıcı adı: user_db'de, internal batch ucundan sorulur.
+    user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:8006")
+
     # WebSocket: boşta kalan bağlantıya ping gönderme aralığı (saniye).
     # Mobil şebekelerde NAT eşlemesi ~2 dk sonra düşüyor; 30 sn güvenli taraf.
     ws_ping_interval = int(os.getenv("MESSAGE_WS_PING_INTERVAL", "30"))

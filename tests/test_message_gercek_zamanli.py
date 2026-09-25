@@ -4,7 +4,7 @@ Message servisi — gerçek zamanlı katman (F4).
 Burada sınanan şey WebSocket'in kendisi değil, **sözleşmesi**:
   • Token'sız bağlantı kabul edilmez.
   • Mesaj gönderilince alıcının soketine `message.new` düşer.
-  • Alıcı bağlıysa push bildirimi ÜRETİLMEZ (ekranda zaten görüyor).
+  • Alıcı bağlı olsa da push ÜRETİLİR (bağlı ≠ o sohbeti görüyor; bastırma mobilde).
   • Bağlantı koptuğunda hiçbir şey kaybolmaz: `?after=` ile fark kayıpsız gelir.
   • Pub/Sub'dan geri gelen KENDİ duyurumuz ikinci kez teslim edilmez.
 
@@ -91,8 +91,10 @@ async def test_okundu_karsi_tarafa_duyurulur(message_client, auth_header, sahte_
     assert sahte_soket.gelen[-1]["reader_id"] == MERT
 
 
-async def test_bagli_aliciya_push_gonderilmez(message_client, auth_header, sahte_soket, monkeypatch):
-    """Alıcı ekrandaysa bildirim gürültüdür: `stream:push`a hiçbir şey düşmez."""
+async def test_bagli_aliciya_da_push_gider(message_client, auth_header, sahte_soket, monkeypatch):
+    """2026-09-25 kararı: WebSocket'le bağlı olmak o sohbeti görmek demek değil
+    (uygulama açık, kullanıcı başka ekranda). Push her durumda üretilir; aynı sohbet
+    açıksa mobil bastırır. Önceki sürüm burada `yayinlar == []` bekliyordu."""
     from shared import event_bus
     from services.message.realtime.manager import manager
 
@@ -117,7 +119,8 @@ async def test_bagli_aliciya_push_gonderilmez(message_client, auth_header, sahte
         )
     finally:
         await manager.cikar(MERT, sahte_soket)
-    assert yayinlar == [], "bagli aliciya push gonderilmemeli"
+    assert len(yayinlar) == 1, "bagli aliciya da push gitmeli"
+    yayinlar.clear()
 
     # 2) Alıcı bağlı DEĞİLKEN
     await message_client.post(
