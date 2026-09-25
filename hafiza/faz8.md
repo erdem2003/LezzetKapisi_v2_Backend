@@ -247,6 +247,17 @@ Pub/Sub teslimi ve k6 ile 200 eşzamanlı WebSocket bağlantısında p95 gecikme
 
 ---
 
+**Canlı (2026-09-25):** Render'da `message_db` açıldı (5. veritabanı), business'ın
+`messaging_enabled` + message'ın 2 migration'ı `scripts/uzak_migration` ile uygulandı —
+push'TAN ÖNCE (yeni business kodu sütunu okuyor). Blueprint `lezzet-message`'ı
+(`srv-dar8go60tbcc739e66t0`) oluşturdu; sırlar girilince ayağa kalktı. Render adresinden
+doğrudan uçtan uca geçti: arama · istek/kabul · DM · `wss://` üzerinden anlık `message.new`.
+**Kalan:** (1) Vercel `render` dalının son iki commit'ini dağıtmadı → `/message-api/*` kapıda
+404 (ilk push'taki `(?!ws$)` ileri bakışı Vercel'de derlemeyi düşürmüş olabilir; kaldırıldı,
+yine de yeni dağıtım görünmüyor — panodan elle "Redeploy" gerekiyor). (2) FCM servis hesabı
+lezzet-business'a Secret File olarak yüklenmedi → canlıda push "kuru mod". (3) `--scale
+message=2` ve k6 WebSocket ölçümü.
+
 ## Ortak notlar
 
 - **Kullanıcı adı arama ucu** (`/user-api/users/search`) Faz 8'de açıldı: önek araması
