@@ -140,6 +140,10 @@ services:
         sync: false
       - key: FCM_PROJECT_ID
         value: lezzetkapisiv2
+      # Push worker (bu süreçte gömülü) FCM servis hesabını buradan okur. Dosyanın
+      # KENDİSİ repoda değil: panodan Secret File olarak yüklenir (adı fcm.json).
+      - key: FCM_CREDENTIALS_FILE
+        value: /etc/secrets/fcm.json
       - key: CEKILIS_POLL_INTERVAL_S
         value: "60"
       - key: LOG_LEVEL
