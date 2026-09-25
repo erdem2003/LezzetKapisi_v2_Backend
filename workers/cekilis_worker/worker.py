@@ -46,6 +46,11 @@ log = logging.getLogger("cekilis-worker")
 
 HTTP_TIMEOUT = 10  # saniye
 BATCH = 50          # bir turda en fazla bu kadar süresi geçmiş çekiliş işlenir
+# 5xx sonrası deneme sınırı. Çekim artık tek transaction: 5xx'te hiçbir şey yazılmıyor,
+# yani tekrar denemek güvenli — ama "tohum bulunamadı" gibi KALICI bir hatada worker
+# her poll turunda sonsuza dek aynı ucu çağırıyordu (denetim 2026-09-25).
+MAX_DENEME = 5
+DENEME_KEY = "cekilis:deneme"   # hash: cekilis_id -> başarısız 5xx sayısı
 
 
 async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
@@ -67,9 +72,19 @@ async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
         # servisi ayakta değil/hata verdi) kaydı ZSET'te bırakır (retry).
         if resp.status_code < 500:
             await r.zrem(CEKILIS_ZAMANLAYICI_KEY, cekilis_id)
+            await r.hdel(DENEME_KEY, cekilis_id)
             log.info("cekilis cekildi: id=%s durum=%s", cekilis_id, resp.status_code)
         else:
-            log.warning("cekilis cekme basarisiz (5xx), tekrar denenecek: %s", cekilis_id)
+            deneme = await r.hincrby(DENEME_KEY, cekilis_id, 1)
+            if deneme >= MAX_DENEME:
+                # Kalıcı hata: zamanlamadan düşür, görünür şekilde logla (elle müdahale).
+                await r.zrem(CEKILIS_ZAMANLAYICI_KEY, cekilis_id)
+                await r.hdel(DENEME_KEY, cekilis_id)
+                log.error("cekilis %d denemede cekilemedi, zamanlamadan cikarildi: %s (HTTP %s)",
+                          deneme, cekilis_id, resp.status_code)
+            else:
+                log.warning("cekilis cekme basarisiz (5xx, %d/%d), tekrar denenecek: %s",
+                            deneme, MAX_DENEME, cekilis_id)
 
 
 async def main() -> None:

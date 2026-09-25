@@ -386,20 +386,37 @@ async def edit_comment(
     kadar (saniyeler) kullanıcı ESKİ metnin etiketlerini YENİ metinle birlikte görürdü.
 
     Satır dönmezse: yorum yok ya da düzenleyen kişi yazarı değil (403'ü router verir).
+
+    SAYAÇ (güvenlik denetimi 2026-09-25): eski etiketler business_stats.labels'tan AYNI
+    transaction'da DÜŞÜLÜR. Eskiden düşülmüyordu; NLP yeni metni sınıflandırınca sayaç bir
+    kez daha artıyordu. Yazar aynı yorumu tekrar tekrar düzenleyerek işletmenin herkese
+    açık hijyen/şikâyet sayacını istediği kadar şişirebiliyordu.
     """
-    return await pool.fetchrow(
-        f"""
-        UPDATE business_comments
-           SET comment    = $3,
-               photo_urls = COALESCE($4::text[], photo_urls),
-               edited_at  = now(),
-               classified = false,
-               labels     = NULL
-         WHERE comment_id = $1 AND sender_id = $2
-        RETURNING {_COMMENT_COLS}, business_id
-        """,
-        comment_id, sender_id, comment, photo_urls,
-    )
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            eski = await conn.fetchrow(
+                "SELECT labels, classified FROM business_comments "
+                "WHERE comment_id = $1 AND sender_id = $2 FOR UPDATE",
+                comment_id, sender_id,
+            )
+            if eski is None:
+                return None
+            row = await conn.fetchrow(
+                f"""
+                UPDATE business_comments
+                   SET comment    = $3,
+                       photo_urls = COALESCE($4::text[], photo_urls),
+                       edited_at  = now(),
+                       classified = false,
+                       labels     = NULL
+                 WHERE comment_id = $1 AND sender_id = $2
+                RETURNING {_COMMENT_COLS}, business_id
+                """,
+                comment_id, sender_id, comment, photo_urls,
+            )
+            if eski["classified"] and eski["labels"]:
+                await _etiket_sayaclarini_kaydir(conn, row["business_id"], eski["labels"], -1)
+            return row
 
 
 # Yorum sıralaması — WHITELIST (değerler SQL'e gömülür; parametre DEĞİL → yalnızca bu
@@ -568,15 +585,25 @@ async def get_comment(db: DB, comment_id: UUID) -> asyncpg.Record | None:
 
 
 async def delete_comment(pool: asyncpg.Pool, comment_id: UUID, business_id: UUID) -> None:
-    """Yorumu siler + business_stats.count_comments'i 1 azaltır (0'ın altına düşmez), tek transaction.
-    (NLP sonrası labels sayaçlarının düşürülmesi ayrı dilim — şimdilik etiket yok.)"""
+    """Yorumu siler; sayaçları YALNIZ satır gerçekten silindiyse düşer (tek transaction).
+
+    `RETURNING` (denetim 2026-09-25): eskiden DELETE 0 satır etkilese bile sayaç düşüyordu;
+    aynı yoruma eşzamanlı iki silme isteği count_comments'i iki kez azaltıyordu. Etiket
+    sayaçları da artık düşülüyor (sınıflandırılmış yorum silinince etiketi kalmasın)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("DELETE FROM business_comments WHERE comment_id = $1", comment_id)
+            silinen = await conn.fetchrow(
+                "DELETE FROM business_comments WHERE comment_id = $1 RETURNING labels, classified",
+                comment_id,
+            )
+            if silinen is None:
+                return
             await conn.execute(
                 "UPDATE business_stats SET count_comments = GREATEST(count_comments - 1, 0) WHERE business_id = $1",
                 business_id,
             )
+            if silinen["classified"] and silinen["labels"]:
+                await _etiket_sayaclarini_kaydir(conn, business_id, silinen["labels"], -1)
 
 
 async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[int]) -> bool:
@@ -598,19 +625,31 @@ async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[in
             )
             if row is None:
                 return False   # zaten sınıflandırılmış (ya da yorum yok) → idempotent no-op
-            business_id = row["business_id"]
-            stat = await conn.fetchrow(
-                "SELECT labels FROM business_stats WHERE business_id = $1", business_id,
-            )
-            agg = list(stat["labels"]) if stat is not None else [0] * 8
-            for idx in labels:
-                if 0 <= idx < len(agg):
-                    agg[idx] += 1
-            await conn.execute(
-                "UPDATE business_stats SET labels = $2, updated_at = now() WHERE business_id = $1",
-                business_id, agg,
-            )
+            # ATOMİK artış (denetim 2026-09-25): eskiden oku → Python'da topla → yaz idi;
+            # iki NLP tüketicisi aynı işletmenin iki yorumunu aynı anda işlerse biri
+            # diğerinin artışını eziyordu. Şimdi artış SQL'de, satır kilidiyle.
+            await _etiket_sayaclarini_kaydir(conn, row["business_id"], labels, +1)
     return True
+
+
+async def _etiket_sayaclarini_kaydir(conn, business_id: UUID, labels: list[int], yon: int) -> None:
+    """business_stats.labels[8] sayaçlarını `yon` (+1/-1) kadar kaydırır; 0'ın altına inmez.
+    Aynı etiket listede birden çok kez geçerse o kadar sayılır (classify ile simetrik)."""
+    fark = [0] * 8
+    for idx in labels:
+        if 0 <= idx < 8:
+            fark[idx] += yon
+    await conn.execute(
+        """
+        UPDATE business_stats
+           SET labels = ARRAY(
+                   SELECT GREATEST(COALESCE(labels[i], 0) + ($2::int[])[i], 0)
+                     FROM generate_series(1, 8) AS i ORDER BY i),
+               updated_at = now()
+         WHERE business_id = $1
+        """,
+        business_id, fark,
+    )
 
 
 async def get_user_star(db: DB, business_id: UUID, sender_id: UUID) -> float | None:
@@ -1317,7 +1356,22 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
             # kuponu tutmanın tek başına bir anlamı kalmıyor. Promosyon puanının
             # ortalamadan dışlanması bundan ETKİLENMEZ — o, anonimleştirilen yorumun
             # üstündeki `promosyon_ziyareti` bayrağına bakar, kupona değil.
-            await conn.execute("DELETE FROM cekilis_katilimlar WHERE user_id = $1", business_id)
-            await conn.execute("DELETE FROM cekilis_kuponlar WHERE user_id = $1", business_id)
+            #
+            # ÇEKİLMİŞ çekilişler istisna (güvenlik denetimi 2026-09-25): orada katılım ve
+            # kupon satırı kanıtın parçası. Skor HMAC(tohum, "cekilis_id:user_id") olduğu için
+            # satırı silmek de, user_id'yi rastgele kimlikle değiştirmek de bağımsız doğrulamayı
+            # bozar — çekiliş hileli görünürdü. Satır KALIR: hesap silinince kimlik (auth) ve
+            # profil (user) gittiği için bu UUID artık hiçbir kişiye bağlanamayan bir takma ad;
+            # konum/isim gibi kişisel alan taşımaz. Açık çekilişlerde eskisi gibi silinir.
+            await conn.execute(
+                "DELETE FROM cekilis_katilimlar WHERE user_id = $1 AND cekilis_id IN "
+                "(SELECT cekilis_id FROM cekilisler WHERE durum <> 'cekildi')",
+                business_id,
+            )
+            await conn.execute(
+                "DELETE FROM cekilis_kuponlar WHERE user_id = $1 AND cekilis_id IN "
+                "(SELECT cekilis_id FROM cekilisler WHERE durum <> 'cekildi')",
+                business_id,
+            )
             # Kendi profili (varsa): stats/stars/comments CASCADE ile birlikte gider.
             await conn.execute("DELETE FROM businesses WHERE business_id = $1", business_id)

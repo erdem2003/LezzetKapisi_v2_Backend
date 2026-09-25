@@ -367,14 +367,21 @@ async def get_comment(db: DB, comment_id: UUID) -> asyncpg.Record | None:
 
 
 async def delete_comment(pool: asyncpg.Pool, comment_id: UUID, menu_id: UUID) -> None:
-    """Yorumu siler + menu_stats.count_command'i 1 azaltır (0'ın altına düşmez), tek transaction."""
+    """Yorumu siler; sayaçları YALNIZ satır gerçekten silindiyse düşer (business ikiziyle aynı)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("DELETE FROM menu_comments WHERE comment_id = $1", comment_id)
+            silinen = await conn.fetchrow(
+                "DELETE FROM menu_comments WHERE comment_id = $1 RETURNING labels, classified",
+                comment_id,
+            )
+            if silinen is None:
+                return
             await conn.execute(
                 "UPDATE menu_stats SET count_command = GREATEST(count_command - 1, 0) WHERE menu_id = $1",
                 menu_id,
             )
+            if silinen["classified"] and silinen["labels"]:
+                await _menu_istatistik_kaydir(conn, menu_id, silinen["labels"], -1)
 
 
 async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[int]) -> bool:
@@ -397,22 +404,8 @@ async def classify_comment(pool: asyncpg.Pool, comment_id: UUID, labels: list[in
             )
             if row is None:
                 return False   # zaten sınıflandırılmış (ya da yorum yok) → idempotent no-op
-            menu_id = row["menu_id"]
-            stat = await conn.fetchrow("SELECT menu_statistic FROM menu_stats WHERE menu_id = $1", menu_id)
-            agg = list(stat["menu_statistic"]) if stat is not None else [0, 0, 0]
-            flag = True
-            for label in labels:
-                if flag and label < 6:      # 0–5 = sorun etiketleri → kötü (yorumda 1 kez)
-                    flag = False
-                    agg[0] += 1
-                elif label == 6:            # genel_olumlu → iyi
-                    agg[1] += 1
-                else:                       # 7 = belirsiz (ve fazladan sorun etiketleri buraya düşer)
-                    agg[2] += 1
-            await conn.execute(
-                "UPDATE menu_stats SET menu_statistic = $2, updated_at = now() WHERE menu_id = $1",
-                menu_id, agg,
-            )
+            # Atomik artış (business ikizindeki gerekçe: eşzamanlı tüketicide kayıp artış).
+            await _menu_istatistik_kaydir(conn, row["menu_id"], labels, +1)
     return True
 
 
@@ -670,20 +663,35 @@ async def edit_comment(
     """#22 — Yemek yorumunu düzenler (business tarafındaki ikizinin aynısı).
 
     `classified = false` + `labels = NULL`: metin değişti, eski etiketler yanlış.
-    Router ardından `stream:comment`'e yeniden iş bırakır."""
-    return await pool.fetchrow(
-        f"""
-        UPDATE menu_comments
-           SET comment    = $3,
-               photo_urls = COALESCE($4::text[], photo_urls),
-               edited_at  = now(),
-               classified = false,
-               labels     = NULL
-         WHERE comment_id = $1 AND sender_id = $2
-        RETURNING {_COMMENT_COLS}, menu_id
-        """,
-        comment_id, sender_id, comment, photo_urls,
-    )
+    Router ardından `stream:comment`'e yeniden iş bırakır.
+
+    Eski etiketlerin menu_statistic katkısı AYNI transaction'da düşülür (business
+    ikizindeki gerekçe: düzenle-yeniden-sınıflandır döngüsü sayacı şişiriyordu)."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            eski = await conn.fetchrow(
+                "SELECT labels, classified FROM menu_comments "
+                "WHERE comment_id = $1 AND sender_id = $2 FOR UPDATE",
+                comment_id, sender_id,
+            )
+            if eski is None:
+                return None
+            row = await conn.fetchrow(
+                f"""
+                UPDATE menu_comments
+                   SET comment    = $3,
+                       photo_urls = COALESCE($4::text[], photo_urls),
+                       edited_at  = now(),
+                       classified = false,
+                       labels     = NULL
+                 WHERE comment_id = $1 AND sender_id = $2
+                RETURNING {_COMMENT_COLS}, menu_id
+                """,
+                comment_id, sender_id, comment, photo_urls,
+            )
+            if eski["classified"] and eski["labels"]:
+                await _menu_istatistik_kaydir(conn, row["menu_id"], eski["labels"], -1)
+            return row
 
 
 _COMMENT_SORT = {
@@ -1144,4 +1152,37 @@ async def user_tried_foods_internal(db: DB, user_id: UUID, limit: int = 10) -> l
          LIMIT $2
         """,
         user_id, limit,
+    )
+
+
+def _menu_dagilim(labels: list[int]) -> list[int]:
+    """Bir yorumun menu_statistic = [kötü, iyi, belirsiz] katkısı. Gruplama ESKİ
+    Menu_Cronjob mantığının birebir aynısı: ilk sorun etiketi (0–5) → kötü (yorumda 1 kez);
+    genel_olumlu (6) → iyi; diğer (7 ya da fazladan sorun etiketleri) → belirsiz."""
+    fark = [0, 0, 0]
+    ilk_sorun = True
+    for label in labels:
+        if ilk_sorun and label < 6:
+            ilk_sorun = False
+            fark[0] += 1
+        elif label == 6:
+            fark[1] += 1
+        else:
+            fark[2] += 1
+    return fark
+
+
+async def _menu_istatistik_kaydir(conn, menu_id: UUID, labels: list[int], yon: int) -> None:
+    """menu_statistic'i yorumun katkısı kadar `yon` (+1/-1) yönünde, SQL'de atomik kaydırır."""
+    fark = [yon * x for x in _menu_dagilim(labels)]
+    await conn.execute(
+        """
+        UPDATE menu_stats
+           SET menu_statistic = ARRAY(
+                   SELECT GREATEST(COALESCE(menu_statistic[i], 0) + ($2::int[])[i], 0)
+                     FROM generate_series(1, 3) AS i ORDER BY i),
+               updated_at = now()
+         WHERE menu_id = $1
+        """,
+        menu_id, fark,
     )

@@ -310,6 +310,9 @@ async def katil_cekilis(
 
     katildi = await cr.join(pool, cekilis_id, UUID(user.user_id), mesafe)
     if not katildi:
+        # join pencereyi SQL'de de kontrol ediyor: False iki sebepten olabilir.
+        if not await cr.acik_mi(pool, cekilis_id):
+            raise HTTPException(status_code=409, detail="Bu çekilişin katılım penceresi kapandı.")
         raise HTTPException(status_code=409, detail="Bu çekilişe zaten katıldın.")
 
     return {"cekilis_id": cekilis_id, "mesafe_m": round(mesafe, 1), "katildi": True}
@@ -511,11 +514,6 @@ async def cek_cekilis(cekilis_id: UUID):
     if row["durum"] != "katilima_acik":
         raise HTTPException(status_code=409, detail="Çekiliş zaten çekilmiş ya da iptal edilmiş.")
 
-    katilimcilar = await cr.participant_ids(pool, cekilis_id)
-    if not katilimcilar:
-        await cr.mark_cancelled(pool, cekilis_id)
-        return {"durum": "iptal", "kazananlar": []}
-
     seed = await cr.get_seed(pool, cekilis_id)
     if seed is None:
         # Olmaması gereken durum: taahhüt + tohum `create` içinde AYNI transaction'da
@@ -547,15 +545,30 @@ async def cek_cekilis(cekilis_id: UUID):
     def _skor(uid: str) -> str:
         return hmac.new(final_seed, f"{cekilis_id}:{uid}".encode(), hashlib.sha256).hexdigest()
 
-    kazananlar = sorted(katilimcilar, key=_skor)[: row["odul_adet"]]
+    # --- TEK TRANSACTION (güvenlik denetimi 2026-09-25) ---------------------------
+    # Eskiden katılımcı okuma, mark_drawn, set_drand_kullanildi ve create_coupons ayrı
+    # ayrı çalışıyordu. mark_drawn'dan sonra bir hata olursa çekiliş 'cekildi' kalıyor,
+    # kuponlar hiç oluşmuyordu; worker'ın tekrar denemesi 409 alıp kaydı siliyordu →
+    # kazanan var, kupon yok, kurtarma yolu yok. Şimdi ya hepsi yazılır ya hiçbiri;
+    # hata olursa durum 'katilima_acik' kalır ve worker tekrar dener.
+    # drand ağ çağrısı YUKARIDA, transaction'ın dışında: kilit ağ beklerken tutulmaz.
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            kilitli = await cr.kilitle(conn, cekilis_id)
+            if kilitli is None or kilitli["durum"] != "katilima_acik":
+                raise HTTPException(status_code=409, detail="Çekiliş zaten çekilmiş.")
+            # Katılımcılar KİLİT ALTINDA okunur: geç katılım (bkz. cr.join) bu kilidi bekler.
+            katilimcilar = await cr.participant_ids(conn, cekilis_id)
+            if not katilimcilar:
+                await cr.mark_cancelled(conn, cekilis_id)
+                return {"durum": "iptal", "kazananlar": []}
 
-    if not await cr.mark_drawn(pool, cekilis_id, seed.hex()):
-        # Yarış durumu: aynı anda ikinci bir /cek çağrısı geldi, biri kazandı.
-        raise HTTPException(status_code=409, detail="Çekiliş zaten çekilmiş.")
-    await cr.set_drand_kullanildi(pool, cekilis_id, drand_kullanildi)
-
-    gecerli_bitis = datetime.now(timezone.utc) + timedelta(days=row["kupon_gecerlilik_gun"])
-    await cr.create_coupons(pool, cekilis_id, kazananlar, gecerli_bitis)
+            kazananlar = sorted(katilimcilar, key=_skor)[: row["odul_adet"]]
+            if not await cr.mark_drawn(conn, cekilis_id, seed.hex()):
+                raise HTTPException(status_code=409, detail="Çekiliş zaten çekilmiş.")
+            await cr.set_drand_kullanildi(conn, cekilis_id, drand_kullanildi)
+            gecerli_bitis = datetime.now(timezone.utc) + timedelta(days=row["kupon_gecerlilik_gun"])
+            await cr.create_coupons(conn, cekilis_id, kazananlar, gecerli_bitis)
 
     # Sonuç bildirimleri — best-effort: kuponlar zaten oluştu, bildirim gitmese de
     # kupon "Kuponlarım" ekranında görünür (create_campaign deseninin aynısı).

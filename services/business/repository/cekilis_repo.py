@@ -151,17 +151,47 @@ async def get(db: DB, cekilis_id: UUID) -> asyncpg.Record | None:
 async def join(db: DB, cekilis_id: UUID, user_id: UUID, mesafe_m: float) -> bool:
     """Katılım kaydı açar. `PRIMARY KEY (cekilis_id, user_id)` zaten tek katılımı garantiler;
     `ON CONFLICT DO NOTHING` ile bunu 500 yerine sessizce no-op'a çeviriyoruz — router
-    `RETURNING` boş dönerse (False) "zaten katılmışsın" der."""
+    `RETURNING` boş dönerse (False) "zaten katılmışsın" der.
+
+    Pencere kontrolü SQL'de (güvenlik denetimi 2026-09-25): router'daki kontrol önceden
+    okunmuş satıra bakıyordu. Çekim anında gelen bir katılım, çekim katılımcı listesini
+    okuduktan SONRA yazılabiliyor; kişi doğrulama listesinde görünüp hesaplamaya
+    girmemiş oluyordu (kanıt tutarsız). `FOR SHARE`, çekimin `FOR UPDATE` kilidini bekler;
+    çekim bitince durum 'cekildi' olduğu için katılım reddedilir."""
     row = await db.fetchrow(
         """
         INSERT INTO cekilis_katilimlar (cekilis_id, user_id, mesafe_m)
-        VALUES ($1, $2, $3)
+        SELECT $1, $2, $3
+         WHERE EXISTS (
+               SELECT 1 FROM cekilisler
+                WHERE cekilis_id = $1 AND durum = 'katilima_acik' AND katilim_bitis > now()
+                  FOR SHARE)
         ON CONFLICT (cekilis_id, user_id) DO NOTHING
         RETURNING cekilis_id
         """,
         cekilis_id, user_id, mesafe_m,
     )
     return row is not None
+
+
+async def acik_mi(db: DB, cekilis_id: UUID) -> bool:
+    """Katılım hâlâ açık mı — `join` False döndüğünde sebebi ayırmak için
+    (zaten katılmış mı, pencere mi kapandı)."""
+    return bool(await db.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM cekilisler WHERE cekilis_id = $1 "
+        "AND durum = 'katilima_acik' AND katilim_bitis > now())",
+        cekilis_id,
+    ))
+
+
+async def kilitle(db: DB, cekilis_id: UUID) -> "asyncpg.Record | None":
+    """Çekim transaction'ı: çekiliş satırını kilitler (eşzamanlı çekim ve geç katılım
+    bu kilidi bekler)."""
+    return await db.fetchrow(
+        "SELECT durum, odul_adet, kupon_gecerlilik_gun FROM cekilisler "
+        "WHERE cekilis_id = $1 FOR UPDATE",
+        cekilis_id,
+    )
 
 
 async def participant_ids(db: DB, cekilis_id: UUID) -> list[str]:
