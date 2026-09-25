@@ -80,6 +80,42 @@ spec:
 ---
 apiVersion: v1
 kind: Service
+metadata: {name: message, namespace: lezzet}
+spec:
+  selector: {app: message}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: message, namespace: lezzet}
+spec:
+  # DURUM TUTAN servis (acik WebSocket baglantilari) ama PAYLASILAN durum yok:
+  # her replica yalnizca kendi soketlerini bilir, haber Redis Pub/Sub ile dagilir.
+  # Bu yuzden sticky session GEREKMEZ ve replica sayisi serbesttir.
+  replicas: 2
+  selector: {matchLabels: {app: message}}
+  template:
+    metadata: {labels: {app: message}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      # Acik soketlerin duzgunce kapanmasi icin ek sure: kapanis aninda istemciler
+      # yeniden baglanir, mesaj kaybolmaz (kayit zaten veritabaninda).
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: message
+          image: lezzet-message:latest
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          livenessProbe:  {httpGet: {path: /health, port: 8000}, periodSeconds: 20}
+          readinessProbe: {httpGet: {path: /ready,  port: 8000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: "100m", memory: "192Mi"}
+            limits: {memory: "512Mi"}
+---
+apiVersion: v1
+kind: Service
 metadata: {name: business, namespace: lezzet}
 spec:
   selector: {app: business}

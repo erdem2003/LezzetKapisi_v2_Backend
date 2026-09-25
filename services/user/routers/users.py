@@ -46,6 +46,7 @@ from services.user.schemas import (
     IsFavoriteOut,
     UserCreate,
     UserOut,
+    UserSearchOut,
     UserUpdate,
 )
 
@@ -273,6 +274,23 @@ async def reorder_collection(
     sira = [(o.target_type, o.target_id, i) for i, o in enumerate(body.items)]
     if not await col_repo.reorder(get_pool(), collection_id, UUID(user.user_id), sira):
         raise HTTPException(status_code=404, detail="Koleksiyon bulunamadı.")
+
+
+@router.get("/users/search", response_model=list[UserSearchOut])
+async def search_users(
+    q: str = Query(min_length=2, max_length=40, description="Kullanici adi oneki"),
+    limit: int = Query(20, ge=1, le=50),
+    user: CurrentUser = Depends(require_role("user")),
+):
+    """#63 — kullanici adiyla arama (arkadas ekleme ekrani).
+
+    ROTA SIRASI: bu ucun `/users/{user_id}`den ONCE tanimlanmasi zorunlu; aksi halde
+    "search" bir UUID sanilir ve 422 doner (bu depoda tekrar eden hata).
+
+    Yalnizca role=user cagirabilir: isletme hesabinin kullanici dizininde gezmesi
+    icin bir sebep yok."""
+    rows = await ur.search_users(get_pool(), q, UUID(user.user_id), limit)
+    return [dict(r) for r in rows]
 
 
 @router.get("/users/{user_id}", response_model=UserOut)

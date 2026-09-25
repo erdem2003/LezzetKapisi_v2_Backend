@@ -691,6 +691,99 @@ orijinal hâliyle gösteriliyor. Kabul edilen yan etki: "sarı" ile "sari" aynı
 yemek adlarında bu ayrımın anlam değiştirdiği bir örnek yok, OCR gürültüsünü tolere etmek
 daha değerli.
 
+### message_db  *(Faz 8 — arkadaşlık + sohbet)*
+
+> Yeni mikroservis, yeni veritabanı. `user_id` / `business_id` değerleri
+> `auth_db.credentials.id` ile aynıdır; **cross-db FK YOK**, ilişki JWT + uygulama
+> düzeyinde kurulur (users tablosundaki desenin aynısı).
+
+```sql
+-- Arkadaşlık isteği. Kısmi UNIQUE: aynı çift için AYNI ANDA tek 'pending'.
+CREATE TABLE friend_requests (
+    request_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    from_user    UUID NOT NULL,
+    to_user      UUID NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending'
+                     CHECK (status IN ('pending','accepted','rejected','cancelled')),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    responded_at TIMESTAMPTZ,
+    CHECK (from_user <> to_user)
+);
+
+-- Arkadaşlık. Çift DAİMA sıralı (LEAST/GREATEST) → tek satır, tek doğruluk.
+CREATE TABLE friendships (
+    user_low   UUID NOT NULL,
+    user_high  UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_low, user_high),
+    CHECK (user_low < user_high)
+);
+
+-- SESSİZ FİLTRE: arkadaşlıktan çıkarılan kişinin istekleri yazılır ama
+-- alıcının listesinde görünmez. Kullanıcılar arası "engelleme" YOKTUR.
+CREATE TABLE ignored_requesters (
+    owner_id   UUID NOT NULL,
+    ignored_id UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_id, ignored_id),
+    CHECK (owner_id <> ignored_id)
+);
+
+-- İki sohbet türü tek tabloda: 'dm' (iki kullanıcı) ve 'business' (kullanıcı ↔ işletme).
+CREATE TABLE conversations (
+    conversation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind            TEXT NOT NULL CHECK (kind IN ('dm','business')),
+    user_low        UUID NOT NULL,
+    user_high       UUID,                -- dm'de dolu
+    business_id     UUID,                -- business'ta dolu
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_message_at TIMESTAMPTZ NOT NULL DEFAULT now()   -- liste sıralaması (denormalize)
+);
+
+CREATE TABLE messages (
+    message_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id   UUID NOT NULL REFERENCES conversations(conversation_id) ON DELETE CASCADE,
+    sender_id         UUID NOT NULL,
+    sender_role       TEXT NOT NULL CHECK (sender_role IN ('user','business')),
+    kind              TEXT NOT NULL DEFAULT 'text'
+                          CHECK (kind IN ('text','business_card','menu_card')),
+    ref_id            UUID,              -- kart paylaşımında business_id / menu_id
+    body              TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000),
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    sender_anonymized BOOLEAN NOT NULL DEFAULT false   -- KVKK: metin kalır, kimlik gider
+);
+
+CREATE TABLE conversation_reads (          -- okundu imleci + okunmamış sayısı
+    conversation_id UUID NOT NULL REFERENCES conversations(conversation_id) ON DELETE CASCADE,
+    reader_id       UUID NOT NULL,
+    last_read_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (conversation_id, reader_id)
+);
+
+CREATE TABLE business_blocks (             -- engelleme YALNIZ işletme tarafında
+    business_id UUID NOT NULL,
+    user_id     UUID NOT NULL,
+    reason      TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (business_id, user_id)
+);
+
+CREATE TABLE message_reports (             -- admin moderasyon kuyruğu
+    report_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    message_id  UUID NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+    reporter_id UUID NOT NULL,
+    reason      TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending','reviewed','removed')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+> **business_db'ye eklenen tek alan:** `businesses.messaging_enabled BOOLEAN NOT NULL
+> DEFAULT true` — işletme mesajlaşmayı kapatabilsin diye. Ayar profilin parçasıdır,
+> bu yüzden business_db'de; engel (`business_blocks`) ise mesaj akışının kuralıdır,
+> bu yüzden message_db'de.
+
 ### ortak referans (read-only, Redis'te kalıcı cache)
 ```sql
 CREATE TABLE cities (

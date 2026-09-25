@@ -96,6 +96,12 @@ EVENT_PUSH_ADMIN_DUYURU = "push.admin_duyuru"           # admin'den: tüm/user/b
 # #61 — fiyat değişim bildirimi. AYRI stream YOK, aynı gerekçe. Alıcı kümesi: o menü öğesine
 # daha önce yıldız/yorum vermiş kullanıcılar (menu_repo.ilgilenen_kullanicilar).
 EVENT_PUSH_PRICE_CHANGE = "push.price_change"           # ilgilenen kullanıcıya: fiyat belirgin değişti
+# Faz 8 (#63-#64) — mesajlaşma. AYRI stream YOK, aynı gerekçe: STREAM_PUSH + push-worker yeter.
+# Yeni mesaj bildirimi YALNIZCA alıcı o sohbette değilken yayınlanır (message servisi karar verir):
+# ekranda duran kullanıcıya bildirim göndermek gürültüdür.
+EVENT_PUSH_NEW_MESSAGE = "push.new_message"             # alıcıya: yeni mesaj geldi
+EVENT_PUSH_FRIEND_REQUEST = "push.friend_request"       # alıcıya: arkadaşlık isteği geldi
+EVENT_PUSH_FRIEND_ACCEPTED = "push.friend_accepted"     # gönderene: isteğin kabul edildi
 
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.

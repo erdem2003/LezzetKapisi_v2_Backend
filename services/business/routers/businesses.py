@@ -28,7 +28,9 @@ from services.business import saatler
 from services.business.config import settings
 from services.business.db import get_pool
 from shared.auth_dep import CurrentUser, get_current_user, require_role
+from services.business import message_client
 from services.business.repository import businesses_repo as br
+from services.business.repository import social_repo as sr
 from services.business.repository import campaigns_repo as c_repo
 from services.business.repository import qa_repo as qa
 from services.business.schemas import (
@@ -555,6 +557,8 @@ async def update_business(
         "price_level":   patch.get("price_level",   current["price_level"]),
         "opening_hours": patch.get("opening_hours", current["opening_hours"]),
         "amenities":     patch.get("amenities",     list(current["amenities"] or [])),
+        # Faz 8 (#64): mesajlaşma anahtarı. Gönderilmediyse mevcut değer korunur.
+        "messaging_enabled": patch.get("messaging_enabled", current["messaging_enabled"]),
     }
     row = await br.update_business(pool, business_id, **merged)
     await cache.delete(_profile_key(str(business_id)))   # profil değişti → cache'i düşür
@@ -1290,6 +1294,80 @@ async def classify_comment_internal(comment_id: UUID, body: ClassifyRequest):
     """İÇ UÇ — NLP Worker çağırır. Yorumu (labels + classified=true) işaretler ve
     business_stats.labels[8]'e ekler. İdempotent: zaten sınıflandırılmışsa no-op."""
     await br.classify_comment(get_pool(), comment_id, body.labels)
+
+
+# ---------------------------------------------------------------------------
+# #65 — sosyal keşif: "arkadaşlarının puanı" ve arkadaş aktivitesi (Faz 8)
+#
+# Arkadaşlık message_db'de, yıldız business_db'de. CROSS-DB JOIN YOK: message
+# servisinden id LİSTESİ alınır, sorgu burada kendi tablomuzda çalışır.
+# Fail-soft: message erişilemezse liste boş gelir, uç 200 döner ve rozet çizilmez —
+# sosyal süs yüzünden işletme sayfası düşmez.
+# ---------------------------------------------------------------------------
+@router.get("/businesses/{business_id}/friend-stars")
+async def friend_stars(business_id: UUID, user: CurrentUser = Depends(require_role("user"))) -> dict:
+    """Bu işletmeye ARKADAŞLARIN verdiği ortalama (+ son birkaçının oyu).
+
+    Kimlik token'dan: "bana göre arkadaş" başkasının arkadaş listesiyle sorulamaz."""
+    friend_ids = await message_client.arkadas_idleri(UUID(user.user_id))
+    pool = get_pool()
+    ozet = await sr.arkadas_yildizlari(pool, business_id, friend_ids)
+    detay = await sr.arkadas_yildiz_detayi(pool, business_id, friend_ids)
+    return {
+        "business_id": str(business_id),
+        "ortalama": (ozet["ortalama"] if ozet and ozet["adet"] else None),
+        "adet": (ozet["adet"] if ozet else 0),
+        "oylar": [
+            {"user_id": str(r["sender_id"]), "star_value": r["star_value"],
+             "updated_at": r["updated_at"].isoformat()}
+            for r in detay
+        ],
+    }
+
+
+@router.get("/social/friend-activity")
+async def friend_activity(
+    limit: int = Query(30, ge=1, le=100),
+    user: CurrentUser = Depends(require_role("user")),
+) -> list[dict]:
+    """Arkadaşların son puan ve yorumları — tek sıralı akış.
+
+    Kullanıcı ADLARI burada YOK (user_db'de): mobil, dönen user_id'leri
+    `/user-api/internal/users/batch` ile tek istekte isme çevirir."""
+    friend_ids = await message_client.arkadas_idleri(UUID(user.user_id))
+    rows = await sr.arkadas_aktivitesi(get_pool(), friend_ids, limit)
+    return [
+        {"tur": r["tur"], "user_id": str(r["sender_id"]), "business_id": str(r["business_id"]),
+         "business_name": r["business_name"], "profile_photo": r["profile_photo"],
+         "star_value": r["star_value"], "comment": r["comment"],
+         "olay_at": r["olay_at"].isoformat()}
+        for r in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# internal — mesajlaşma ayarı (SERVİSLER-ARASI; gateway dışarı açmaz)
+# ---------------------------------------------------------------------------
+@router.get(
+    "/internal/businesses/{business_id}/messaging",
+    dependencies=[Depends(require_internal_token)],
+)
+async def internal_messaging_setting(business_id: UUID) -> dict:
+    """İÇ UÇ — Message servisi "bu işletmeye yazılabilir mi" diye sorar.
+
+    Ayar business_db'de (profilin parçası), sohbet message_db'de: cross-DB JOIN
+    yerine tek alanlık HTTP sorusu. Message servisi yanıtı kısa süre önbellekler,
+    böylece her mesajda buraya gelinmez.
+
+    İşletme yoksa 404: olmayan bir işletmeye sohbet açılmamalı."""
+    row = await br.get_business_by_id(get_pool(), business_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="İşletme bulunamadı.")
+    return {
+        "business_id": str(business_id),
+        "messaging_enabled": bool(row["messaging_enabled"]),
+        "business_name": row["business_name"],
+    }
 
 
 # ---------------------------------------------------------------------------

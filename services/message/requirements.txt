@@ -1,0 +1,8 @@
+# Message servisine ÖZEL bağımlılıklar (Faz 8: arkadaşlık + sohbet + WebSocket).
+# Ortak paketler (python-jose, python-dotenv) kök requirements.txt'te.
+
+asyncpg==0.30.0            # PostgreSQL bağlantı havuzu + ham SQL (db.py, repository)
+fastapi==0.115.5           # web framework + WebSocket desteği (main.py, routers)
+uvicorn[standard]==0.32.1  # ASGI sunucu; [standard] websockets paketini de getirir
+redis==5.2.1               # queue (Streams: push olayları) + cache/Pub/Sub (WebSocket duyurusu)
+httpx==0.28.1              # business servisinin internal ucundan mesajlaşma ayarını okumak

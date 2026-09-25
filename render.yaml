@@ -130,6 +130,8 @@ services:
         value: https://lezzet-user.onrender.com
       - key: AUTH_SERVICE_URL
         value: https://lezzet-auth.onrender.com
+      - key: MESSAGE_SERVICE_URL
+        value: https://lezzet-message.onrender.com
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN
@@ -194,6 +196,36 @@ services:
       # bu değişken o dosyanın yolunu gösterir. Anahtar repoya GİRMEZ.
       - key: GOOGLE_APPLICATION_CREDENTIALS
         value: /etc/secrets/gcs-key.json
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: lezzet-message
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render
+    dockerContext: .
+    dockerfilePath: services/message/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MESSAGE_DB_URL       # servise OZEL veritabani (database-per-service)
+        sync: false
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: REDIS_QUEUE_URL
+        value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
+      # Pub/Sub cache Redis'inde: duyuru kaybolabilir, gercek kayit PostgreSQL'de.
+      - key: REDIS_CACHE_URL
+        value: redis://red-dape8rqjnfac7385mveg:6379
+      - key: BUSINESS_SERVICE_URL
+        value: https://lezzet-business.onrender.com
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN

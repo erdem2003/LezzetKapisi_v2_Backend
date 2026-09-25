@@ -57,6 +57,7 @@ x-adresler: &adresler
   USER_DB_URL: postgresql://lezzet:lezzet@postgres:5432/user_db
   BUSINESS_DB_URL: postgresql://lezzet:lezzet@postgres:5432/business_db
   MENU_DB_URL: postgresql://lezzet:lezzet@postgres:5432/menu_db
+  MESSAGE_DB_URL: postgresql://lezzet:lezzet@postgres:5432/message_db
   # İki ayrı Redis: ikisi de KENDİ konteynerinde 6379 dinler (host eşlemesi farklıydı).
   REDIS_CACHE_URL: redis://redis-cache:6379/0
   REDIS_QUEUE_URL: redis://redis-queue:6379/0
@@ -75,6 +76,7 @@ x-adresler: &adresler
   CHECKIN_MAX_ACCURACY_M: "${CHECKIN_MAX_ACCURACY_M:-100}"
   TRUST_MIN_VERIFIED: "${TRUST_MIN_VERIFIED:-3}"
   MENU_SERVICE_URL: http://menu:8000
+  MESSAGE_SERVICE_URL: http://message:8000
   MEDIA_SERVICE_URL: http://media:8000
   NLP_SERVICE_URL: http://nlp:8000
   CHATBOT_SERVICE_URL: http://chatbot:8000
@@ -177,6 +179,7 @@ services:
         dbmate --url "postgres://lezzet:lezzet@postgres:5432/user_db?sslmode=disable"     --migrations-dir /db/user/migrations     --no-dump-schema up
         dbmate --url "postgres://lezzet:lezzet@postgres:5432/business_db?sslmode=disable" --migrations-dir /db/business/migrations --no-dump-schema up
         dbmate --url "postgres://lezzet:lezzet@postgres:5432/menu_db?sslmode=disable"     --migrations-dir /db/menu/migrations     --no-dump-schema up
+        dbmate --url "postgres://lezzet:lezzet@postgres:5432/message_db?sslmode=disable"  --migrations-dir /db/message/migrations  --no-dump-schema up
         echo "tum migrationlar uygulandi"
 
   # === Auth Service =========================================================
@@ -225,6 +228,22 @@ services:
     container_name: lezzet-menu
     environment: {<<: *adresler}
     mem_limit: 512m          # en çok okunan servis: asyncpg havuzu + cache istemcisi
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # === Message Service (arkadaslik + sohbet + WebSocket) ====================
+  # DURUM TUTAN tek servis: WebSocket baglantilari surec icinde yasar. Yine de
+  # olceklenebilir --- replica'lar arasinda paylasilan durum YOK, haber Redis
+  # Pub/Sub ile dagilir. Bu yuzden `container_name` VERILMEDI:
+  # `docker compose up --scale message=2` ayni adla iki konteyner acamazdi.
+  message:
+    <<: *servis
+    build: {context: ., dockerfile: services/message/Dockerfile}
+    image: lezzet-message
+    environment: {<<: *adresler}
     depends_on:
       postgres: {condition: service_healthy}
       redis-cache: {condition: service_healthy}

@@ -3,7 +3,7 @@
 > "Şu an neredeyiz, hangi karar neden verildi" dosyası.
 > Sıradaki işler ve madde ayrıntıları burada değil: `RAKIP_ANALIZI.md` (pano) ve `faz0–4.md`.
 >
-> **Son güncelleme:** 2026-09-23
+> **Son güncelleme:** 2026-09-25
 
 ---
 
@@ -18,6 +18,16 @@
 > tamamının güvenilirliği sarsılır, bu proje dokümanla övündüğü için bedeli daha ağır.
 **Mobil:** 84 Kotlin dosyası, Compose + MVVM + Retrofit, Firebase tamamen temizlenmiş.
 İkisi de git altında; `./gradlew compileDebugKotlin` yeşil.
+**Faz 8 (2026-09-25):** message servisi + mobil mesajlaşma (#63–#69) bitti; yerel compose +
+emülatörde iki hesap + işletmeyle uçtan uca denendi. Mesajlaşma testleri **72 yeşil**.
+Kalan: #70 canlı Render adresi ve `--scale message=2` / k6 WebSocket ölçümü.
+
+**Mimari karar (2026-09-25) — mobil WebSocket oturuma bağlı, ekrana değil:** `LezzetApp`
+token akışını dinler; giriş → bağlan, token yenilenince yeni token'la yeniden bağlan, çıkış →
+kapat. Ekran başına soket açmak hem bağlantı sayısını katlardı hem de başka ekrandayken gelen
+"yeni mesaj / istek" olaylarını kaçırırdı. Reddedilen alternatif: ekranların kendi soketini
+açması (ilk taslak böyleydi ve hiç bağlanmadığı test turunda ortaya çıktı).
+
 **Puan:** mimari tasarım **8/10** · teslim edilebilirlik **7/10**
 (git ✅ gateway ✅ compose ✅ k8s manifest ✅ — **gerçek kümede dağıtım hâlâ yok**).
 
@@ -67,6 +77,7 @@
 | **Business Service** | CRUD, yıldız, yorum, PostGIS `nearby`, `/geo/cities` + `/geo/districts`, search / curated, cache |
 | **Menu Service** | CRUD, yıldız, fiyat/performans, yorum, curated |
 | **Media Service** | GCS upload + eski foto silme |
+| **Message Service** *(Faz 8)* | arkadaşlık (istek/kabul/çıkarma + sessiz filtre), dm + işletme sohbeti, WebSocket + Redis Pub/Sub (ConnectionManager), okundu/yazıyor, kart paylaşımı, işletme engelleme, mesaj şikâyeti + admin kuyruğu, KVKK anonimleştirme. Kendi veritabanı: `message_db` |
 | **NLP (BERT)** + **YOLO** | ikisi de `ready=200`, modeller yükleniyor |
 | **6 Worker** | Rating · NLP · Mail · Account · Push (stream tüketiciler) + Çekiliş (ZSET yoklayıcı, istisna) — `XREADGROUP` + `XAUTOCLAIM` + `XACK`, izole consumer group'lar |
 | **A1 — Git** | Backend + mobil versiyon kontrolü altında. Sırlar ve 473 MB model ağırlığı repo dışında. |
@@ -291,6 +302,11 @@ koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) 
 ---
 
 ## 3. Açık kalan kararlar
+
+- ~~**Mesajlaşma ekranları (Faz 8 / #69)** — kullanıcı seçimi bekleniyor~~ **KAPANDI
+  (2026-09-25):** üç ekranda da **B (bilgi yoğun)** seçildi; mesajlaşma anahtarı işletme
+  panelindeki Mesajlar ekranının tepesinde. Compose'a geçirildi ve emülatörde uçtan uca
+  doğrulandı — ayrıntı ve bulunan 9 hata `faz8.md` §#69.
 
 - **Eski chatbot_ro/doğrudan-SQL yorumları temizlenmedi** *(2026-09-16, kapsam dışı bırakıldı)*
   §2.3'teki chatbot mimari düzeltmesi kod ve ana hafıza dosyalarını (backend.md, README.md,

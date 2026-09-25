@@ -45,6 +45,16 @@ class UserOut(BaseModel):
     updated_at: datetime
 
 
+class UserSearchOut(BaseModel):
+    """Arama sonucu — YALNIZCA herkese acik alanlar (Faz 8).
+
+    gender/created_at DONMEZ: arama sonucu tanimadigin kisileri listeler, orada
+    profilin tamamini sermek gereksiz bir ifsa olurdu."""
+    user_id: UUID
+    username: str
+    profile_photo: str | None
+
+
 class FavoriteRequest(BaseModel):
     """#5 — favoriye ekle. target_type: 'business' | 'menu'."""
     target_type: str = Field(pattern="^(business|menu)$")

@@ -43,7 +43,7 @@ def purge(sub_id: str, role: str) -> None:
     bir kullanıcı hesabının işletme profili olmadığı için business ucu 204 döner.
     Rol'e göre dallanmak, ileride rol değişirse sessizce eksik silmeye yol açardı.
 
-    Dört uç PARALEL çağrılır (mimari denetim bulgusu: sıralı hâliyle en kötü durumda
+    Beş uç PARALEL çağrılır (mimari denetim bulgusu: sıralı hâliyle en kötü durumda
     ~4×HTTP_TIMEOUT sürüyordu VE ilk hata sonraki uçların hiç denenmesini engelliyordu).
     Uçlar birbirinden bağımsız ve idempotent olduğu için sıralamanın hiçbir anlamı yok;
     paralelde biri patlasa bile diğer üçü yine de denenir, yalnızca en yavaş uç kadar sürer."""
@@ -52,6 +52,7 @@ def purge(sub_id: str, role: str) -> None:
         f"{settings.business_service_url}/business-api/internal/businesses/{sub_id}",
         f"{settings.menu_service_url}/menu-api/internal/menu/by-owner/{sub_id}",
         f"{settings.media_service_url}/media/internal/objects/{sub_id}",
+        f"{settings.message_service_url}/message-api/internal/accounts/{sub_id}",
     ]
     with ThreadPoolExecutor(max_workers=len(hedefler)) as executor:
         gelecekler = {executor.submit(_sil, url): url for url in hedefler}

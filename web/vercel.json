@@ -32,6 +32,11 @@
       "dest": "https://lezzet-business.onrender.com/$1"
     },
     {
+      "_comment": "WebSocket Vercel rewrite'indan GECMEZ; mobil ws://lezzet-message.onrender.com/message-api/ws adresine DOGRUDAN baglanir. Buradan yalnizca REST gecer.",
+      "src": "^/(message-api/(?!ws$).*)$",
+      "dest": "https://lezzet-message.onrender.com/$1"
+    },
+    {
       "src": "^/(menu-api/.*)$",
       "dest": "https://lezzet-menu.onrender.com/$1"
     },

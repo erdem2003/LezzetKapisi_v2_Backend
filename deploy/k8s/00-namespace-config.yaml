@@ -27,6 +27,7 @@ data:
   USER_SERVICE_URL: "http://user:8000"
   BUSINESS_SERVICE_URL: "http://business:8000"
   MENU_SERVICE_URL: "http://menu:8000"
+  MESSAGE_SERVICE_URL: http://message:8000
   MEDIA_SERVICE_URL: "http://media:8000"
   NLP_SERVICE_URL: "http://nlp:8000"
   CHATBOT_SERVICE_URL: "http://chatbot:8000"

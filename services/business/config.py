@@ -19,6 +19,9 @@ class BusinessConfig(BaseConfig):
     # ters yönü). Menü business_db'de YOK (database-per-service) — cross-DB JOIN yerine
     # internal HTTP.
     menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
+    # Faz 8 (#65) — "arkadaslarinin puani" icin arkadas id listesi.
+    # BAGIMLILIK FAIL-SOFT: message dusse bile isletme sayfasi acilir (bkz. message_client).
+    message_service_url = os.getenv("MESSAGE_SERVICE_URL", "http://localhost:8007")
 
     # #51 — çekiliş doğrulama ekranı kazananları ham UUID olarak listeliyordu; işletme
     # sahibi 64 karakterlik kimliklerden kimin kazandığını anlayamıyordu. Kullanıcı adı

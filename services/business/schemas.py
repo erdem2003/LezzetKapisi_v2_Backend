@@ -103,6 +103,9 @@ class BusinessUpdate(BaseModel):
     price_level: int | None = Field(default=None, ge=1, le=4)
     opening_hours: dict | None = None
     amenities: list[str] | None = Field(default=None, max_length=30)
+    # Faz 8 (#64) — mesajlaşmayı kapatma. Kapalıyken kullanıcı yeni sohbet AÇAMAZ;
+    # var olan sohbetler kaybolmaz, yalnızca yeni mesaj gönderilemez.
+    messaging_enabled: bool | None = None
 
 
 # ---- Yanıtlar --------------------------------------------------------------
@@ -144,6 +147,8 @@ class BusinessOut(BaseModel):
     price_level: int | None = None
     opening_hours: dict | None = None
     amenities: list[str] = []
+    # Faz 8 (#64) — mesajlaşma açık mı? Varsayılan true (eski kayıtlar için de).
+    messaging_enabled: bool = True
     # open_now BACKEND'de hesaplanır (services/business/saatler.py), veritabanında TUTULMAZ.
     # None = işletme saatini hiç girmemiş ("kapalı" DEĞİL — mobil rozeti hiç göstermez).
     open_now: bool | None = None

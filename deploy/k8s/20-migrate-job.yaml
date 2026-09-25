@@ -48,6 +48,7 @@ spec:
               dbmate --url "$USER_DB_URL"     --migrations-dir /migrations/user     --no-dump-schema up
               dbmate --url "$BUSINESS_DB_URL" --migrations-dir /migrations/business --no-dump-schema up
               dbmate --url "$MENU_DB_URL"     --migrations-dir /migrations/menu     --no-dump-schema up
+              dbmate --url "$MESSAGE_DB_URL"  --migrations-dir /migrations/message  --no-dump-schema up
               echo "tum migrationlar uygulandi"
           envFrom:
             - secretRef: {name: lezzet-secret}     # *_DB_URL değerleri burada

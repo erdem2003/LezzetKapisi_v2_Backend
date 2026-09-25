@@ -31,6 +31,7 @@ os.environ["AUTH_DB_URL"] = f"{PG}/auth_test_db"
 os.environ["USER_DB_URL"] = f"{PG}/user_test_db"
 os.environ["BUSINESS_DB_URL"] = f"{PG}/business_test_db"
 os.environ["MENU_DB_URL"] = f"{PG}/menu_test_db"
+os.environ["MESSAGE_DB_URL"] = f"{PG}/message_test_db"
 
 os.environ["JWT_SECRET"] = "test-jwt-secret-sadece-testler-icin"
 os.environ["INTERNAL_TOKEN"] = "test-internal-token"
@@ -122,6 +123,12 @@ SERVICES = {
         "menu_test_db",
         ["menu_comment_votes", "menu_comment_reports", "price_history",
          "menu_comments", "menu_stars", "price_performance", "menu_stats", "menu_items"],
+    ),
+    "message": (
+        "message_test_db",
+        # message_reports ve conversation_reads ONCE: FK'leri messages/conversations'a bakiyor
+        ["message_reports", "conversation_reads", "messages", "conversations",
+         "business_blocks", "ignored_requesters", "friendships", "friend_requests"],
     ),
 }
 
@@ -254,6 +261,23 @@ async def menu_client():
 
     await db.init_pool()
     await _truncate(db.get_pool(), settings.menu_db_url, SERVICES["menu"][1])
+    client = await _client(app)
+    try:
+        yield client
+    finally:
+        await client.aclose()
+        await db.close_pool()
+
+
+@pytest_asyncio.fixture
+async def message_client():
+    """Message servisi (arkadaslik + sohbet). Diger client'larla ayni desen."""
+    from services.message import db
+    from services.message.config import settings
+    from services.message.main import app
+
+    await db.init_pool()
+    await _truncate(db.get_pool(), settings.message_db_url, SERVICES["message"][1])
     client = await _client(app)
     try:
         yield client

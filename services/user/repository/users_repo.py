@@ -70,6 +70,27 @@ async def get_users_by_ids(db: DB, user_ids: list[UUID]) -> list[asyncpg.Record]
     )
 
 
+async def search_users(db: DB, q: str, haric: UUID, limit: int = 20) -> list[asyncpg.Record]:
+    """Kullanici adiyla arama (Faz 8 — arkadas ekleme ekrani).
+
+    `username_lower` uzerinde ONEK aramasi (`q%`): benzersizlik indeksi zaten bu
+    kolonda, onek sorgusu o indeksi KULLANIR. Icerik aramasi (`%q%`) indeksi
+    kullanamaz ve her aramada tam tarama yapardi.
+
+    `haric` = arayan kisi: kendini arama sonucunda gormek anlamsiz (kendine
+    arkadaslik istegi gonderilemiyor zaten, CHECK ile de kapali).
+
+    LIKE ozel karakterleri (% _) kacislanir: "a%" yazan kullanici butun listeyi
+    almasin."""
+    desen = q.lower().replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
+    return await db.fetch(
+        "SELECT user_id, username, profile_photo FROM users "
+        "WHERE username_lower LIKE $1 AND user_id <> $2 "
+        "ORDER BY username_lower LIMIT $3",
+        desen, haric, limit,
+    )
+
+
 async def update_user(
     db: DB,
     user_id: UUID,

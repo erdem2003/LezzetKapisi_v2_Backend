@@ -34,6 +34,9 @@ from shared.event_bus import (
     EVENT_PUSH_NEW_COMMENT,
     EVENT_PUSH_PRICE_CHANGE,
     STREAM_PUSH,
+    EVENT_PUSH_NEW_MESSAGE,
+    EVENT_PUSH_FRIEND_REQUEST,
+    EVENT_PUSH_FRIEND_ACCEPTED,
 )
 from shared.logging_setup import setup_logging
 from workers.push_worker import auth_client, sender
@@ -61,6 +64,18 @@ SABLONLAR = {
     EVENT_PUSH_LABELS_READY: (
         "Yorum analizi hazır",
         "Yeni yorumun etiketleri çıkarıldı.",
+    ),
+    EVENT_PUSH_NEW_MESSAGE: (
+        "Yeni mesaj",
+        "Sana bir mesaj geldi.",
+    ),
+    EVENT_PUSH_FRIEND_REQUEST: (
+        "Arkadaslik istegi",
+        "Yeni bir arkadaslik istegin var.",
+    ),
+    EVENT_PUSH_FRIEND_ACCEPTED: (
+        "Istek kabul edildi",
+        "Arkadaslik istegin kabul edildi.",
     ),
     EVENT_PUSH_CAMPAIGN: (
         "Yeni kampanya",

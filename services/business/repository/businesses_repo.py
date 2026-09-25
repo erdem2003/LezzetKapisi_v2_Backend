@@ -68,7 +68,8 @@ _OPEN_CHECKIN_SQL = """
 _COLS = """
     business_id, business_name, description, city, district, address,
     latitude, longitude, profile_photo, created_at,
-    phone, website, price_level, opening_hours, amenities
+    phone, website, price_level, opening_hours, amenities,
+    messaging_enabled
 """
 
 # --- open_now / price_level filtreleri (SQL parçaları) -----------------------
@@ -123,6 +124,7 @@ async def create_business(
     price_level: int | None = None,
     opening_hours: "str | None" = None,
     amenities: "list[str] | None" = None,
+    messaging_enabled: bool = True,
 ) -> asyncpg.Record | None:
     """Kişiselleştirme: profil satırını + business_stats 1:1 boş satırını oluşturur (tek
     transaction). business_id (=sub) PK olduğu için zaten varsa ON CONFLICT DO NOTHING → None
@@ -210,6 +212,7 @@ async def update_business(
     price_level: int | None = None,
     opening_hours: "str | None" = None,
     amenities: "list[str] | None" = None,
+    messaging_enabled: bool = True,
 ) -> asyncpg.Record | None:
     """SABİT alanların TAMAMINI yazar (çağıran, mevcut satırla birleştirip verir → kısmi PATCH
     etkisi). location ve business_name_lower yeniden türetilir. Oynak sayaçlara DOKUNMAZ."""
@@ -231,13 +234,14 @@ async def update_business(
             website             = $12,
             price_level         = $13,
             opening_hours       = $14::jsonb,
-            amenities           = COALESCE($15::text[], '{{}}')
+            amenities           = COALESCE($15::text[], '{{}}'),
+            messaging_enabled   = $16
         WHERE business_id = $1
         RETURNING {_COLS}
         """,
         business_id, business_name, business_name.lower(), description, city,
         district, address, latitude, longitude, profile_photo,
-        phone, website, price_level, opening_hours, amenities,
+        phone, website, price_level, opening_hours, amenities, messaging_enabled,
     )
 
 
