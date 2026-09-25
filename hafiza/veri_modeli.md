@@ -38,9 +38,36 @@ CREATE TABLE credentials (
     role          TEXT NOT NULL CHECK (role IN ('user','business','admin')),  -- #52: 'admin' 2026-09-17'de eklendi (migration, register API'den asla geçmez)
     email_verified BOOLEAN NOT NULL DEFAULT false,  -- SMTP doğrulama sonrası true
     verified_at   TIMESTAMPTZ,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Faz 9 (#72) — askıya alma. NULL = aktif; gelecekte bir an = o ana kadar; 9999-12-31 = kalıcı.
+    askiya_bitis  TIMESTAMPTZ,
+    askiya_sebebi TEXT,                   -- kullanıcıya gösterilir
+    -- Faz 9 (#74) — KVKK: DÜZ IP YOK, HMAC(IP_HASH_SECRET, ip); 30 gün sonra tembel NULL'lanır
+    kayit_ip_hash TEXT,
+    kayit_ip_at   TIMESTAMPTZ
 );
 -- Not: e-posta doğrulama KODU tabloda tutulmaz; Redis'te TTL ile: verify:{email} = kod (10 dk).
+-- Not (Faz 9): askı bayrağı ayrıca KUYRUK Redis'inde askida:{id} (noeviction) — eldeki access
+-- token da anında 403 alsın diye; kalıcı gerçek bu kolondur.
+
+-- Faz 9 (#71) — denetim kaydı: kim, neyi, ne zaman karara bağladı. Audit worker yazar.
+CREATE TABLE admin_denetim (
+    kayit_id    UUID PRIMARY KEY,         -- olayda üretilir → çift teslimde tek satır
+    admin_id    UUID NOT NULL,
+    islem       TEXT NOT NULL,            -- askiya_alma, yorum_sikayeti_kaldirildi, duyuru, dlq_temizle ...
+    hedef_tur   TEXT NOT NULL,
+    hedef_id    TEXT NOT NULL,
+    ayrinti     JSONB NOT NULL DEFAULT '{}',  -- içerik kararında kullanici_id = içeriğin yazarı
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Faz 9 (#74) — uyarılar anlık hesaplanır; yalnız admin'in kararı saklanır.
+CREATE TABLE admin_uyari_karar (
+    anahtar    TEXT PRIMARY KEY,
+    karar      TEXT NOT NULL CHECK (karar IN ('incelendi','yok_say')),
+    admin_id   UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE refresh_tokens (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),

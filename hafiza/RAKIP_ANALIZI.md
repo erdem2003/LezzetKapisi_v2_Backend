@@ -17,6 +17,7 @@
 | `faz6.md` | **Ürün Zekâsı + Admin Genişletmesi**: #56 · #57 · #58 · #59 |
 | `faz7.md` | **Canlı Sinyal + Bildirim + Sesli Chatbot**: #60 · #61 · #62 |
 | `faz8.md` | **Message Service — arkadaşlık + gerçek zamanlı sohbet**: #63 · #64 · #65 · #66 · #67 · #68 · #69 · #70 |
+| `faz9.md` | **Admin paneli genişletmesi**: #71 · #72 · #73 · #74 · #75 |
 
 > **Birleştirme geçmişi (2026-08-21):** `current_state.md` (durum + kritik yol) ·
 > `KESINLIKLE_EKLENECEKLER.md` (M1–M6 kararı) · `YAPILABILECEKLER.md` (fikir havuzu) ·
@@ -56,7 +57,9 @@ devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-09-25 — Faz 8: #63–#69 tamamlandı (mobil mesajlaşma dahil), #70 kısmen.
+**Son güncelleme:** 2026-09-26 — Faz 9 (admin): #71–#75 tamamlandı — askıya alma, canlı istatistik,
+şüpheli etkinlik uyarıları, sistem sağlığı + denetim kaydı; mobil 4 ekran. Bkz. `faz9.md`.
+Önceki: 2026-09-25 — Faz 8: #63–#69 tamamlandı (mobil mesajlaşma dahil), #70 kısmen.
 Önceki: 2026-09-17 — #41 (Prometheus+Grafana) tamamlandı; #52/#53 tamamlandı;
 #54 kısmen (WebView panel render sorunu, kullanıcıyla kapsam dışına alındı, bkz. faz5.md);
 Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamlandı, bkz. faz7.md.
@@ -299,6 +302,19 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 | **#68** | Sosyal keşif (arkadaş puanı rozeti + aktivite akışı) | 🟡 | ✅ | #63 |
 | **#69** | Mobil ekranlar (Compose) | 🔴 | ✅ | #63–#68 |
 | **#70** | Dağıtım (compose · Render · K8s) + çok replica ölçümü | 🟡 | ✅ | hepsi |
+
+### Faz 9 — Admin paneli genişletmesi → `faz9.md`
+
+> **Neden:** canlıda metrik ekranı boştu (Render'da Prometheus yok) ve admin içerik kaldırabiliyor
+> ama tekrar eden ihlalciyi durduramıyordu. Kullanıcı önerilen dört özelliğin dördünü de seçti.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#71** | Denetim kaydı (`stream:audit` → audit worker) | 🟢 | ✅ | StreamConsumer |
+| **#72** | Kullanıcı yönetimi + askıya alma (anında, üç katman) | 🟡 | ✅ | #71 |
+| **#73** | Canlı istatistik (DB sayıları, 5 dk cache) | 🟡 | ✅ | iç admin uçları |
+| **#74** | Şüpheli etkinlik uyarıları (4 kural, anlık) | 🟡 | ✅ | #72 (IP özeti) |
+| **#75** | Sistem sağlığı + DLQ + mobil 4 ekran | 🟡 | ✅ | `shared/dlq.py` |
 
 > **Ürün kararı — kullanıcılar arası engelleme YOK.** Kullanıcının kendi önerisi:
 > engelleme yerine arkadaşlıktan çıkarma. Açık kapıyı (çıkarılan kişinin istek

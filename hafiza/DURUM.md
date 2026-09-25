@@ -18,6 +18,15 @@
 > tamamının güvenilirliği sarsılır, bu proje dokümanla övündüğü için bedeli daha ağır.
 **Mobil:** 84 Kotlin dosyası, Compose + MVVM + Retrofit, Firebase tamamen temizlenmiş.
 İkisi de git altında; `./gradlew compileDebugKotlin` yeşil.
+**Faz 9 (2026-09-26):** admin paneli genişletmesi (#71–#75) bitti — askıya alma (üç katman,
+anında), canlı istatistik (Prometheus'suz), 4 kurallı şüpheli etkinlik uyarıları, sistem sağlığı +
+DLQ + denetim kaydı (event-driven, audit worker). Mobil 4 ekran seçilen Figma'ya göre. Bkz. `faz9.md`.
+
+**Mimari karar (2026-09-26) — askı bayrağı kuyruk Redis'inde:** cache Redis `allkeys-lru`
+güvenlik durumunu sessizce tahliye edebilirdi; kuyruk `noeviction`. Redis düşükse fail-open
+(refresh zaten reddedilir, en geç 15 dk). Reddedilen alternatif: yalnız refresh silmek
+(eldeki access token 15 dk daha çalışırdı).
+
 **Faz 8 (2026-09-25):** message servisi + mobil mesajlaşma (#63–#69) bitti; yerel compose +
 emülatörde iki hesap + işletmeyle uçtan uca denendi. Mesajlaşma testleri **72 yeşil**.
 Kalan: #70 canlı Render adresi ve `--scale message=2` / k6 WebSocket ölçümü.
