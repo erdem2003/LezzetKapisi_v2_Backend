@@ -22,6 +22,12 @@ class RegisterRequest(BaseModel):
 class VerifyRequest(BaseModel):
     email: EmailStr
     code: str = Field(pattern=r"^\d{6}$")                # tam 6 rakam
+    # GÜVENLİK (2026-09-25): doğrulama ŞİFREYİ DE ister. Neden: doğrulanmamış bir hesaba
+    # yeniden kayıt şifreyi ezebiliyor (squatting'e karşı bilinçli). Şifre sorulmasaydı
+    # saldırgan kurbanın doğrulanmamış hesabına kendi şifresiyle yeniden kayıt olur, kurban
+    # e-postasına gelen kodu girer ve hesabı saldırganın şifresiyle doğrulamış olurdu.
+    # Şifre istenince kodu elinde tutan kişi, doğrulanan hesabın şifresini de bilmek zorunda.
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ResendRequest(BaseModel):

@@ -17,10 +17,11 @@ import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from shared import event_bus
+from shared import ratelimit
 from shared.internal_auth import require_internal_token
 from shared.auth_dep import CurrentUser, get_current_user
 from shared.jwt_utils import create_access_token, create_refresh_token, decode_refresh_token
@@ -69,6 +70,45 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# ---------------------------------------------------------------------------
+# Hız sınırı (güvenlik denetimi 2026-09-25)
+# ---------------------------------------------------------------------------
+# NEDEN UYGULAMADA: /auth/ için nginx'te 1 r/s sınırı var ama CANLIDA nginx yok —
+# Vercel doğrudan Render'a yönlendiriyor. Sınır yalnız gateway'de kalınca canlıda
+# şifre denemesi, kod kaba kuvveti ve e-posta bombası sınırsızdı.
+# İki anahtar birlikte: E-POSTA (tek hesaba yönelik saldırı) + IP (çok hesaba tarama).
+# Sayaç cache Redis'inde; Redis yoksa fail-open (ratelimit modülünün kararı).
+SINIRLAR = {
+    # kapsam: (limit, pencere_sn)
+    "login_eposta": (10, 900),
+    "login_ip": (30, 900),
+    "register_eposta": (3, 3600),
+    "register_ip": (10, 3600),
+    "verify_eposta": (10, 3600),
+    "resend_eposta": (5, 3600),
+}
+
+
+def _istemci_ip(request: Request) -> str:
+    """Vercel/Render arkasında gerçek istemci X-Forwarded-For'un İLK değeridir."""
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "bilinmiyor"
+
+
+async def _sinirla(kapsam: str, anahtar: str) -> None:
+    limit, pencere = SINIRLAR[kapsam]
+    izin, _ = await ratelimit.hit(f"auth_{kapsam}", anahtar.lower(), limit, pencere)
+    if not izin:
+        log.warning("Auth hiz siniri asildi: %s", kapsam)
+        raise HTTPException(
+            status_code=429,
+            detail="Çok fazla deneme. Bir süre sonra tekrar dene.",
+            headers={"Retry-After": str(pencere)},
+        )
+
+
 async def _kuyruga_dogrulama_maili(email: str, code: str) -> None:
     """Doğrulama kodu mailini kuyruğa bırakır (Mail Worker gönderir).
 
@@ -102,13 +142,16 @@ async def _kuyruga_dogrulama_maili(email: str, code: str) -> None:
 # register
 # ---------------------------------------------------------------------------
 @router.post("/register", status_code=201, response_model=MessageResponse)
-async def register(body: RegisterRequest):
+async def register(body: RegisterRequest, request: Request):
     """Kayıt: kimlik oluştur (veya doğrulanmamışın üstüne yaz) + kod üret + maili kuyruğa bırak.
 
     Transaction YALNIZCA DB işini kapsar; mail kuyruğa commit'ten SONRA bırakılır
     (bkz. _kuyruga_dogrulama_maili). E-posta zaten DOĞRULANMIŞ bir hesaba aitse
     409 döner (squatting koruması).
     """
+    await _sinirla("register_ip", _istemci_ip(request))
+    await _sinirla("register_eposta", body.email)
+
     code = generate_activation_code()
     code_hash = hash_token(code)
     password_hash = await asyncio.to_thread(hash_password, body.password)  # bcrypt bloklayıcı
@@ -123,7 +166,13 @@ async def register(body: RegisterRequest):
             if credential_id is None:
                 raise HTTPException(status_code=409, detail="Bu e-posta zaten kayıtlı.")
 
-            await ev.create_verification(conn, credential_id, code_hash, expires_at)
+            gonderim = await ev.create_verification(conn, credential_id, code_hash, expires_at)
+            if gonderim > MAX_RESEND:
+                # Yeniden kayıt bir yeniden gönderimdir; sınır aşılınca kod yazılmaz
+                # (raise transaction'ı geri alır) ve mail gitmez.
+                raise HTTPException(
+                    status_code=429, detail="Çok fazla kod istendi. Bir süre sonra tekrar dene."
+                )
     # ← commit oldu, DB bağlantısı serbest. Mail artık kimseyi bekletmiyor.
 
     await _kuyruga_dogrulama_maili(body.email, code)
@@ -136,17 +185,24 @@ async def register(body: RegisterRequest):
 # ---------------------------------------------------------------------------
 @router.post("/verify", response_model=MessageResponse)
 async def verify(body: VerifyRequest):
-    """Aktivasyon kodunu doğrular.
+    """Aktivasyon kodunu (ve şifreyi) doğrular.
 
     - Doğru kod  → email_verified=true, doğrulama satırı silinir.
     - Yanlış kod → attempts+1; MAX_ATTEMPTS'e ulaşınca yeni kod üretilip mail atılır.
     - Süre dolmuş → yeni kod istenmeli.
     Not: 'yanlış kod' durumunda hata FIRLATILMAZ; yoksa attempts artışı geri alınır.
     """
+    await _sinirla("verify_eposta", body.email)
     new_code_sent = None          # 3. yanlıştan sonra yeni kod üretildiyse dolar
     result: tuple[int, str] | None = None
 
     pool = get_pool()
+    # Şifre kontrolü transaction'ın DIŞINDA (bcrypt ~250 ms; bağlantıyı tutmasın).
+    # Hesap yoksa da dummy hash'e karşı çalışır — zamanlama yan kanalı olmasın (login ile aynı).
+    on_kayit = await cr.get_credential_by_email(pool, body.email)
+    kontrol_hash = on_kayit["password_hash"] if on_kayit is not None else _DUMMY_HASH
+    sifre_ok = await asyncio.to_thread(verify_password, body.password, kontrol_hash)
+
     async with pool.acquire() as conn:
         async with conn.transaction():
             cred = await cr.get_credential_by_email(conn, body.email)
@@ -160,7 +216,10 @@ async def verify(body: VerifyRequest):
                     result = (400, "Aktif doğrulama kodu yok. Yeni kod iste.")
                 elif v["expires_at"] <= _now():
                     result = (400, "Kodun süresi doldu. Yeni kod iste.")
-                elif hash_token(body.code) == v["code_hash"]:
+                elif (sifre_ok and cred["password_hash"] == kontrol_hash
+                      and hash_token(body.code) == v["code_hash"]):
+                    # Şifre de doğru olmalı (bkz. VerifyRequest). Hash karşılaştırması: iki
+                    # okuma arasında yeniden kayıt şifreyi değiştirdiyse doğrulama geçmez.
                     await cr.set_email_verified(conn, cred["id"])
                     await ev.delete_verification(conn, cred["id"])
                     result = (200, "E-posta doğrulandı. Artık giriş yapabilirsin.")
@@ -185,7 +244,9 @@ async def verify(body: VerifyRequest):
                             result = (400, f"{MAX_ATTEMPTS} kez yanlış girildi. E-postana YENİ kod gönderildi.")
                     else:
                         kalan = MAX_ATTEMPTS - attempts
-                        result = (400, f"Kod yanlış. {kalan} deneme hakkın kaldı.")
+                        # Kod mu şifre mi yanlış, SÖYLENMEZ: söylenseydi saldırgan ikisini
+                        # ayrı ayrı deneyebilirdi.
+                        result = (400, f"Kod veya şifre yanlış. {kalan} deneme hakkın kaldı.")
     # ← commit oldu
 
     # 3 yanlış denemeden sonra yeni kod üretildiyse maili şimdi kuyruğa bırak.
@@ -204,6 +265,7 @@ async def verify(body: VerifyRequest):
 @router.post("/resend", response_model=MessageResponse)
 async def resend(body: ResendRequest):
     """Yeni doğrulama kodu üretip gönderir (süre dolduysa veya kullanıcı isterse)."""
+    await _sinirla("resend_eposta", body.email)
     new_code = generate_activation_code()
     expires_at = _now() + timedelta(minutes=CODE_TTL_MIN)
     result: tuple[int, str] | None = None
@@ -243,8 +305,10 @@ async def resend(body: ResendRequest):
 # login
 # ---------------------------------------------------------------------------
 @router.post("/login", response_model=TokenResponse)
-async def login(body: LoginRequest):
+async def login(body: LoginRequest, request: Request):
     """Şifre doğru + e-posta doğrulanmışsa access + refresh token verir."""
+    await _sinirla("login_ip", _istemci_ip(request))
+    await _sinirla("login_eposta", body.email)
     pool = get_pool()
     cred = await cr.get_credential_by_email(pool, body.email)
 
@@ -325,12 +389,24 @@ async def refresh(body: RefreshRequest):
     # 5) ROTASYON — tek transaction: ya ikisi de olur ya hiçbiri.
     #    Ayrı ayrı olsaydı araya düşen bir hata ya kullanıcıyı token'sız bırakır
     #    (eski iptal, yeni yok) ya da iki geçerli token üretirdi.
+    yaris = False
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await rt.mark_rotated(conn, gelen_hash)
-            await rt.create_refresh_token(
-                conn, cred["id"], hash_token(yeni_refresh), yeni_expires
-            )
+            if await rt.mark_rotated(conn, gelen_hash):
+                await rt.create_refresh_token(
+                    conn, cred["id"], hash_token(yeni_refresh), yeni_expires
+                )
+            else:
+                # Aynı token'ı başka bir istek bizden önce çevirdi: ikinci kullanım.
+                yaris = True
+    if yaris:
+        await rt.delete_all_for_subject(pool, row["subject_id"])
+        log.warning("Refresh token eszamanli yeniden kullanildi — tum oturumlar iptal: subject=%s",
+                    row["subject_id"])
+        raise HTTPException(
+            status_code=401,
+            detail="Oturum güvenliği nedeniyle tüm oturumlar kapatıldı. Lütfen tekrar giriş yap.",
+        )
 
     access = create_access_token(str(cred["id"]), cred["role"], settings)
     return TokenResponse(access_token=access, refresh_token=yeni_refresh)

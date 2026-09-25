@@ -16,7 +16,7 @@ async def kayit_ol_ve_giris_yap(client, sent_mails, email: str) -> dict:
         "/auth/register", json={"email": email, "password": PASSWORD, "role": "user"}
     )
     code = sent_mails[-1][1]
-    await client.post("/auth/verify", json={"email": email, "code": code})
+    await client.post("/auth/verify", json={"email": email, "code": code, "password": PASSWORD})
     resp = await client.post("/auth/login", json={"email": email, "password": PASSWORD})
     return resp.json()
 

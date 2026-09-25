@@ -146,10 +146,12 @@ def test_dlq_kaydi_orijinal_isi_ve_hatayi_tasir(r, stream):
 
     _msg_id, kayit = r.xrange(dlq_name(stream))[0]
 
-    # orijinal iş aynen duruyor → düzeltip yeniden işlenebilir
+    # orijinal iş duruyor → düzeltip yeniden işlenebilir
     assert kayit["type"] == "mail.verification"
     assert kayit["email"] == "yok@ornek.com"
-    assert kayit["code"] == "123456"
+    # ...AMA sırlar hariç (güvenlik denetimi 2026-09-25): DLQ ve ERROR logu okuyabilen biri
+    # doğrulama koduyla hesap doğrulayabiliyordu. Kod 10 dk'da geçersiz; yeniden oynatmak anlamsız.
+    assert kayit["code"] == "***"
 
     # teşhis alanları
     assert kayit["dlq_stream"] == stream

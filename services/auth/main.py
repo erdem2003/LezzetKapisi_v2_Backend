@@ -17,7 +17,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from shared.logging_setup import install_request_id, setup_logging
 from shared.embedded_workers import gomulu_workerlari_baslat
-from shared import event_bus
+from shared import cache, event_bus
 
 from services.auth import db
 from services.auth.config import settings
@@ -34,11 +34,14 @@ async def lifespan(app: FastAPI):
     # Mail Worker gönderir. Bağlantı TEMBEL açılır (init_queue ping atmaz) → kuyruk
     # o an erişilemezse bile servis ayağa kalkar.
     await event_bus.init_queue(settings.redis_queue_url)
+    # Hız sınırı sayaçları (login/register/verify) cache Redis'inde tutulur.
+    await cache.init_cache(settings.redis_cache_url)
     # Ucretsiz bulut planinda worker tipi yok: GOMULU_WORKERLAR verilirse mail
     # worker'i bu surecin icinde thread olarak doner (bkz. shared/embedded_workers).
     gomulu_workerlari_baslat(os.getenv("GOMULU_WORKERLAR"))
     yield
     # --- kapanış: açık bağlantıları düzgünce bırak ---
+    await cache.close_cache()
     await event_bus.close_queue()
     await db.close_pool()
 

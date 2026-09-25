@@ -51,17 +51,21 @@ async def get_by_hash(db: DB, token_hash: str) -> asyncpg.Record | None:
     )
 
 
-async def mark_rotated(db: DB, token_hash: str) -> None:
+async def mark_rotated(db: DB, token_hash: str) -> bool:
     """Token'ı 'harcandı' olarak işaretler (yalnızca rotasyon kullanır).
 
     Satır SİLİNMEZ: yeniden kullanım tespiti bu satırın varlığına dayanıyor.
     Silseydik çalınan token ikinci kez geldiğinde "bilinmeyen token" görünür,
     hırsızlık sinyali kaybolurdu.
     """
-    await db.execute(
-        "UPDATE refresh_tokens SET revoked = true WHERE token_hash = $1",
+    # KOŞULLU (2026-09-25): iki istek aynı token'la aynı anda gelirse ikisi de okumada
+    # revoked=false görüyordu ve İKİ geçerli zincir doğuyordu (çalıntı tespiti atlanıyordu).
+    # Şimdi yalnız BİRİ satırı çevirir; diğerine False döner ve yeniden kullanım sayılır.
+    return await db.fetchval(
+        "UPDATE refresh_tokens SET revoked = true WHERE token_hash = $1 AND revoked = false "
+        "RETURNING true",
         token_hash,
-    )
+    ) is True
 
 
 async def delete_refresh_token(db: DB, token_hash: str) -> None:

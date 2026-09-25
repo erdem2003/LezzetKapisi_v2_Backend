@@ -12,13 +12,17 @@ import asyncpg
 DB = asyncpg.Pool | asyncpg.Connection
 
 
-async def create_verification(db: DB, credential_id: UUID, code_hash: str, expires_at: datetime) -> None:
-    """Kayıt sırasında doğrulama satırı oluşturur.
+async def create_verification(db: DB, credential_id: UUID, code_hash: str, expires_at: datetime) -> int:
+    """Kayıt sırasında doğrulama satırı oluşturur; güncel `resend_count`'u döner.
 
-    Kişinin zaten satırı varsa (tekrar kayıt denemesi) üstüne yazar ve sayaçları
-    sıfırlar — UNIQUE(credential_id) sayesinde ON CONFLICT ile.
+    Kişinin zaten satırı varsa (tekrar kayıt) yeni kod yazılır ve bu bir YENİDEN
+    GÖNDERİM sayılır (resend_count + 1). Eskiden sayaçlar sıfırlanıyordu: "kayıt →
+    3 yanlış deneme → yeniden kayıt" döngüsü MAX_RESEND ve MAX_ATTEMPTS sınırlarını
+    sonsuza dek aşmaya, kodu kaba kuvvetle bulmaya ve kurbana sınırsız mail atmaya
+    izin veriyordu (güvenlik denetimi 2026-09-25). Sayaç 1 saatlik pencerede tutulur:
+    pencere dolunca sıfırlanır, gerçek kullanıcı kalıcı olarak kilitlenmez.
     """
-    await db.execute(
+    return await db.fetchval(
         """
         INSERT INTO email_verifications (credential_id, code_hash, expires_at)
         VALUES ($1, $2, $3)
@@ -26,8 +30,11 @@ async def create_verification(db: DB, credential_id: UUID, code_hash: str, expir
         SET code_hash    = EXCLUDED.code_hash,
             expires_at   = EXCLUDED.expires_at,
             attempts     = 0,
-            resend_count = 0,
-            created_at   = now()
+            resend_count = CASE WHEN email_verifications.created_at < now() - interval '1 hour'
+                                THEN 0 ELSE email_verifications.resend_count + 1 END,
+            created_at   = CASE WHEN email_verifications.created_at < now() - interval '1 hour'
+                                THEN now() ELSE email_verifications.created_at END
+        RETURNING resend_count
         """,
         credential_id, code_hash, expires_at,
     )

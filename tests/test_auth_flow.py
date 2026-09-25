@@ -19,7 +19,7 @@ async def verify_and_login(client, sent_mails, email: str) -> dict:
     """register → verify → login. Dönen token sözlüğünü verir (yardımcı)."""
     await register(client, email)
     code = sent_mails[-1][1]
-    await client.post("/auth/verify", json={"email": email, "code": code})
+    await client.post("/auth/verify", json={"email": email, "code": code, "password": PASSWORD})
     resp = await client.post("/auth/login", json={"email": email, "password": PASSWORD})
     return resp.json()
 
@@ -54,7 +54,7 @@ async def test_yanlis_kod_deneme_hakkini_azaltir(auth_client, sent_mails):
     await register(auth_client, "yanliskod@ornek.com")
 
     resp = await auth_client.post(
-        "/auth/verify", json={"email": "yanliskod@ornek.com", "code": "000000"}
+        "/auth/verify", json={"email": "yanliskod@ornek.com", "code": "000000", "password": PASSWORD}
     )
     assert resp.status_code == 400
     assert "deneme" in resp.json()["detail"].lower()
@@ -71,12 +71,12 @@ async def test_uc_yanlis_denemede_400_doner_ve_yeni_kod_gelir(auth_client, sent_
 
     for _ in range(MAX_ATTEMPTS - 1):
         ara = await auth_client.post(
-            "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000"}
+            "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000", "password": PASSWORD}
         )
         assert ara.status_code == 400
 
     ucuncu = await auth_client.post(
-        "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000"}
+        "/auth/verify", json={"email": "ucyanlis@ornek.com", "code": "000000", "password": PASSWORD}
     )
 
     assert ucuncu.status_code == 400                  # 200 DEĞİL — doğrulanmadı
@@ -91,15 +91,15 @@ async def test_uc_yanlis_sonrasi_yeni_kod_calisir_eski_calismaz(auth_client, sen
 
     for _ in range(MAX_ATTEMPTS):
         await auth_client.post(
-            "/auth/verify", json={"email": "eskikod@ornek.com", "code": "000000"}
+            "/auth/verify", json={"email": "eskikod@ornek.com", "code": "000000", "password": PASSWORD}
         )
     yeni_kod = sent_mails[-1][1]
 
     eski = await auth_client.post(
-        "/auth/verify", json={"email": "eskikod@ornek.com", "code": eski_kod}
+        "/auth/verify", json={"email": "eskikod@ornek.com", "code": eski_kod, "password": PASSWORD}
     )
     yeni = await auth_client.post(
-        "/auth/verify", json={"email": "eskikod@ornek.com", "code": yeni_kod}
+        "/auth/verify", json={"email": "eskikod@ornek.com", "code": yeni_kod, "password": PASSWORD}
     )
 
     assert eski.status_code == 400        # eski kod artık geçmez
@@ -118,7 +118,7 @@ async def test_kod_tek_kullanimlik(auth_client, sent_mails):
     """Doğrulama başarılı olunca kod silinir; aynı kod ikinci kez geçmez."""
     await register(auth_client, "tekkullanim@ornek.com")
     kod = sent_mails[-1][1]
-    body = {"email": "tekkullanim@ornek.com", "code": kod}
+    body = {"email": "tekkullanim@ornek.com", "code": kod, "password": PASSWORD}
 
     ilk = await auth_client.post("/auth/verify", json=body)
     ikinci = await auth_client.post("/auth/verify", json=body)
@@ -199,7 +199,7 @@ async def test_resend_ile_gelen_yeni_kod_gecerli(auth_client, sent_mails):
     yeni_kod = sent_mails[-1][1]
 
     resp = await auth_client.post(
-        "/auth/verify", json={"email": "yenikod@ornek.com", "code": yeni_kod}
+        "/auth/verify", json={"email": "yenikod@ornek.com", "code": yeni_kod, "password": PASSWORD}
     )
     assert resp.status_code == 200
 

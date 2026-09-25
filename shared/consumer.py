@@ -44,6 +44,15 @@ BATCH = 10                # tek turda alınacak en fazla mesaj
 MAX_DENEME = 5            # bu kadar başarısız denemeden sonra iş DLQ'ya taşınır
 
 
+
+GIZLI_ANAHTARLAR = ("code", "password", "token", "secret")
+
+
+def maskele(alanlar: dict) -> dict:
+    """Log/DLQ için kopya: anahtarında sır geçen değerler '***'."""
+    return {k: ("***" if any(g in str(k).lower() for g in GIZLI_ANAHTARLAR) else v)
+            for k, v in alanlar.items()}
+
 class StreamConsumer:
     """Bir consumer group ile bir veya birkaç stream'i tüketir.
 
@@ -134,7 +143,10 @@ class StreamConsumer:
 
         Orijinal alanlar aynen taşınır; üstüne teşhis için dlq_* alanları eklenir.
         """
-        kayit = dict(fields)
+        # Doğrulama kodu gibi sırlar DLQ'ya ve ERROR loguna DÜZ METİN yazılmaz (güvenlik
+        # denetimi 2026-09-25): log/DLQ okuyabilen biri kodla hesap doğrulayabiliyordu.
+        # Kod 10 dk'da zaten geçersiz; DLQ'dan yeniden oynatmanın anlamı yok.
+        kayit = maskele(fields)
         kayit["dlq_stream"] = stream
         kayit["dlq_msg_id"] = msg_id
         kayit["dlq_group"] = self.group
@@ -155,7 +167,7 @@ class StreamConsumer:
         # Bu satır C3'ün asıl amacı: kalıcı hata SESSİZ kalmasın.
         self.log.error(
             "DLQ'YA TASINDI (%d deneme basarisiz) %s -> %s id=%s hata=%s alanlar=%s",
-            sayac, stream, hedef, msg_id, kayit["dlq_hata"], fields,
+            sayac, stream, hedef, msg_id, kayit["dlq_hata"], maskele(fields),
         )
 
     # -- işleme -------------------------------------------------------------
