@@ -28,7 +28,7 @@ from pathlib import Path
 import asyncpg
 
 KOK = Path(__file__).resolve().parent.parent
-SERVISLER = ("auth", "user", "business", "menu")
+SERVISLER = ("auth", "user", "business", "menu", "message")
 
 
 def _up_bolumu(metin: str) -> str:
