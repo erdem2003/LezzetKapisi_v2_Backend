@@ -10,7 +10,7 @@
 > şikâyeti. Kullanıcı engelleme konusunda kendi kuralını koydu (aşağıda).
 >
 > **Devir:** `backend-mikroservis` (F1–F7, F9) + mobil (F8, ayrı depo).
-> **Durum:** **#63–#69 ✅ · #70 🟠 (canlı Render + çok replica ölçümü kaldı)**
+> **Durum:** **#63–#69 ✅ · #70 🟠 (canlıda çalışıyor; çok replica / yük ölçümü kaldı)**
 > **Son güncelleme:** 2026-09-25
 
 ---
@@ -252,11 +252,14 @@ Pub/Sub teslimi ve k6 ile 200 eşzamanlı WebSocket bağlantısında p95 gecikme
 push'TAN ÖNCE (yeni business kodu sütunu okuyor). Blueprint `lezzet-message`'ı
 (`srv-dar8go60tbcc739e66t0`) oluşturdu; sırlar girilince ayağa kalktı. Render adresinden
 doğrudan uçtan uca geçti: arama · istek/kabul · DM · `wss://` üzerinden anlık `message.new`.
-**Kalan:** (1) Vercel `render` dalının son iki commit'ini dağıtmadı → `/message-api/*` kapıda
-404 (ilk push'taki `(?!ws$)` ileri bakışı Vercel'de derlemeyi düşürmüş olabilir; kaldırıldı,
-yine de yeni dağıtım görünmüyor — panodan elle "Redeploy" gerekiyor). (2) FCM servis hesabı
-lezzet-business'a Secret File olarak yüklenmedi → canlıda push "kuru mod". (3) `--scale
-message=2` ve k6 WebSocket ölçümü.
+**Vercel (çözüldü):** bugünkü dağıtımlar "Build Failed" idi — `vercel.json` şema doğrulaması
+`routes[7]` içindeki `_comment` alanını reddediyordu (ileri bakış değil). Alan kaldırıldı,
+`/message-api/*` kapıda 401 (rota canlı). **FCM (çözüldü):** servis hesabı lezzet-business'a
+Secret File (`fcm.json`) olarak yüklendi, yol `render.yaml`'da.
+**Canlıda uçtan uca doğrulandı (Vercel APK + emülatör):** demo hesap mert ile giriş → jeton
+kaydı · elif'in mesajı uygulama arka plandayken "elif_gezgin / Canlı push testi: akşam 8?"
+bildirimi olarak geldi → dokununca sohbet açıldı · uygulamadan canlıya mesaj gönderildi.
+**Kalan:** `--scale message=2` ve k6 WebSocket ölçümü.
 
 ## Ortak notlar
 
