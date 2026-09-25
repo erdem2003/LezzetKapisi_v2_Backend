@@ -332,6 +332,15 @@ services:
     depends_on:
       redis-queue: {condition: service_healthy}
 
+  # Faz 9 — Audit Worker: admin kararlarını (stream:audit) auth_db.admin_denetim'e yazdırır.
+  audit-worker:
+    <<: *servis
+    build: {context: ., dockerfile: workers/audit_worker/Dockerfile}
+    image: lezzet-audit-worker
+    environment: {<<: *adresler}
+    depends_on:
+      redis-queue: {condition: service_healthy}
+
   # #13 — Push Worker. FCM kimlik bilgisi YOKSA "kuru mod"da çalışır: bildirimi
   # gönderir gibi yapıp loglar. Böylece akış (event → worker → jeton → gönderim)
   # Firebase projesi açılmadan da uçtan uca denenebilir.

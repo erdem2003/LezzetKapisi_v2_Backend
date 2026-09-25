@@ -102,7 +102,8 @@ SERVICES = {
     "auth": (
         "auth_test_db",
         # device_tokens credentials'tan ONCE: FK ona bakiyor
-        ["device_tokens", "email_verifications", "refresh_tokens", "credentials"],
+        ["device_tokens", "email_verifications", "refresh_tokens", "credentials",
+         "admin_denetim", "admin_uyari_karar"],
     ),
     "user": (
         "user_test_db",

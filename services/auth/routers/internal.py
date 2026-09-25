@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from shared.internal_auth import require_internal_token
 
 from services.auth.db import get_pool
+from services.auth.repository import admin_repo
 from services.auth.repository import credentials_repo as cr
 from services.auth.schemas import InternalCredentialResponse
 
@@ -38,3 +39,21 @@ async def get_credential(credential_id: UUID):
     return InternalCredentialResponse(
         id=str(cred["id"]), email=cred["email"], role=cred["role"]
     )
+
+
+# ---------------------------------------------------------------------------
+# Faz 9 — denetim kaydı. YALNIZ audit worker çağırır (stream:audit → buraya).
+# ---------------------------------------------------------------------------
+@router.post("/denetim", status_code=204)
+async def denetim_yaz(body: dict) -> None:
+    """Worker'ın taşıdığı karar. `ayrinti` stream'de JSON metni olarak gelir."""
+    import json
+    try:
+        ayrinti = json.loads(body.get("ayrinti") or "{}")
+        await admin_repo.denetim_ekle(
+            get_pool(), UUID(body["kayit_id"]), UUID(body["admin_id"]), body["islem"],
+            body["hedef_tur"], body["hedef_id"], ayrinti,
+        )
+    except (KeyError, ValueError) as e:
+        # Bozuk iş: 422 → worker kalıcı sayar, tekrar denemez.
+        raise HTTPException(status_code=422, detail=f"Eksik/bozuk denetim kaydı: {e}")

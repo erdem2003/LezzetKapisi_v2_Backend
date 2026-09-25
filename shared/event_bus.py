@@ -103,6 +103,11 @@ EVENT_PUSH_NEW_MESSAGE = "push.new_message"             # alıcıya: yeni mesaj 
 EVENT_PUSH_FRIEND_REQUEST = "push.friend_request"       # alıcıya: arkadaşlık isteği geldi
 EVENT_PUSH_FRIEND_ACCEPTED = "push.friend_accepted"     # gönderene: isteğin kabul edildi
 
+# Faz 9 (admin paneli) — denetim kaydı. Admin kararı veren HER servis buraya iş bırakır;
+# auth'taki audit worker'ı auth_db.admin_denetim'e yazdırır (tek yazma noktası, cross-DB yok).
+STREAM_AUDIT = "stream:audit"
+EVENT_ADMIN_KARAR = "admin.karar"
+
 # Stream başına YAKLAŞIK üst sınır — sınırsız büyümeyi önler.
 # XADD her eklemede stream'i budar: sınırı aşınca EN ESKİ mesajlar atılır.
 # Not: worker'lar tüketimi yetiştirdiği sürece budanan mesajlar zaten işlenmiş olur.
@@ -185,3 +190,62 @@ async def publish(stream: str, fields: dict, maxlen: int = STREAM_MAXLEN) -> str
         if rid and rid != "-":
             fields = {**fields, "request_id": rid}
     return await get_queue().xadd(stream, fields, maxlen=maxlen, approximate=True)
+
+
+async def denetim_kaydi(admin_id: str, islem: str, hedef_tur: str, hedef_id: str,
+                        ayrinti: dict | None = None) -> None:
+    """Admin kararını denetim kuyruğuna bırakır — BEST-EFFORT.
+
+    Kuyruk yazılamazsa kararın kendisi geri alınmaz (kullanıcıyı askıya almak, yorumu
+    kaldırmak asıl iştir); yalnız uyarı loglanır. `kayit_id` istemcide üretilir: worker
+    aynı işi iki kez işlerse (at-least-once) auth tarafı ON CONFLICT ile tek satır tutar.
+    """
+    import json
+    import logging
+    import uuid
+    try:
+        await publish(STREAM_AUDIT, {
+            "type": EVENT_ADMIN_KARAR,
+            "kayit_id": str(uuid.uuid4()),
+            "admin_id": str(admin_id),
+            "islem": islem,
+            "hedef_tur": hedef_tur,
+            "hedef_id": str(hedef_id),
+            "ayrinti": json.dumps(ayrinti or {}, ensure_ascii=False, default=str),
+        })
+    except Exception as e:
+        logging.getLogger("denetim").warning("Denetim kaydi kuyruga birakilamadi: %s %s: %s",
+                                             islem, hedef_id, e)
+
+
+# ---------------------------------------------------------------------------
+# Faz 9 — hesap askısı işareti (KUYRUK Redis'inde, bilerek)
+# ---------------------------------------------------------------------------
+# NEDEN KUYRUK REDIS'İ: cache Redis `allkeys-lru`; bellek dolunca anahtar siler. Güvenlik
+# durumu sessizce silinmemeli — kuyruk Redis'i `noeviction`. Servisler zaten bağlı.
+# NEDEN GEREKLİ: access token durumsuz ve 15 dk yaşıyor; askıya alınanın refresh'i silinse
+# bile eldeki access token 15 dk daha geçerli kalırdı. get_current_user bu işarete bakar.
+ASKI_ANAHTARI = "askida:{}"
+
+
+async def aski_isaretle(kimlik: str, ttl_sn: int | None) -> None:
+    """ttl_sn None → kalıcı askı (anahtar süresiz)."""
+    if ttl_sn is None:
+        await get_queue().set(ASKI_ANAHTARI.format(kimlik), "1")
+    else:
+        await get_queue().set(ASKI_ANAHTARI.format(kimlik), "1", ex=max(1, int(ttl_sn)))
+
+
+async def aski_kaldir(kimlik: str) -> None:
+    await get_queue().delete(ASKI_ANAHTARI.format(kimlik))
+
+
+async def askida_mi(kimlik: str) -> bool:
+    """FAIL-OPEN: istemci yoksa/Redis düşükse False. O durumda da refresh reddedildiği için
+    askı en geç access token ömrü (15 dk) içinde etkili olur."""
+    if _client is None:
+        return False
+    try:
+        return bool(await _client.exists(ASKI_ANAHTARI.format(kimlik)))
+    except Exception:
+        return False

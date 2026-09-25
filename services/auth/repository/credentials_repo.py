@@ -24,7 +24,7 @@ async def get_credential_by_email(db: DB, email: str) -> asyncpg.Record | None:
     """E-posta ile kimlik getirir (login + 'email zaten var mı' kontrolü). Yoksa None."""
     return await db.fetchrow(
         """
-        SELECT id, email, password_hash, role, email_verified
+        SELECT id, email, password_hash, role, email_verified, askiya_bitis, askiya_sebebi
         FROM credentials
         WHERE email = $1
         """,
@@ -36,7 +36,7 @@ async def get_credential_by_id(db: DB, credential_id: UUID) -> asyncpg.Record | 
     """id ile kimlik getirir. Yoksa None."""
     return await db.fetchrow(
         """
-        SELECT id, email, role, email_verified
+        SELECT id, email, role, email_verified, askiya_bitis, askiya_sebebi
         FROM credentials
         WHERE id = $1
         """,

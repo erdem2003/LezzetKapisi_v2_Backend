@@ -36,6 +36,12 @@ async def get_current_user(authorization: str | None = Header(default=None)) -> 
     if payload is None:
         raise HTTPException(status_code=401, detail="Geçersiz veya süresi dolmuş token.")
 
+    # Faz 9 — askıya alınmış hesap, elindeki henüz süresi dolmamış token'la da giremez.
+    from shared import event_bus
+    if await event_bus.askida_mi(payload["user_id"]):
+        # Başlık: istemci bu 403'ü "yetkin yok"tan ayırıp oturumu kapatabilsin.
+        raise HTTPException(status_code=403, detail="Hesabın askıya alındı.",
+                            headers={"X-Hesap-Askida": "1"})
     return CurrentUser(user_id=payload["user_id"], role=payload["role"])
 
 

@@ -41,6 +41,7 @@ WORKER_MODULLERI: dict[str, tuple[str, bool]] = {
     "account": ("workers.account_worker.worker", False),
     "nlp": ("workers.nlp_worker.worker", False),
     "cekilis": ("workers.cekilis_worker.worker", True),
+    "audit": ("workers.audit_worker.worker", False),     # Faz 9 — admin denetim kaydı
 }
 
 # Çöken bir worker'ın thread'i sessizce ölmesin: yeniden başlatma bekleme süresi.

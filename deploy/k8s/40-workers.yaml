@@ -9,6 +9,7 @@
 #   rating  → stream:star, stream:price      (cg-rating)
 #   nlp     → stream:comment                 (cg-nlp)
 #   mail    → stream:mail                    (cg-mail)
+#   audit   → stream:audit                   (cg-audit)  Faz 9 admin denetim kaydı
 #   account → stream:account_deleted         (cg-account)
 #   push    → stream:push                    (cg-push)
 # Consumer Group sayesinde replika sayısı artınca aynı türden iş PAYLAŞILIR;
@@ -182,3 +183,24 @@ spec:
           resources:
             requests: {cpu: "50m", memory: "128Mi"}
             limits: {memory: "256Mi"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: audit-worker, namespace: lezzet}
+spec:
+  # Admin kararları seyrek; tek replika yeter. Yazılamayan kayıt DLQ'ya düşer.
+  replicas: 1
+  selector: {matchLabels: {app: audit-worker}}
+  template:
+    metadata: {labels: {app: audit-worker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: audit-worker
+          image: lezzet-audit-worker:latest
+          envFrom:
+            - configMapRef: {name: lezzet-config}
+            - secretRef: {name: lezzet-secret}
+          resources:
+            requests: {cpu: "20m", memory: "96Mi"}
+            limits: {memory: "192Mi"}

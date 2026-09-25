@@ -25,6 +25,7 @@ from shared import cache, event_bus
 
 from services.user import db
 from services.user.config import settings
+from services.user.routers.admin_internal import router as admin_internal_router
 from services.user.routers.users import router as users_router
 
 
@@ -78,3 +79,5 @@ async def ready():
 
 # /user-api/* uçları (profil CRUD + GATE)
 app.include_router(users_router)
+# Faz 9: admin paneli iç uçları (yalnız auth çağırır)
+app.include_router(admin_internal_router)

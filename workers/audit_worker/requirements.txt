@@ -1,0 +1,5 @@
+# Audit Worker bağımlılıkları — stream:audit'i tüketir, kaydı auth'un iç ucuna yazdırır.
+# Ortak paket (python-dotenv) kök requirements.txt'te.
+
+redis==5.2.1       # Redis Streams tüketimi (XREADGROUP / XACK / XAUTOCLAIM)
+requests==2.32.2   # Auth internal ucuna HTTP (/auth/internal/denetim)

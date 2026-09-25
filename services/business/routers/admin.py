@@ -18,6 +18,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
+from shared import event_bus
 from shared.auth_dep import CurrentUser, require_role
 
 from services.business.db import get_pool
@@ -66,6 +67,26 @@ async def resolve_report(
     sayaçları geriye dönük bozulmasın). İdempotent: karara bağlanmış rapor için
     tekrar çağrılırsa no-op (internal_resolve_report ile aynı davranış)."""
     await br.resolve_report(get_pool(), report_id, body.status)
+    # Faz 9: denetim kaydına yorumun yazarı + kısa bağlam — admin kullanıcı detayındaki
+    # "Geçmiş" o hesabın yorum kararlarını da gösterebilsin (hedef_id rapor, kişi ayrıntıda).
+    ayrinti: dict = {"karar": body.status}
+    baglam = await get_pool().fetchrow(
+        """
+        SELECT c.sender_id, b.business_name, left(c.comment, 40) AS parca
+          FROM business_comment_reports r
+          JOIN business_comments c USING (comment_id)
+          JOIN businesses b ON b.business_id = c.business_id
+         WHERE r.report_id = $1
+        """,
+        report_id,
+    )
+    if baglam:
+        ayrinti.update(kullanici_id=str(baglam["sender_id"]),
+                       ozet=f"{baglam['business_name']} · “{baglam['parca']}…”")
+    await event_bus.denetim_kaydi(
+        admin.user_id, "yorum_sikayeti_" + ("kaldirildi" if body.status == "removed" else "onaylandi"),
+        "yorum_sikayeti", str(report_id), ayrinti,
+    )
 
 
 @router.get("/duygu-haritasi")

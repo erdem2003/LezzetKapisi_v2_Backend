@@ -25,6 +25,7 @@ from shared import cache, event_bus
 
 from services.business import db
 from services.business.config import settings
+from services.business.routers.admin_internal import router as admin_internal_router
 from services.business.routers.admin import router as admin_router
 from services.business.routers.businesses import router as businesses_router
 from services.business.routers.cekilis import router as cekilis_router
@@ -86,3 +87,5 @@ app.include_router(cekilis_router)
 app.include_router(geo_router)
 # /business-api/admin/* — role="admin" zorunlu (#57, #58)
 app.include_router(admin_router)
+# Faz 9: admin paneli iç uçları (yalnız auth çağırır)
+app.include_router(admin_internal_router)

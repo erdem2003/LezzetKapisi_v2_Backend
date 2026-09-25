@@ -44,10 +44,25 @@ services:
         value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
       - key: REDIS_CACHE_URL
         value: redis://red-dape8rqjnfac7385mveg:6379   # ic ag, sifresiz
-      - key: GOMULU_WORKERLAR      # mail worker bu süreçte döner
-        value: mail
-      - key: AUTH_SERVICE_URL      # mail worker kendi servisine sorar
+      - key: GOMULU_WORKERLAR      # mail + admin denetim kaydı worker'ı bu süreçte döner
+        value: mail,audit
+      - key: AUTH_SERVICE_URL      # mail/audit worker kendi servisine sorar
         value: http://localhost:8000
+      # Faz 9 admin paneli: kullanıcı özeti, istatistik, uyarı ve sağlık için diğer servisler
+      - key: USER_SERVICE_URL
+        value: https://lezzet-user.onrender.com
+      - key: BUSINESS_SERVICE_URL
+        value: https://lezzet-business.onrender.com
+      - key: MENU_SERVICE_URL
+        value: https://lezzet-menu.onrender.com
+      - key: MESSAGE_SERVICE_URL
+        value: https://lezzet-message.onrender.com
+      - key: MEDIA_SERVICE_URL
+        value: https://lezzet-media.onrender.com
+      - key: CHATBOT_SERVICE_URL
+        value: https://lezzet-chatbot.onrender.com
+      - key: IP_HASH_SECRET        # kayıt IP'si HMAC anahtarı (boşsa JWT sırrından türer)
+        sync: false
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN

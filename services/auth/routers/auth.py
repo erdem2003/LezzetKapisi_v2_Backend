@@ -47,6 +47,7 @@ from services.auth.security import (
     hash_token,
     verify_password,
 )
+from services.auth.repository import admin_repo
 from services.auth.repository import credentials_repo as cr
 from services.auth.repository import device_tokens_repo as dt_repo
 from services.auth.repository import email_verification_repo as ev
@@ -87,6 +88,26 @@ SINIRLAR = {
     "verify_eposta": (10, 3600),
     "resend_eposta": (5, 3600),
 }
+
+
+def _askida_mi(cred) -> bool:
+    bitis = cred["askiya_bitis"] if cred is not None else None
+    return bitis is not None and bitis > _now()
+
+
+def _aski_mesaji(cred) -> str:
+    bitis = cred["askiya_bitis"]
+    sure = "kalıcı olarak" if bitis.year >= 9999 else f"{bitis.strftime('%d.%m.%Y %H:%M')} tarihine kadar"
+    sebep = f" Sebep: {cred['askiya_sebebi']}" if cred["askiya_sebebi"] else ""
+    return f"Hesabın {sure} askıya alındı.{sebep}"
+
+
+def _ip_ozeti(ip: str) -> str:
+    """KVKK: IP düz saklanmaz. HMAC ile özetlenir; sır IP_HASH_SECRET (yoksa JWT sırrından türer)."""
+    import hashlib
+    import hmac
+    sir = (settings.ip_hash_secret or f"ip:{settings.jwt_secret}").encode()
+    return hmac.new(sir, ip.encode(), hashlib.sha256).hexdigest()
 
 
 def _istemci_ip(request: Request) -> str:
@@ -174,6 +195,13 @@ async def register(body: RegisterRequest, request: Request):
                     status_code=429, detail="Çok fazla kod istendi. Bir süre sonra tekrar dene."
                 )
     # ← commit oldu, DB bağlantısı serbest. Mail artık kimseyi bekletmiyor.
+
+    # Faz 9 — "aynı adresten çok hesap" uyarısı için IP ÖZETİ (best-effort; kayıt bozulmaz).
+    try:
+        await admin_repo.kayit_ip_yaz(pool, credential_id, _ip_ozeti(_istemci_ip(request)))
+        await admin_repo.eski_ip_ozetlerini_sil(pool)      # 30 gün saklama, tembel
+    except Exception as e:
+        log.warning("IP ozeti yazilamadi: %s", e)
 
     await _kuyruga_dogrulama_maili(body.email, code)
 
@@ -322,6 +350,8 @@ async def login(body: LoginRequest, request: Request):
         raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
     if not cred["email_verified"]:
         raise HTTPException(status_code=403, detail="Önce e-postanı doğrulamalısın.")
+    if _askida_mi(cred):
+        raise HTTPException(status_code=403, detail=_aski_mesaji(cred))
 
     user_id = str(cred["id"])
     access = create_access_token(user_id, cred["role"], settings)
@@ -382,6 +412,10 @@ async def refresh(body: RefreshRequest):
     cred = await cr.get_credential_by_id(pool, row["subject_id"])
     if cred is None:
         raise HTTPException(status_code=401, detail="Kimlik bulunamadı.")
+    if _askida_mi(cred):
+        # Askıdaki hesap oturum uzatamaz (askıya alırken refresh'ler zaten silinir; bu
+        # kontrol yarışta arada kalan istek içindir).
+        raise HTTPException(status_code=401, detail=_aski_mesaji(cred))
 
     yeni_refresh = create_refresh_token(str(cred["id"]), cred["role"], settings)
     yeni_expires = _now() + timedelta(days=settings.refresh_token_ttl_days)

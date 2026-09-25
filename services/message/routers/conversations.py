@@ -282,6 +282,18 @@ async def admin_sikayet_karar(
 ) -> None:
     """'reviewed' = mesaj kalsın, 'removed' = metni kaldır (satır durur, denetlenebilir)."""
     await cr.sikayeti_karara_bagla(get_pool(), report_id, status)
+    # Faz 9: mesaj sahibini denetim kaydına ekle (metin EKLENMEZ — mahremiyet).
+    ayrinti: dict = {"karar": status}
+    sahip = await get_pool().fetchval(
+        "SELECT m.sender_id FROM message_reports r JOIN messages m USING (message_id) "
+        "WHERE r.report_id = $1", report_id,
+    )
+    if sahip:
+        ayrinti["kullanici_id"] = str(sahip)
+    await event_bus.denetim_kaydi(
+        admin.user_id, "mesaj_sikayeti_" + ("kaldirildi" if status == "removed" else "onaylandi"),
+        "mesaj_sikayeti", str(report_id), ayrinti,
+    )
 
 
 @router.delete("/internal/accounts/{sub_id}", status_code=204,

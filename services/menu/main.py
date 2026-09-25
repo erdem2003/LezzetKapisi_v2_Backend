@@ -22,6 +22,7 @@ from shared import cache, event_bus
 
 from services.menu import db
 from services.menu.config import settings
+from services.menu.routers.admin_internal import router as admin_internal_router
 from services.menu.routers.menu import router as menu_router
 
 
@@ -71,3 +72,5 @@ async def ready():
 
 # /menu-api/* uçları (menü CRUD + food-categories; cache'li)
 app.include_router(menu_router)
+# Faz 9: admin paneli iç uçları (yalnız auth çağırır)
+app.include_router(admin_internal_router)

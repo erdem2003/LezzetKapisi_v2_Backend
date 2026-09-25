@@ -20,15 +20,8 @@ import sys
 import redis
 
 from shared.config import BaseConfig
-from shared.event_bus import (
-    STREAM_COMMENT,
-    STREAM_MAIL,
-    STREAM_PRICE,
-    STREAM_STAR,
-    dlq_name,
-)
-
-ANA_STREAMLER = (STREAM_MAIL, STREAM_STAR, STREAM_PRICE, STREAM_COMMENT)
+from shared.dlq import ANA_STREAMLER, is_alanlari
+from shared.event_bus import dlq_name
 
 
 def _baglan() -> redis.Redis:
@@ -65,8 +58,7 @@ def dok(r: redis.Redis, stream: str, adet: int) -> None:
         print(f"    zaman   : {alanlar.get('dlq_zaman', '?')}")
         print(f"    deneme  : {alanlar.get('dlq_deneme', '?')}")
         print(f"    hata    : {alanlar.get('dlq_hata', '?')}")
-        is_alanlari = {k: v for k, v in alanlar.items() if not k.startswith("dlq_")}
-        print(f"    is      : {is_alanlari}")
+        print(f"    is      : {is_alanlari(alanlar)}")
         print()
 
 

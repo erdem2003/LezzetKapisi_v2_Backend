@@ -19,6 +19,25 @@ class AuthConfig(BaseConfig):
     # Compose ağı içi DNS adı; dışarıya hiç açılmaz (Grafana/queue-exporter zaten aynı adı kullanıyor).
     prometheus_url = os.getenv("PROMETHEUS_URL", "http://prometheus:9090")
 
+    # Faz 9 — admin toplayıcısı: diğer servislerin iç admin uçları (kullanıcı özeti, sayılar,
+    # sağlık). Compose/K8s'te Service DNS, Render'da public adres (render.yaml) — IP yok.
+    user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:8006")
+    business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
+    menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
+    message_service_url = os.getenv("MESSAGE_SERVICE_URL", "http://localhost:8007")
+    media_service_url = os.getenv("MEDIA_SERVICE_URL", "http://localhost:8003")
+    chatbot_service_url = os.getenv("CHATBOT_SERVICE_URL", "http://localhost:8008")
+    # IP özeti (kayıt) için HMAC anahtarı; boşsa JWT sırrından türetilir (auth.py::_ip_ozeti).
+    ip_hash_secret = os.getenv("IP_HASH_SECRET", "")
+
+    # Faz 9 · F4 — şüpheli etkinlik eşikleri (hafiza/faz9.md). Sınıf özniteliği: testte
+    # monkeypatch ile düşürülebilir.
+    uyari_yildiz_esik = 10          # 24 saatte ≤1 yıldız sayısı
+    uyari_yildiz_kat = 3.0          # ... ve 30 günlük günlük ortalamanın katı
+    uyari_sikayet_esik = 3          # 7 günde bir kişinin içeriklerine gelen şikâyet
+    uyari_sikayet_gun = 7
+    uyari_ip_esik = 3               # 24 saatte aynı IP özetinden kayıt
+
 
 # Servis içinde: from services.auth.config import settings
 settings = AuthConfig()
