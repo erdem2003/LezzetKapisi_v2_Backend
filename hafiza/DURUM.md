@@ -183,7 +183,8 @@ FCM jetonu sunucuda (`auth_db.device_tokens`) kalıcı; cihaz kurulumuna ait, ç
 >
 > Canlıda YOK: nlp (BERT), food-classification (YOLO), nlp-worker, Prometheus/Grafana —
 > 512 MB'lık ücretsiz örneğe sığmıyorlar. Media'nın GCS anahtarı ve push worker'ın FCM
-> anahtarı Render'a Secret File olarak yüklenmedi; o iki özellik canlıda çalışmaz.
+> anahtarı 2026-09-25'te Render'a Secret File olarak yüklendi (`gcs-key.json` → lezzet-media,
+> `fcm.json` → lezzet-business); görsel yükleme ve push bildirimi canlıda doğrulandı.
 >
 > ⚠️ **Render'ın ücretsiz veritabanı 22.10.2026'da silinir** — o tarihten önce Neon'a
 > taşınmalı (migration betiği hazır: `scripts/uzak_migration.py`).
