@@ -34,6 +34,30 @@ anlamına gelmiyordu ve çok replica'da yalnız yerel süreç için biliniyordu.
 ekrandaysa mobil (`AktifSohbet`) bildirimi çizmez. Bedel: uygulama açıkken de FCM çağrısı.
 FCM jetonu sunucuda (`auth_db.device_tokens`) kalıcı; cihaz kurulumuna ait, çıkışta silinir.
 
+**Güvenlik ve tutarlılık turu (2026-09-25)** — backend + mobil iki denetim, 10 kritik/yüksek
+bulgu düzeltildi (her biri testli; yeni: `tests/test_auth_guvenlik.py`, `tests/test_denetim_duzeltmeleri.py`):
+- **Hesap ele geçirme kapatıldı — doğrulama ŞİFRE de ister.** Doğrulanmamış hesaba yeniden kayıt
+  şifreyi ezebiliyor (squatting'e karşı bilinçli); şifre sorulmayınca saldırgan kurbanın hesabını
+  kendi şifresiyle doğrulatabiliyordu. Reddedilen alternatifler: "yeniden kayıt şifreyi değiştirmesin"
+  (bu kez squatting geri gelir), "kod bir kayıt isteğine bağlansın" (son kaydı yapan yine kazanır).
+- **Auth hız sınırı uygulamada** (canlıda nginx yok): login e-posta 10/15dk + IP 30/15dk, register,
+  verify, resend. Canlıda doğrulandı: 11. hatalı giriş 429. Yeniden kayıt artık gönderim sayacını
+  sıfırlamıyor (1 saatlik pencere).
+- Doğrulama kodu DLQ'ya/ERROR loguna düz metin düşmüyor (`shared/consumer.maskele`).
+- Refresh rotasyonu koşullu UPDATE (eşzamanlı iki yenileme iki zincir doğurmuyor).
+- **Çekiliş sonucu tek transaction** (+ çekiliş satırı FOR UPDATE, katılım penceresi SQL'de);
+  worker kalıcı 5xx'te 5 denemeden sonra bırakıyor.
+- **Hesap silme çekilmiş çekilişin kanıtını bozmuyor:** skor HMAC(tohum, id:user_id) olduğu için
+  satırı silmek de UUID'yi değiştirmek de doğrulamayı bozar; kimlik/profil silinince kalan UUID
+  hiçbir kişiye bağlanamayan takma ad → satır kalır. Açık çekilişlerde silinir.
+- Yorum düzenleme/silme etiket ve yorum sayaçlarını tutarlı düşürüyor; artışlar SQL'de atomik.
+- Mobil: açılışta yenileme kilit altında (iki yenileme → backend tüm oturumları kapatıyordu; bugünkü
+  push değişikliği tetiklemişti), 5xx'te oturum silinmiyor, çıkış yerelde anında (sunucu çağrıları
+  uygulama kapsamında), oturumsuz bildirim yok + FCM jetonu silinir, API 30 yedeğinde çökme yok,
+  WebSocket 1008/401'de sonsuz deneme yerine yenileme, soket durumu senkronize.
+- **Açık:** mobil doğrulama ekranının emülatörde UI testi yapılamadı (bilgisayarda boş RAM 0,2 GB,
+  emülatör ANR — yığın izi kilitlenme değil, bellek sayfalaması). Sözleşme backend testleriyle kanıtlı.
+
 **Puan:** mimari tasarım **8/10** · teslim edilebilirlik **7/10**
 (git ✅ gateway ✅ compose ✅ k8s manifest ✅ — **gerçek kümede dağıtım hâlâ yok**).
 
