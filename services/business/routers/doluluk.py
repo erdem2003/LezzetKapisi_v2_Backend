@@ -138,7 +138,7 @@ async def calisan_sil(calisan_id: UUID, user: CurrentUser = Depends(require_role
 
 
 @router.get("/calisan/ben", response_model=BenOut)
-async def ben(y: Yetkili = Depends(isletme_yetkisi())):
+async def ben(y: Yetkili = Depends(isletme_yetkisi(sd_serbest=True))):
     pool = get_pool()
     ad = await pool.fetchval("SELECT business_name FROM businesses WHERE business_id = $1", y.isletme_id)
     if ad is None:

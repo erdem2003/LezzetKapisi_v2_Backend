@@ -114,6 +114,9 @@ async def test_calisan_yonetimi_ve_yetki(business_client, sahte_auth):
     r = await business_client.post("/business-api/doluluk/olay", headers=_bas(cid, "employee", bid, sd=True),
                                    json={"tur": "giris"})
     assert r.status_code == 403
+    # ama karşılama için `ben` geçici şifreyle de okunur
+    r = await business_client.get("/business-api/calisan/ben", headers=_bas(cid, "employee", bid, sd=True))
+    assert r.status_code == 200 and r.json()["ad"] == "Ali"
     calisan = _bas(cid, "employee", bid)
     r = await business_client.post("/business-api/doluluk/olay", headers=calisan, json={"tur": "giris", "adet": 2})
     assert r.status_code == 200 and r.json()["iceride"] == 2

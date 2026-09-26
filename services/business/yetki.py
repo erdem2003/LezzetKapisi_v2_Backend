@@ -46,10 +46,10 @@ async def _calisan_satiri(calisan_id: str) -> dict | None:
     return satir
 
 
-async def yetkili_getir(user: CurrentUser) -> Yetkili:
+async def yetkili_getir(user: CurrentUser, sd_serbest: bool = False) -> Yetkili:
     if user.role == "business":
         return Yetkili(UUID(user.user_id), UUID(user.user_id), True, YETKILER)
-    if user.sifre_degismeli:
+    if user.sifre_degismeli and not sd_serbest:
         raise HTTPException(status_code=403, detail="Önce geçici şifreni değiştirmelisin.")
     satir = await _calisan_satiri(user.user_id)
     # Token'daki işletme ile kayıt uyuşmalı (kimlik silinip başka yere bağlanamaz ama savunma).
@@ -58,10 +58,11 @@ async def yetkili_getir(user: CurrentUser) -> Yetkili:
     return Yetkili(UUID(satir["business_id"]), UUID(user.user_id), False, tuple(satir["yetkiler"]))
 
 
-def isletme_yetkisi(yetki: str | None = None):
-    """Sahip her şeyi yapar; çalışan yalnız verilen yetkiyle. yetki=None → yalnız bağlılık."""
+def isletme_yetkisi(yetki: str | None = None, sd_serbest: bool = False):
+    """Sahip her şeyi yapar; çalışan yalnız verilen yetkiyle. yetki=None → yalnız bağlılık.
+    sd_serbest: geçici şifreyle de okunabilir (yalnız `calisan/ben` — ilk giriş karşılaması)."""
     async def dep(user: CurrentUser = Depends(require_roles("business", "employee"))) -> Yetkili:
-        y = await yetkili_getir(user)
+        y = await yetkili_getir(user, sd_serbest)
         if yetki and yetki not in y.yetkiler:
             raise HTTPException(status_code=403, detail="Bu işlem için işletmen sana yetki vermedi.")
         return y
