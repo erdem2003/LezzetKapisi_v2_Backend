@@ -100,6 +100,18 @@ işletme hesaplarına bildirim gönderilemezdi. Desen `refresh_tokens`'ın aynı
 (token)` ile satır **sahip değiştirir**, yenisi açılmaz. Sahip güncellenmeseydi eski
 sahibin bildirimi yeni sahibin telefonuna düşerdi; bu bir **gizlilik sızıntısıdır**.
 
+#### Faz 10 — çalışan hesapları (`20260926100000_calisan_hesaplari.sql`)
+
+`credentials` genişletildi:
+
+| Sütun | Tip | Not |
+|-------|-----|-----|
+| `role` | CHECK'e `'employee'` eklendi | yalnız iç uçtan açılır, `/auth/register`'dan asla |
+| `isletme_id` | UUID NULL, self-FK → `credentials(user_id)` ON DELETE CASCADE | işletme silinince çalışanlar da silinir |
+| `sifre_degismeli` | BOOLEAN NOT NULL DEFAULT false | JWT `sd` claim'i; ilk girişte şifre değiştirme |
+
+CHECK: `(role = 'employee') = (isletme_id IS NOT NULL)` · indeks `isletme_id`.
+
 ### user_db
 ```sql
 -- Güncel hali (2026-07-29 uygulandı). user_id ÜRETİLMEZ = credentials.id (Auth) = JWT sub.
@@ -560,6 +572,20 @@ dışlar. Yorum **görünür kalır**, puan hiçbir ortalamayı etkilemez.
 **Damga kalıcı değil:** bayrak yalnız kuponun açtığı 24 saatlik ziyaret penceresine ait.
 Kullanıcı üç hafta sonra parasını verip yediği yemek için normal check-in yapıp temiz
 yorum yazabilir (`ON CONFLICT ... = EXCLUDED.promosyon_ziyareti` — yapışkan değil).
+
+#### Faz 10 — anlık doluluk + salon (`20260926110000_doluluk_salon.sql`)
+
+| Tablo | Anahtar sütunlar | Not |
+|-------|------------------|-----|
+| `calisanlar` | calisan_id PK (= auth user_id), business_id FK, ad, email, `yetkiler TEXT[]` | kayit · masa_durum · masa_duzen · rapor |
+| `doluluk_anlik` | business_id PK, iceride ≥ 0, kuyruk ≥ 0, kapasite_elle 1–5000, gun, guncellendi_at | gün değişince tembel sıfırlanır; > 45 dk bayat |
+| `salon_alanlari` | alan_id PK, business_id, ad (UNIQUE/işletme), tur kat\|bolum, sira, ortam, manzara, genislik 3–30, derinlik 3–30 | manzara: yok · deniz · orman · dag · gol · sehir · bahce |
+| `salon_masalar` | masa_id PK, alan_id FK (NO ACTION: masalı alan silinmez), ad, koltuk 1–20, x/y 0–29, genislik/derinlik 1–4, yon 0/90/180/270, sekil, oturma, manzarali, durum, dolu_koltuk, durum_degisti_at | çakışma + sınır kontrolü repoda, alan satırı FOR UPDATE |
+| `doluluk_olaylari` | olay_id, business_id, yapan_id, tur (giris · cikis · siparis · kuyruk_* · masa_*), adet, masa_id, sure_dk, created_at | 90 gün; geri al (5 dk); medyan kalma süresi buradan |
+| `doluluk_abonelik` | (business_id, user_id) PK, esik 0–1, created_at | eşik altına inince tek push, satır silinir; 3 saatte düşer |
+| `doluluk_saatlik` | (business_id, dow 1–7, hour 0–23) PK, toplam_oran, ornek, gun_sayisi, son_gun | ≥ 7 farklı gün → `popular-hours` `kaynak: "gercek"` |
+
+Oran: masa varsa Σ dolu_koltuk / Σ koltuk, yoksa iceride / kapasite_elle. Ayrıntı: `faz10.md`.
 
 ### menu_db
 ```sql

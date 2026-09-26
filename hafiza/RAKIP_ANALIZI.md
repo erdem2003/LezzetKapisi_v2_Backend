@@ -18,6 +18,7 @@
 | `faz7.md` | **Canlı Sinyal + Bildirim + Sesli Chatbot**: #60 · #61 · #62 |
 | `faz8.md` | **Message Service — arkadaşlık + gerçek zamanlı sohbet**: #63 · #64 · #65 · #66 · #67 · #68 · #69 · #70 |
 | `faz9.md` | **Admin paneli genişletmesi**: #71 · #72 · #73 · #74 · #75 |
+| `faz10.md` | **Anlık doluluk + çalışan hesapları + izometrik salon**: #76 · #77 · #78 · #79 · #80 · #81 · #82 |
 
 > **Birleştirme geçmişi (2026-08-21):** `current_state.md` (durum + kritik yol) ·
 > `KESINLIKLE_EKLENECEKLER.md` (M1–M6 kararı) · `YAPILABILECEKLER.md` (fikir havuzu) ·
@@ -57,7 +58,10 @@ devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-09-26 — Faz 9 (admin): #71–#75 tamamlandı — askıya alma, canlı istatistik,
+**Son güncelleme:** 2026-09-26 — Faz 10: #76–#82 tamamlandı — çalışan hesapları, anlık doluluk +
+kuyruk + bekleme, izometrik salon (kat/bölüm, manzara, düzenleyici), haber ver, gerçek popüler
+saatler, keşif rozeti + "şimdi sakin"/manzara filtresi, günlük rapor. Bkz. `faz10.md`.
+Önceki: 2026-09-26 — Faz 9 (admin): #71–#75 tamamlandı — askıya alma, canlı istatistik,
 şüpheli etkinlik uyarıları, sistem sağlığı + denetim kaydı; mobil 4 ekran. Bkz. `faz9.md`.
 Önceki: 2026-09-25 — Faz 8: #63–#69 tamamlandı (mobil mesajlaşma dahil), #70 kısmen.
 Önceki: 2026-09-17 — #41 (Prometheus+Grafana) tamamlandı; #52/#53 tamamlandı;
@@ -320,6 +324,21 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 > engelleme yerine arkadaşlıktan çıkarma. Açık kapıyı (çıkarılan kişinin istek
 > yağdırması) **sessiz filtre** kapatıyor: istek yazılır, alıcıya görünmez, kimse
 > engellendiğini öğrenmez. Engelleme yalnız işletme tarafında (herkes yazabiliyor).
+
+### Faz 10 — Anlık doluluk + çalışan hesapları + izometrik salon → `faz10.md`
+
+> **Neden:** #60 yalnız aktif check-in sayıyordu (kapasite yok, çıkış yok), #20 ilgi yoğunluğuydu.
+> Gitmek isteyen biri için gerçek sinyal: işletmenin kendi çalışanlarının işlediği doluluk ve kuyruk.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#76** | Çalışan hesapları (aç/sil/yetki, ilk girişte şifre değiştirme) | 🟡 | ✅ | #72 (askı bayrağı) |
+| **#77** | Anlık doluluk + kuyruk + akıllı bekleme | 🟡 | ✅ | #76 |
+| **#78** | İzometrik salon (kat/bölüm, manzara, düzenleyici) | 🔴 | ✅ | #77 |
+| **#79** | Sakinleşince haber ver | 🟢 | ✅ | push_worker (#13) |
+| **#80** | Gerçek popüler saatler | 🟢 | ✅ | #77 · #20 |
+| **#81** | Keşif rozeti + "şimdi sakin"/manzara filtresi | 🟢 | ✅ | #77 · #78 |
+| **#82** | Günlük rapor | 🟢 | ✅ | #77 |
 
 
 ---
