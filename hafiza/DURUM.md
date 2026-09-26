@@ -343,6 +343,8 @@ koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) 
 
 ## 3. Açık kalan kararlar
 
+- ~~**Faz 11 rezervasyon ekranları** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** dört ekranda da
+  **B (bilgi yoğun)** seçildi ve uygulandı. Bkz. `faz11.md`.
 - ~~**Faz 10 ekranları (anlık doluluk)** — seçim bekleniyor~~ **KAPANDI (2026-09-26):**
   kullanıcı "hepsinin karışımı" istedi; final çerçeveler y=9400 satırında. Keşif rozeti
   için **B (bilgi yoğun)** seçildi (y=10500). Bkz. `faz10.md`.

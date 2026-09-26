@@ -587,6 +587,16 @@ yorum yazabilir (`ON CONFLICT ... = EXCLUDED.promosyon_ziyareti` — yapışkan 
 
 Oran: masa varsa Σ dolu_koltuk / Σ koltuk, yoksa iceride / kapasite_elle. Ayrıntı: `faz10.md`.
 
+#### Faz 11 — masa rezervasyonu (`20260926150000_rezervasyon.sql`)
+
+| Tablo | Anahtar sütunlar | Not |
+|-------|------------------|-----|
+| `rezervasyon_ayar` | business_id PK, aktif, otomatik_onay, slot_dk 15/30/60, sure_dk 30–240, min_onceden_dk, max_gun 1–90, iptal_son_dk, max_kisi 1–20 | satır yoksa varsayılanlar (kapalı) |
+| `rezervasyonlar` | rez_id PK, business_id FK CASCADE, masa_id FK SET NULL, user_id, ad (anlık görüntü), kisi 1–20, `zaman tstzrange`, durum, notu ≤ 200, karar_veren_id, karar_at | **EXCLUDE (masa_id =, zaman &&) WHERE durum IN (bekliyor, onayli, geldi)** — `btree_gist` |
+
+durum: bekliyor · onayli · reddedildi · iptal · suresi_doldu · geldi · gelmedi. `calisanlar.yetkiler`
+CHECK'ine `rezervasyon` eklendi. Ayrıntı: `faz11.md`.
+
 ### menu_db
 ```sql
 CREATE TABLE food_categories (

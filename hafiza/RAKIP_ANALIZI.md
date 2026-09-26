@@ -19,6 +19,7 @@
 | `faz8.md` | **Message Service — arkadaşlık + gerçek zamanlı sohbet**: #63 · #64 · #65 · #66 · #67 · #68 · #69 · #70 |
 | `faz9.md` | **Admin paneli genişletmesi**: #71 · #72 · #73 · #74 · #75 |
 | `faz10.md` | **Anlık doluluk + çalışan hesapları + izometrik salon**: #76 · #77 · #78 · #79 · #80 · #81 · #82 |
+| `faz11.md` | **Masa rezervasyonu**: #83 · #84 · #85 · #86 · #87 |
 
 > **Birleştirme geçmişi (2026-08-21):** `current_state.md` (durum + kritik yol) ·
 > `KESINLIKLE_EKLENECEKLER.md` (M1–M6 kararı) · `YAPILABILECEKLER.md` (fikir havuzu) ·
@@ -58,7 +59,8 @@ devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-09-26 — Faz 10: #76–#82 tamamlandı — çalışan hesapları, anlık doluluk +
+**Son güncelleme:** 2026-09-26 — Faz 11: #83–#87 tamamlandı — masa rezervasyonu (uygun saat, işletme ayarlı onay, iptal süresi + gelmeme engeli, hatırlatma; ödeme yok). Bkz. `faz11.md`.
+Önceki: 2026-09-26 — Faz 10: #76–#82 tamamlandı — çalışan hesapları, anlık doluluk +
 kuyruk + bekleme, izometrik salon (kat/bölüm, manzara, düzenleyici), haber ver, gerçek popüler
 saatler, keşif rozeti + "şimdi sakin"/manzara filtresi, günlük rapor. Bkz. `faz10.md`.
 Önceki: 2026-09-26 — Faz 9 (admin): #71–#75 tamamlandı — askıya alma, canlı istatistik,
@@ -340,6 +342,19 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 | **#81** | Keşif rozeti + "şimdi sakin"/manzara filtresi | 🟢 | ✅ | #77 · #78 |
 | **#82** | Günlük rapor | 🟢 | ✅ | #77 |
 
+### Faz 11 — Masa rezervasyonu → `faz11.md`
+
+> **Neden:** kullanıcı isteği — işletme izin verirse uygun saatte masa ayırtmak. §5'teki
+> "rezervasyon kapsam dışı" kararı kaldırıldı; **ödeme/kapora hâlâ kapsam dışı**.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#83** | Veri modeli + EXCLUDE (çift rezervasyon imkânsız) + `rezervasyon` yetkisi | 🟡 | ✅ | #78 |
+| **#84** | Uygun saatler + oluşturma + kullanıcı iptali | 🟡 | ✅ | #83 |
+| **#85** | İşletme: ayar, liste, onay/red/geldi/gelmedi, masa değiştir | 🟡 | ✅ | #83 · #76 |
+| **#86** | Zamanlayıcı (hatırlatma, süresi dolan istek) | 🟢 | ✅ | cekilis-worker |
+| **#87** | Mobil 4 ekran (Figma B) | 🔴 | ✅ | #84 · #85 |
+
 
 ---
 
@@ -465,7 +480,7 @@ işlediğini gösterenler): **#13** (`stream:push`) · **#18** (`stream:account_
 | **#9 Sosyal grafik** (takip + akış) | Kavramsal olarak **en büyük boşluk** ama en pahalısı: yeni tablo + akış üretimi + gizlilik ayarları + **soğuk başlangıç** (takip edecek kimse yok). Bitirme takvimine sığmaz. **Raporda tasarımıyla birlikte "gelecek çalışma" olarak anlat.** Rakipte: Yelp, Beli, Foursquare'in çekirdeği. |
 | **#29 Rakip kıyas paneli** | Teknik olarak ucuzdu (tek DB içinde: `businesses` + `business_stats` + `districts`) ama **gizlilik/hukuk riski**: rakip adı verilmesi işletmeler arası sürtüşme üretir. Yapılacaksa **yalnız toplu ortalama, isim yok**. Şimdilik hayır. |
 | **Sipariş / ödeme** | Lezzet Kapısı **değerlendirme** platformu. Ödeme kimliği bozar, PCI-DSS derdi getirir. ⚠️ 2026-08-23'te bir kez daha sınandı: "Askıda Yemek" (hayırsever ödemeli) tasarlandı ve **terk edildi** — üçüncü tarafa para dağıtmak TCMB lisansı ister. Yerine **`#51` İşletme Çekilişi** (`cekilis.md`) geldi: işletme kendi ürününü çekilişle verir, **hiç para akmaz**, bu karar delinmez. |
-| **Rezervasyon** | Aynı gerekçe; ayrıca işletme tarafında operasyonel yük. **2026-09-26 daraltıldı:** masa/koltuk *durumu* ve anlık doluluk artık kapsamda (Faz 10, kullanıcı kararı) — "gitmeden önce bil" sinyali. Hâlâ kapsam dışı: kullanıcının rezervasyon yapması, ödeme, sipariş içeriği. Masanın "rezerve" durumu yalnız çalışanın elle koyduğu etikettir; "sipariş" yalnız sayaçtır. |
+| **Rezervasyon** | Aynı gerekçe; ayrıca işletme tarafında operasyonel yük. **2026-09-26 daraltıldı:** masa/koltuk *durumu* ve anlık doluluk artık kapsamda (Faz 10, kullanıcı kararı) — "gitmeden önce bil" sinyali. Hâlâ kapsam dışı: kullanıcının rezervasyon yapması, ödeme, sipariş içeriği. Masanın "rezerve" durumu yalnız çalışanın elle koyduğu etikettir; "sipariş" yalnız sayaçtır. **2026-09-26 (Faz 11) yeniden daraltıldı:** kullanıcı artık işletme izin verirse **masa rezervasyonu yapar** (`faz11.md`). Hâlâ kapsam dışı: **ödeme/kapora**, sipariş içeriği. |
 | **Sadakat / kupon programı** | Ticari model gerektirir; bitirme projesinin kapsamı değil. ⚠️ Bunun bedeli var: işlem olmadan biriktirilecek bir şey yok, yani içerik üretimini teşvik eden mekanizma yok. **#2+#3+#4 en azından var olan içeriğin kalitesini koruyor.** |
 | **ML tabanlı sahte yorum tespiti** | Etiketli veri yok; yanlış pozitif **gerçek kullanıcıyı mağdur eder**. Yerine **#23** (konum doğrulaması) + **#3** (bildirme). Rapora "gelecek çalışma". |
 | **Çok dillilik** | İçerik Türkçe (yorumlar, BERT); yarım çeviri çevirisizden kötü. |
