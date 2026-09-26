@@ -721,7 +721,9 @@ class KapasiteIn(BaseModel):
     kapasite: int | None = Field(None, ge=1, le=5000)          # None → elle kapasite kaldırılır
 
 
-Sekil = Literal["kare", "yuvarlak", "uzun", "bar", "loca"]
+Sekil = Literal["kare", "yuvarlak", "oval", "dikdortgen", "bar"]
+Oturma = Literal["sandalye", "berjer", "tabure", "bank", "l_koltuk", "u_koltuk"]
+Yon = Literal[0, 90, 180, 270]
 Ortam = Literal["ic", "teras", "bahce", "cati", "dis"]
 Manzara = Literal["yok", "deniz", "orman", "dag", "gol", "sehir", "bahce"]
 
@@ -733,6 +735,8 @@ class AlanIn(BaseModel):
     sira: int = Field(0, ge=0, le=20)
     ortam: Ortam = "ic"
     manzara: Manzara = "yok"
+    genislik: int = Field(8, ge=3, le=30)          # ızgara hücresi
+    derinlik: int = Field(6, ge=3, le=30)
 
 
 class AlanGuncelleIn(BaseModel):
@@ -741,6 +745,8 @@ class AlanGuncelleIn(BaseModel):
     sira: int | None = Field(None, ge=0, le=20)
     ortam: Ortam | None = None
     manzara: Manzara | None = None
+    genislik: int | None = Field(None, ge=3, le=30)
+    derinlik: int | None = Field(None, ge=3, le=30)
 
 
 class AlanOut(BaseModel):
@@ -750,6 +756,8 @@ class AlanOut(BaseModel):
     sira: int
     ortam: str
     manzara: str
+    genislik: int
+    derinlik: int
     oran: float | None = None
     masa_sayisi: int = 0
     bos_masa: int = 0
@@ -762,7 +770,11 @@ class MasaIn(BaseModel):
     koltuk: int = Field(4, ge=1, le=20)
     x: int = Field(..., ge=0, le=29)
     y: int = Field(..., ge=0, le=29)
+    genislik: int = Field(1, ge=1, le=4)
+    derinlik: int = Field(1, ge=1, le=4)
+    yon: Yon = 0
     sekil: Sekil = "kare"
+    oturma: Oturma = "sandalye"
     manzarali: bool = False                        # cam kenarı / manzaraya bakan masa
 
 
@@ -772,7 +784,11 @@ class MasaGuncelleIn(BaseModel):
     koltuk: int | None = Field(None, ge=1, le=20)
     x: int | None = Field(None, ge=0, le=29)
     y: int | None = Field(None, ge=0, le=29)
+    genislik: int | None = Field(None, ge=1, le=4)
+    derinlik: int | None = Field(None, ge=1, le=4)
+    yon: Yon | None = None
     sekil: Sekil | None = None
+    oturma: Oturma | None = None
     manzarali: bool | None = None
 
 
@@ -788,7 +804,11 @@ class MasaOut(BaseModel):
     koltuk: int
     x: int
     y: int
+    genislik: int
+    derinlik: int
+    yon: int
     sekil: str
+    oturma: str
     manzarali: bool
     durum: str
     dolu_koltuk: int

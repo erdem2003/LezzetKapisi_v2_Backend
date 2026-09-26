@@ -22,6 +22,8 @@ ESKI_DK = 45                 # bu kadar dakikadır kayıt yoksa veri "eski"
 VARSAYILAN_KALMA_DK = 45     # öğrenilecek veri yokken masa başı kalma süresi
 VARSAYILAN_GRUP = 2.0        # dolu masa yokken ortalama grup büyüklüğü
 MASA_SINIRI = 100
+_MASA = ("masa_id, alan_id, ad, koltuk, x, y, genislik, derinlik, yon, sekil, oturma, manzarali, "
+         "durum, dolu_koltuk, durum_degisti_at")
 
 SAYAC_ETKISI = {             # tur → (sütun, yön)
     "giris": ("iceride", 1),
@@ -110,7 +112,7 @@ async def isletme_var_mi(db: DB, bid: UUID) -> bool:
 
 async def masalar(db: DB, bid: UUID) -> list[dict]:
     rows = await db.fetch(
-        "SELECT masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at "
+        "SELECT masa_id, alan_id, ad, koltuk, x, y, genislik, derinlik, yon, sekil, oturma, manzarali, durum, dolu_koltuk, durum_degisti_at "
         "FROM salon_masalar WHERE business_id = $1 ORDER BY y, x", bid)
     return [dict(r) for r in rows]
 
@@ -208,44 +210,81 @@ async def kapasite_ayarla(db: DB, bid: UUID, kapasite: int | None) -> None:
     await db.execute("UPDATE doluluk_anlik SET kapasite_elle = $2 WHERE business_id = $1", bid, kapasite)
 
 
-async def masa_ekle(db: DB, bid: UUID, veri: dict) -> dict | None:
-    """Aynı hücre doluysa None (UNIQUE ihlali), sınır aşılırsa ValueError."""
-    if await db.fetchval("SELECT count(*) FROM salon_masalar WHERE business_id = $1", bid) >= MASA_SINIRI:
-        raise ValueError("masa sınırı")
-    if not await alan_isletmenin_mi(db, bid, veri["alan_id"]):
+def kaplama(m: dict) -> tuple[int, int, int, int]:
+    """Masanın ızgarada kapladığı dikdörtgen (x, y, en, boy); 90/270'te en ile boy yer değiştirir."""
+    en, boy = (m["derinlik"], m["genislik"]) if m["yon"] in (90, 270) else (m["genislik"], m["derinlik"])
+    return m["x"], m["y"], en, boy
+
+
+def cakisiyor_mu(a: dict, b: dict) -> bool:
+    ax, ay, aw, ah = kaplama(a)
+    bx, by, bw, bh = kaplama(b)
+    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+
+
+class YerlesimHatasi(ValueError):
+    """Masa alan dışına taşıyor ya da başka masayla çakışıyor (mesaj kullanıcıya gösterilir)."""
+
+
+async def _yerlesim_dogrula(conn: asyncpg.Connection, bid: UUID, masa: dict, haric: UUID | None) -> None:
+    """Alan satırını kilitler (aynı alana eşzamanlı iki yerleşim yarışmasın), sınır + çakışma bakar."""
+    alan = await conn.fetchrow(
+        "SELECT genislik, derinlik FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2 FOR UPDATE",
+        bid, masa["alan_id"])
+    if alan is None:
         raise LookupError("alan")
-    try:
-        r = await db.fetchrow(
-            """
-            INSERT INTO salon_masalar (business_id, alan_id, ad, koltuk, x, y, sekil, manzarali)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-            RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at
-            """, bid, veri["alan_id"], veri["ad"], veri["koltuk"], veri["x"], veri["y"], veri["sekil"],
-            veri["manzarali"])
-    except asyncpg.UniqueViolationError:
-        return None
+    x, y, en, boy = kaplama(masa)
+    if x + en > alan["genislik"] or y + boy > alan["derinlik"]:
+        raise YerlesimHatasi(f"Masa alanın dışına taşıyor (alan {alan['genislik']}×{alan['derinlik']}).")
+    digerleri = await conn.fetch(
+        "SELECT masa_id, ad, x, y, genislik, derinlik, yon FROM salon_masalar "
+        "WHERE alan_id = $1 AND ($2::uuid IS NULL OR masa_id <> $2)", masa["alan_id"], haric)
+    for d in digerleri:
+        if cakisiyor_mu(masa, dict(d)):
+            raise YerlesimHatasi(f"{d['ad']} masasıyla çakışıyor.")
+
+
+async def masa_ekle(db: asyncpg.Pool, bid: UUID, veri: dict) -> dict:
+    """LookupError: alan yok · YerlesimHatasi: sınır/çakışma · ValueError: masa sınırı."""
+    async with db.acquire() as conn, conn.transaction():
+        await _yerlesim_dogrula(conn, bid, veri, None)
+        if await conn.fetchval("SELECT count(*) FROM salon_masalar WHERE business_id = $1", bid) >= MASA_SINIRI:
+            raise ValueError("masa sınırı")
+        r = await conn.fetchrow(
+            f"""
+            INSERT INTO salon_masalar (business_id, alan_id, ad, koltuk, x, y, genislik, derinlik, yon,
+                                       sekil, oturma, manzarali)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            RETURNING {_MASA}
+            """, bid, veri["alan_id"], veri["ad"], veri["koltuk"], veri["x"], veri["y"], veri["genislik"],
+            veri["derinlik"], veri["yon"], veri["sekil"], veri["oturma"], veri["manzarali"])
     return dict(r)
 
 
-async def masa_guncelle(db: DB, bid: UUID, masa_id: UUID, veri: dict) -> dict | None:
-    """Düzen alanları. Koltuk azaltılırsa dolu koltuk yeni sayıya kırpılır."""
-    alanlar = {k: v for k, v in veri.items() if v is not None}
-    if "alan_id" in alanlar and not await alan_isletmenin_mi(db, bid, alanlar["alan_id"]):
-        raise LookupError("alan")
-    if not alanlar:
-        r = await db.fetchrow("SELECT masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at FROM salon_masalar WHERE business_id = $1 AND masa_id = $2", bid, masa_id)
-        return dict(r) if r else None
-    sira = list(alanlar)
-    set_ = ", ".join(f"{k} = ${i + 3}" for i, k in enumerate(sira))
-    ek = ", dolu_koltuk = least(dolu_koltuk, $%d)" % (sira.index("koltuk") + 3) if "koltuk" in alanlar else ""
-    try:
-        r = await db.fetchrow(
-            f"UPDATE salon_masalar SET {set_}{ek} WHERE business_id = $1 AND masa_id = $2 "
-            "RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at",
-            bid, masa_id, *[alanlar[k] for k in sira])
-    except asyncpg.UniqueViolationError:
-        raise ValueError("hücre dolu")
-    return dict(r) if r else None
+async def masa_guncelle(db: asyncpg.Pool, bid: UUID, masa_id: UUID, veri: dict) -> dict | None:
+    """Düzen alanları; konum/boyut/yön/alan değişirse yerleşim yeniden doğrulanır. Koltuk
+    azaltılırsa dolu koltuk yeni sayıya kırpılır (ve 0'a inerse masa boşalır)."""
+    degisen = {k: v for k, v in veri.items() if v is not None}
+    async with db.acquire() as conn, conn.transaction():
+        eski = await conn.fetchrow(
+            f"SELECT {_MASA} FROM salon_masalar WHERE business_id = $1 AND masa_id = $2 FOR UPDATE", bid, masa_id)
+        if eski is None:
+            return None
+        yeni = {**dict(eski), **degisen}
+        if degisen.keys() & {"alan_id", "x", "y", "genislik", "derinlik", "yon"}:
+            await _yerlesim_dogrula(conn, bid, yeni, masa_id)
+        if not degisen:
+            return dict(eski)
+        sira = list(degisen)
+        set_ = ", ".join(f"{k} = ${i + 3}" for i, k in enumerate(sira))
+        if "koltuk" in degisen:
+            i = sira.index("koltuk") + 3
+            set_ += (f", dolu_koltuk = least(dolu_koltuk, ${i}), "
+                     f"durum = CASE WHEN durum = 'dolu' AND least(dolu_koltuk, ${i}) = 0 THEN 'bos' ELSE durum END")
+        r = await conn.fetchrow(
+            f"UPDATE salon_masalar SET {set_} WHERE business_id = $1 AND masa_id = $2 RETURNING {_MASA}",
+            bid, masa_id, *[degisen[k] for k in sira])
+    return dict(r)
 
 
 async def masa_sil(db: DB, bid: UUID, masa_id: UUID) -> bool:
@@ -274,7 +313,7 @@ async def masa_durum(db: asyncpg.Connection, bid: UUID, masa_id: UUID, yapan: UU
            SET durum = $3, dolu_koltuk = $4,
                durum_degisti_at = CASE WHEN $5 THEN now() ELSE durum_degisti_at END
          WHERE business_id = $1 AND masa_id = $2
-        RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at
+        RETURNING masa_id, alan_id, ad, koltuk, x, y, genislik, derinlik, yon, sekil, oturma, manzarali, durum, dolu_koltuk, durum_degisti_at
         """, bid, masa_id, yeni, dolu_koltuk, degisti)
     sure = None
     if degisti and eski["durum"] == "dolu":
@@ -291,7 +330,7 @@ async def masa_durum(db: asyncpg.Connection, bid: UUID, masa_id: UUID, yapan: UU
 # Alanlar (kat / bölüm)
 # ---------------------------------------------------------------------------
 ALAN_SINIRI = 10
-_ALAN = "alan_id, ad, tur, sira, ortam, manzara"
+_ALAN = "alan_id, ad, tur, sira, ortam, manzara, genislik, derinlik"
 
 
 async def alanlar(db: DB, bid: UUID) -> list[dict]:
@@ -310,9 +349,10 @@ async def alan_ekle(db: DB, bid: UUID, veri: dict) -> dict | None:
         raise ValueError("alan sınırı")
     try:
         r = await db.fetchrow(
-            f"INSERT INTO salon_alanlari (business_id, ad, tur, sira, ortam, manzara) "
-            f"VALUES ($1, $2, $3, $4, $5, $6) RETURNING {_ALAN}",
-            bid, veri["ad"], veri["tur"], veri["sira"], veri["ortam"], veri["manzara"])
+            f"INSERT INTO salon_alanlari (business_id, ad, tur, sira, ortam, manzara, genislik, derinlik) "
+            f"VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING {_ALAN}",
+            bid, veri["ad"], veri["tur"], veri["sira"], veri["ortam"], veri["manzara"],
+            veri["genislik"], veri["derinlik"])
     except asyncpg.UniqueViolationError:
         return None
     return dict(r)
@@ -323,6 +363,17 @@ async def alan_guncelle(db: DB, bid: UUID, alan_id: UUID, veri: dict) -> dict | 
     if not alan:
         r = await db.fetchrow(f"SELECT {_ALAN} FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2", bid, alan_id)
         return dict(r) if r else None
+    if alan.keys() & {"genislik", "derinlik"}:
+        # Küçültme: içindeki masalar yeni sınıra sığmalı.
+        mevcut = await db.fetchrow("SELECT genislik, derinlik FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2",
+                                   bid, alan_id)
+        if mevcut is None:
+            return None
+        g, d = alan.get("genislik", mevcut["genislik"]), alan.get("derinlik", mevcut["derinlik"])
+        for m in await db.fetch("SELECT ad, x, y, genislik, derinlik, yon FROM salon_masalar WHERE alan_id = $1", alan_id):
+            x, y, en, boy = kaplama(dict(m))
+            if x + en > g or y + boy > d:
+                raise YerlesimHatasi(f"{m['ad']} masası yeni sınırın dışında kalıyor; önce masayı taşı.")
     sira = list(alan)
     set_ = ", ".join(f"{k} = ${i + 3}" for i, k in enumerate(sira))
     try:

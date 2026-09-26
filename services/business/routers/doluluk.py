@@ -224,6 +224,8 @@ async def alan_guncelle(alan_id: UUID, body: AlanGuncelleIn,
                         y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
     try:
         a = await dr.alan_guncelle(get_pool(), y.isletme_id, alan_id, body.model_dump())
+    except dr.YerlesimHatasi as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError:
         raise HTTPException(status_code=409, detail="Bu adda bir kat/bölüm zaten var.")
     if a is None:
@@ -250,10 +252,10 @@ async def masa_ekle(body: MasaIn, y: Yetkili = Depends(isletme_yetkisi("masa_duz
         m = await dr.masa_ekle(get_pool(), y.isletme_id, body.model_dump())
     except LookupError:
         raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
+    except dr.YerlesimHatasi as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError:
         raise HTTPException(status_code=409, detail=f"En fazla {dr.MASA_SINIRI} masa eklenebilir.")
-    if m is None:
-        raise HTTPException(status_code=409, detail="Bu konumda zaten bir masa var.")
     await cache.delete(_doluluk_anahtari(y.isletme_id))
     return m
 
@@ -265,8 +267,8 @@ async def masa_guncelle(masa_id: UUID, body: MasaGuncelleIn,
         m = await dr.masa_guncelle(get_pool(), y.isletme_id, masa_id, body.model_dump())
     except LookupError:
         raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
-    except ValueError:
-        raise HTTPException(status_code=409, detail="Bu konumda zaten bir masa var.")
+    except dr.YerlesimHatasi as e:
+        raise HTTPException(status_code=409, detail=str(e))
     if m is None:
         raise HTTPException(status_code=404, detail="Masa bulunamadı.")
     await cache.delete(_doluluk_anahtari(y.isletme_id))

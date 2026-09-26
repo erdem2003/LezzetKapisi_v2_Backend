@@ -351,7 +351,7 @@ async def test_katlar_bolumler_manzara(business_client):
                      json={"alan_id": zemin["alan_id"], "ad": "Z1", "koltuk": 4, "x": 0, "y": 0})).json()
     d1 = (await post("/business-api/salon/masalar", headers=sahip,
                      json={"alan_id": ust["alan_id"], "ad": "D1", "koltuk": 2, "x": 0, "y": 0,
-                           "sekil": "loca", "manzarali": True})).json()
+                           "oturma": "u_koltuk", "manzarali": True})).json()
     await post("/business-api/salon/masalar", headers=sahip,
                json={"alan_id": ust["alan_id"], "ad": "B1", "koltuk": 1, "x": 3, "y": 0, "sekil": "bar"})
     await business_client.put(f"/business-api/salon/masalar/{a1['masa_id']}/durum", headers=sahip,
@@ -389,3 +389,53 @@ async def test_katlar_bolumler_manzara(business_client):
     # işletme silinince alanlar/masalar da gider (NO ACTION FK, aynı ifadede CASCADE)
     await pool.execute("DELETE FROM businesses WHERE business_id = $1", bid)
     assert await pool.fetchval("SELECT count(*) FROM salon_alanlari WHERE business_id = $1", bid) == 0
+
+
+
+async def test_yerlesim_boyut_yon_oturma(business_client):
+    """Çok hücreli ve dönük masalar: alan sınırı, çakışma, döndürme, alan küçültme."""
+    from services.business.db import get_pool
+    bid = await _isletme(get_pool())
+    sahip = _bas(bid, "business")
+    post, patch = business_client.post, business_client.patch
+    alan = (await post("/business-api/salon/alanlar", headers=sahip,
+                       json={"ad": "Bölüm 1", "tur": "bolum", "genislik": 6, "derinlik": 4})).json()
+    assert (alan["genislik"], alan["derinlik"]) == (6, 4)
+    A = alan["alan_id"]
+    uzun = (await post("/business-api/salon/masalar", headers=sahip,
+                       json={"alan_id": A, "ad": "U1", "koltuk": 6, "x": 0, "y": 0, "genislik": 3,
+                             "derinlik": 1, "sekil": "dikdortgen", "oturma": "bank"})).json()
+    assert uzun["oturma"] == "bank" and uzun["genislik"] == 3
+
+    r = await post("/business-api/salon/masalar", headers=sahip,
+                   json={"alan_id": A, "ad": "K1", "koltuk": 2, "x": 2, "y": 0})
+    assert r.status_code == 409 and "U1" in r.json()["detail"]              # U1'in 3. hücresi
+    r = await post("/business-api/salon/masalar", headers=sahip,
+                   json={"alan_id": A, "ad": "K2", "koltuk": 2, "x": 5, "y": 3, "genislik": 2})
+    assert r.status_code == 409 and "dışına" in r.json()["detail"]
+    l = (await post("/business-api/salon/masalar", headers=sahip,
+                    json={"alan_id": A, "ad": "L1", "koltuk": 5, "x": 4, "y": 1, "genislik": 2, "derinlik": 2,
+                          "sekil": "kare", "oturma": "l_koltuk"})).json()
+
+    # döndürme: 3×1 masa 90° dönünce 1×3 olur → x=0'da y 0-2'yi kaplar; alan derinliği 4, sığar
+    r = await patch(f"/business-api/salon/masalar/{uzun['masa_id']}", headers=sahip, json={"yon": 90})
+    assert r.status_code == 200 and r.json()["yon"] == 90
+    # artık (2,0) boş
+    r = await post("/business-api/salon/masalar", headers=sahip,
+                   json={"alan_id": A, "ad": "K1", "koltuk": 2, "x": 2, "y": 0, "sekil": "yuvarlak",
+                         "oturma": "berjer"})
+    assert r.status_code == 201
+    # L1'i K1'in üstüne taşımak çakışır
+    r = await patch(f"/business-api/salon/masalar/{l['masa_id']}", headers=sahip, json={"x": 1, "y": 0})
+    assert r.status_code == 409
+
+    # alan küçültme: L1 (4..5, 1..2) 5 genişliğe sığmaz
+    r = await patch(f"/business-api/salon/alanlar/{A}", headers=sahip, json={"genislik": 5})
+    assert r.status_code == 409 and "L1" in r.json()["detail"]
+    r = await patch(f"/business-api/salon/alanlar/{A}", headers=sahip, json={"genislik": 10})
+    assert r.status_code == 200 and r.json()["genislik"] == 10
+
+    r = await business_client.get(f"/business-api/businesses/{bid}/doluluk")
+    masa = {m["ad"]: m for m in r.json()["masalar"]}
+    assert masa["L1"]["oturma"] == "l_koltuk" and masa["K1"]["oturma"] == "berjer"
+    assert r.json()["alanlar"][0]["genislik"] == 10

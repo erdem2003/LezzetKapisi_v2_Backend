@@ -44,15 +44,23 @@ CREATE TABLE salon_alanlari (
     ortam       TEXT NOT NULL DEFAULT 'ic' CHECK (ortam IN ('ic', 'teras', 'bahce', 'cati', 'dis')),
     manzara     TEXT NOT NULL DEFAULT 'yok'
                 CHECK (manzara IN ('yok', 'deniz', 'orman', 'dag', 'gol', 'sehir', 'bahce')),
+    -- Alanın ızgara ölçüsü (hücre): düzenleyici ve sahne buna göre çizilir; masa dışına taşamaz.
+    genislik    SMALLINT NOT NULL DEFAULT 8 CHECK (genislik BETWEEN 3 AND 30),
+    derinlik    SMALLINT NOT NULL DEFAULT 6 CHECK (derinlik BETWEEN 3 AND 30),
     UNIQUE (business_id, ad)
 );
 CREATE INDEX idx_salon_alanlari_business ON salon_alanlari (business_id, sira);
 -- Keşif filtresi ("deniz manzaralı") alan manzarasından.
 CREATE INDEX idx_salon_alanlari_manzara ON salon_alanlari (manzara) WHERE manzara <> 'yok';
 
--- Masalar: alan içinde ızgara koordinatı (x, y), izometrik çizim mobilde. Aynı alanda aynı
--- hücreye iki masa konmaz. Masası olan alan silinemez (NO ACTION; RESTRICT değil: işletme
--- silinirken alan ve masa aynı ifadede CASCADE ile gider, kontrol ifade sonunda yapılmalı).
+-- Masalar: alan içinde ızgara dikdörtgeni (x, y, genislik × derinlik hücre), izometrik çizim
+-- mobilde. Masa şekli ile oturma stili AYRI: aynı yuvarlak masanın etrafında sandalye de,
+-- berjer de, bank da olabilir; L/U koltuk (loca) oturma stilidir. `yon` masanın ve oturma
+-- düzeninin dönüşü — 90/270'te genişlik ile derinlik yer değiştirir.
+-- Çakışma (iki masa aynı hücrelere taşmasın) ve alan sınırı çok hücreli + dönük masalar
+-- için SQL UNIQUE ile ifade edilemiyor; repository'de alan satırı kilitlenerek kontrol edilir.
+-- Masası olan alan silinemez (NO ACTION; RESTRICT değil: işletme silinirken alan ve masa aynı
+-- ifadede CASCADE ile gider, kontrol ifade sonunda yapılmalı).
 -- manzarali: cam kenarı / manzaraya bakan masa ("deniz manzaralı 2 boş masa").
 CREATE TABLE salon_masalar (
     masa_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -62,16 +70,20 @@ CREATE TABLE salon_masalar (
     koltuk           SMALLINT NOT NULL CHECK (koltuk BETWEEN 1 AND 20),
     x                SMALLINT NOT NULL CHECK (x BETWEEN 0 AND 29),
     y                SMALLINT NOT NULL CHECK (y BETWEEN 0 AND 29),
+    genislik         SMALLINT NOT NULL DEFAULT 1 CHECK (genislik BETWEEN 1 AND 4),
+    derinlik         SMALLINT NOT NULL DEFAULT 1 CHECK (derinlik BETWEEN 1 AND 4),
+    yon              SMALLINT NOT NULL DEFAULT 0 CHECK (yon IN (0, 90, 180, 270)),
     sekil            TEXT NOT NULL DEFAULT 'kare'
-                     CHECK (sekil IN ('kare', 'yuvarlak', 'uzun', 'bar', 'loca')),
+                     CHECK (sekil IN ('kare', 'yuvarlak', 'oval', 'dikdortgen', 'bar')),
+    oturma           TEXT NOT NULL DEFAULT 'sandalye'
+                     CHECK (oturma IN ('sandalye', 'berjer', 'tabure', 'bank', 'l_koltuk', 'u_koltuk')),
     manzarali        BOOLEAN NOT NULL DEFAULT false,
     durum            TEXT NOT NULL DEFAULT 'bos'
                      CHECK (durum IN ('bos', 'dolu', 'rezerve', 'temizleniyor')),
     dolu_koltuk      SMALLINT NOT NULL DEFAULT 0,
     durum_degisti_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (dolu_koltuk BETWEEN 0 AND koltuk),
-    CHECK ((durum = 'dolu') = (dolu_koltuk > 0)),
-    UNIQUE (alan_id, x, y)
+    CHECK ((durum = 'dolu') = (dolu_koltuk > 0))
 );
 CREATE INDEX idx_salon_masalar_business ON salon_masalar (business_id);
 CREATE INDEX idx_salon_masalar_alan ON salon_masalar (alan_id);
