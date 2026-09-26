@@ -278,6 +278,8 @@ async def nearby(
     open_now: bool = Query(False, description="#1 — yalnızca ŞU AN açık olanlar"),
     price_level: int | None = Query(None, ge=1, le=4, description="#1 — fiyat segmenti (1=₺ … 4=₺₺₺₺)"),
     sakin: bool = Query(False, description="Faz 10 — yalnız şu an sakin olanlar (doluluk < %50, kuyruk yok, veri taze)"),
+    manzara: str | None = Query(None, pattern="^(deniz|orman|dag|gol|sehir|bahce)$",
+                                description="Faz 10 — yalnız bu manzaraya sahip kat/bölümü olanlar"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).
@@ -285,16 +287,24 @@ async def nearby(
     Faz 10: her satıra doluluk rozeti; `sakin` filtresi rozet üzerinden uygulanır (doluluk
     verisi girmeyen işletme "sakin" sayılmaz — bilinmeyeni sakin göstermek yanıltırdı)."""
     pool = get_pool()
-    rows = await br.list_nearby(pool, lat, lng, radius_m, 100 if sakin else limit,
+    genis = sakin or manzara is not None           # süzülecekse önce daha çok aday al
+    rows = await br.list_nearby(pool, lat, lng, radius_m, 100 if genis else limit,
                                 open_now=open_now, price_level=price_level)
     liste = await _attach_stats(pool, [dict(r) for r in rows])   # mesafe_m korunur, stats bindirilir
-    rozet = await doluluk_repo.rozetler(pool, [r["business_id"] for r in liste])
+    idler = [r["business_id"] for r in liste]
+    rozet = await doluluk_repo.rozetler(pool, idler)
+    manz = await doluluk_repo.manzaralar(pool, idler)
     for r in liste:
-        r["doluluk"] = rozet.get(str(r["business_id"]))
+        k = str(r["business_id"])
+        if k in rozet or k in manz:
+            r["doluluk"] = {**rozet.get(k, {}), "manzaralar": manz.get(k, [])}
+    if manzara:
+        liste = [r for r in liste if r.get("doluluk") and manzara in r["doluluk"]["manzaralar"]]
     if sakin:
-        liste = [r for r in liste if r["doluluk"] and not r["doluluk"]["eski_mi"]
-                 and r["doluluk"]["oran"] < 0.5 and r["doluluk"]["kuyruk"] == 0][:limit]
-    return liste
+        liste = [r for r in liste if r.get("doluluk") and r["doluluk"].get("oran") is not None
+                 and not r["doluluk"]["eski_mi"] and r["doluluk"]["oran"] < 0.5
+                 and r["doluluk"]["kuyruk"] == 0]
+    return liste[:limit]
 
 
 # ---------------------------------------------------------------------------

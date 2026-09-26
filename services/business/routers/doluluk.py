@@ -30,7 +30,7 @@ from services.business.config import settings
 from services.business.db import get_pool
 from services.business.repository import doluluk_repo as dr
 from services.business.schemas import (
-    BenOut, CalisanGuncelleIn, CalisanOlusturIn, CalisanOut, CalisanSifreIn, DolulukOlayIn,
+    AlanGuncelleIn, AlanIn, AlanOut, BenOut, CalisanGuncelleIn, CalisanOlusturIn, CalisanOut, CalisanSifreIn, DolulukOlayIn,
     DolulukOut, HaberVerIn, KapasiteIn, MasaDurumIn, MasaGuncelleIn, MasaIn, MasaOut, RaporOut,
 )
 from services.business.yetki import Yetkili, calisan_cache_anahtari, isletme_yetkisi
@@ -205,11 +205,51 @@ async def salon(y: Yetkili = Depends(isletme_yetkisi())):
     return DolulukOut(**await dr.durum(get_pool(), y.isletme_id))
 
 
+@router.post("/salon/alanlar", response_model=AlanOut, status_code=201)
+async def alan_ekle(body: AlanIn, y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
+    """Kat ya da bölüm. Manzara (deniz/orman/…) keşifte filtre ve rozet olur."""
+    await _profil_sart(y.isletme_id)
+    try:
+        a = await dr.alan_ekle(get_pool(), y.isletme_id, {**body.model_dump(), "ad": body.ad.strip()})
+    except ValueError:
+        raise HTTPException(status_code=409, detail=f"En fazla {dr.ALAN_SINIRI} kat/bölüm eklenebilir.")
+    if a is None:
+        raise HTTPException(status_code=409, detail="Bu adda bir kat/bölüm zaten var.")
+    await cache.delete(_doluluk_anahtari(y.isletme_id))
+    return a
+
+
+@router.patch("/salon/alanlar/{alan_id}", response_model=AlanOut)
+async def alan_guncelle(alan_id: UUID, body: AlanGuncelleIn,
+                        y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
+    try:
+        a = await dr.alan_guncelle(get_pool(), y.isletme_id, alan_id, body.model_dump())
+    except ValueError:
+        raise HTTPException(status_code=409, detail="Bu adda bir kat/bölüm zaten var.")
+    if a is None:
+        raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
+    await cache.delete(_doluluk_anahtari(y.isletme_id))
+    return a
+
+
+@router.delete("/salon/alanlar/{alan_id}", status_code=204)
+async def alan_sil(alan_id: UUID, y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
+    try:
+        ok = await dr.alan_sil(get_pool(), y.isletme_id, alan_id)
+    except ValueError:
+        raise HTTPException(status_code=409, detail="Önce bu kattaki/bölümdeki masaları taşı ya da sil.")
+    if not ok:
+        raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
+    await cache.delete(_doluluk_anahtari(y.isletme_id))
+
+
 @router.post("/salon/masalar", response_model=MasaOut, status_code=201)
 async def masa_ekle(body: MasaIn, y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
     await _profil_sart(y.isletme_id)
     try:
         m = await dr.masa_ekle(get_pool(), y.isletme_id, body.model_dump())
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
     except ValueError:
         raise HTTPException(status_code=409, detail=f"En fazla {dr.MASA_SINIRI} masa eklenebilir.")
     if m is None:
@@ -223,6 +263,8 @@ async def masa_guncelle(masa_id: UUID, body: MasaGuncelleIn,
                         y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
     try:
         m = await dr.masa_guncelle(get_pool(), y.isletme_id, masa_id, body.model_dump())
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Kat/bölüm bulunamadı.")
     except ValueError:
         raise HTTPException(status_code=409, detail="Bu konumda zaten bir masa var.")
     if m is None:

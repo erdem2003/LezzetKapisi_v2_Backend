@@ -110,7 +110,7 @@ async def isletme_var_mi(db: DB, bid: UUID) -> bool:
 
 async def masalar(db: DB, bid: UUID) -> list[dict]:
     rows = await db.fetch(
-        "SELECT masa_id, ad, koltuk, x, y, sekil, bolge, durum, dolu_koltuk, durum_degisti_at "
+        "SELECT masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at "
         "FROM salon_masalar WHERE business_id = $1 ORDER BY y, x", bid)
     return [dict(r) for r in rows]
 
@@ -132,9 +132,19 @@ async def durum(db: DB, bid: UUID) -> dict:
     anlik = dict(await db.fetchrow(
         "SELECT iceride, kuyruk, kapasite_elle, guncellendi_at FROM doluluk_anlik WHERE business_id = $1", bid))
     m = await masalar(db, bid)
-    sonuc = hesapla(anlik, m, await ort_kalma_dk(db, bid))
+    kalma = await ort_kalma_dk(db, bid)
+    sonuc = hesapla(anlik, m, kalma)
     sonuc["kapasite_elle"] = anlik["kapasite_elle"]
     sonuc["masalar"] = m
+    # Kat/bölüm başına oran ve boş masa: kullanıcı "2. katta yer var" görsün.
+    sonuc["alanlar"] = []
+    for a in await alanlar(db, bid):
+        am = [x for x in m if x["alan_id"] == a["alan_id"]]
+        h = hesapla({**anlik, "kuyruk": 0, "kapasite_elle": None}, am, kalma) if am else None
+        sonuc["alanlar"].append({**a, "oran": h["oran"] if h else None, "masa_sayisi": len(am),
+                                 "bos_masa": h["bos_masa"] if h else 0,
+                                 "bos_koltuk": sum(x["koltuk"] - x["dolu_koltuk"] for x in am if x["durum"] in ("bos", "dolu"))})
+    sonuc["manzarali_bos_masa"] = sum(1 for x in m if x["manzarali"] and x["durum"] == "bos")
     return sonuc
 
 
@@ -202,13 +212,16 @@ async def masa_ekle(db: DB, bid: UUID, veri: dict) -> dict | None:
     """Aynı hücre doluysa None (UNIQUE ihlali), sınır aşılırsa ValueError."""
     if await db.fetchval("SELECT count(*) FROM salon_masalar WHERE business_id = $1", bid) >= MASA_SINIRI:
         raise ValueError("masa sınırı")
+    if not await alan_isletmenin_mi(db, bid, veri["alan_id"]):
+        raise LookupError("alan")
     try:
         r = await db.fetchrow(
             """
-            INSERT INTO salon_masalar (business_id, ad, koltuk, x, y, sekil, bolge)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
-            RETURNING masa_id, ad, koltuk, x, y, sekil, bolge, durum, dolu_koltuk, durum_degisti_at
-            """, bid, veri["ad"], veri["koltuk"], veri["x"], veri["y"], veri["sekil"], veri["bolge"])
+            INSERT INTO salon_masalar (business_id, alan_id, ad, koltuk, x, y, sekil, manzarali)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at
+            """, bid, veri["alan_id"], veri["ad"], veri["koltuk"], veri["x"], veri["y"], veri["sekil"],
+            veri["manzarali"])
     except asyncpg.UniqueViolationError:
         return None
     return dict(r)
@@ -217,8 +230,10 @@ async def masa_ekle(db: DB, bid: UUID, veri: dict) -> dict | None:
 async def masa_guncelle(db: DB, bid: UUID, masa_id: UUID, veri: dict) -> dict | None:
     """Düzen alanları. Koltuk azaltılırsa dolu koltuk yeni sayıya kırpılır."""
     alanlar = {k: v for k, v in veri.items() if v is not None}
+    if "alan_id" in alanlar and not await alan_isletmenin_mi(db, bid, alanlar["alan_id"]):
+        raise LookupError("alan")
     if not alanlar:
-        r = await db.fetchrow("SELECT * FROM salon_masalar WHERE business_id = $1 AND masa_id = $2", bid, masa_id)
+        r = await db.fetchrow("SELECT masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at FROM salon_masalar WHERE business_id = $1 AND masa_id = $2", bid, masa_id)
         return dict(r) if r else None
     sira = list(alanlar)
     set_ = ", ".join(f"{k} = ${i + 3}" for i, k in enumerate(sira))
@@ -226,7 +241,7 @@ async def masa_guncelle(db: DB, bid: UUID, masa_id: UUID, veri: dict) -> dict | 
     try:
         r = await db.fetchrow(
             f"UPDATE salon_masalar SET {set_}{ek} WHERE business_id = $1 AND masa_id = $2 "
-            "RETURNING masa_id, ad, koltuk, x, y, sekil, bolge, durum, dolu_koltuk, durum_degisti_at",
+            "RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at",
             bid, masa_id, *[alanlar[k] for k in sira])
     except asyncpg.UniqueViolationError:
         raise ValueError("hücre dolu")
@@ -259,7 +274,7 @@ async def masa_durum(db: asyncpg.Connection, bid: UUID, masa_id: UUID, yapan: UU
            SET durum = $3, dolu_koltuk = $4,
                durum_degisti_at = CASE WHEN $5 THEN now() ELSE durum_degisti_at END
          WHERE business_id = $1 AND masa_id = $2
-        RETURNING masa_id, ad, koltuk, x, y, sekil, bolge, durum, dolu_koltuk, durum_degisti_at
+        RETURNING masa_id, alan_id, ad, koltuk, x, y, sekil, manzarali, durum, dolu_koltuk, durum_degisti_at
         """, bid, masa_id, yeni, dolu_koltuk, degisti)
     sure = None
     if degisti and eski["durum"] == "dolu":
@@ -270,6 +285,72 @@ async def masa_durum(db: asyncpg.Connection, bid: UUID, masa_id: UUID, yapan: UU
             "VALUES ($1, $2, $3, $4, $5, $6)", bid, yapan, f"masa_{yeni}", dolu_koltuk, masa_id, sure)
     await db.execute("UPDATE doluluk_anlik SET guncellendi_at = now() WHERE business_id = $1", bid)
     return dict(r)
+
+
+# ---------------------------------------------------------------------------
+# Alanlar (kat / bölüm)
+# ---------------------------------------------------------------------------
+ALAN_SINIRI = 10
+_ALAN = "alan_id, ad, tur, sira, ortam, manzara"
+
+
+async def alanlar(db: DB, bid: UUID) -> list[dict]:
+    return [dict(r) for r in await db.fetch(
+        f"SELECT {_ALAN} FROM salon_alanlari WHERE business_id = $1 ORDER BY sira, ad", bid)]
+
+
+async def alan_isletmenin_mi(db: DB, bid: UUID, alan_id: UUID) -> bool:
+    return await db.fetchval(
+        "SELECT true FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2", bid, alan_id) is True
+
+
+async def alan_ekle(db: DB, bid: UUID, veri: dict) -> dict | None:
+    """Aynı adlı alan varsa None; sınır aşılırsa ValueError."""
+    if await db.fetchval("SELECT count(*) FROM salon_alanlari WHERE business_id = $1", bid) >= ALAN_SINIRI:
+        raise ValueError("alan sınırı")
+    try:
+        r = await db.fetchrow(
+            f"INSERT INTO salon_alanlari (business_id, ad, tur, sira, ortam, manzara) "
+            f"VALUES ($1, $2, $3, $4, $5, $6) RETURNING {_ALAN}",
+            bid, veri["ad"], veri["tur"], veri["sira"], veri["ortam"], veri["manzara"])
+    except asyncpg.UniqueViolationError:
+        return None
+    return dict(r)
+
+
+async def alan_guncelle(db: DB, bid: UUID, alan_id: UUID, veri: dict) -> dict | None:
+    alan = {k: v for k, v in veri.items() if v is not None}
+    if not alan:
+        r = await db.fetchrow(f"SELECT {_ALAN} FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2", bid, alan_id)
+        return dict(r) if r else None
+    sira = list(alan)
+    set_ = ", ".join(f"{k} = ${i + 3}" for i, k in enumerate(sira))
+    try:
+        r = await db.fetchrow(
+            f"UPDATE salon_alanlari SET {set_} WHERE business_id = $1 AND alan_id = $2 RETURNING {_ALAN}",
+            bid, alan_id, *[alan[k] for k in sira])
+    except asyncpg.UniqueViolationError:
+        raise ValueError("ad kullanılıyor")
+    return dict(r) if r else None
+
+
+async def alan_sil(db: DB, bid: UUID, alan_id: UUID) -> bool:
+    """Masası olan alan silinmez (FK) → ValueError."""
+    try:
+        return await db.fetchval(
+            "DELETE FROM salon_alanlari WHERE business_id = $1 AND alan_id = $2 RETURNING true", bid, alan_id) is True
+    except asyncpg.ForeignKeyViolationError:
+        raise ValueError("alanda masa var")
+
+
+async def manzaralar(db: DB, ids: list[UUID]) -> dict[str, list[str]]:
+    """İşletme → manzara listesi (keşif rozeti ve filtresi)."""
+    if not ids:
+        return {}
+    rows = await db.fetch(
+        "SELECT business_id, array_agg(DISTINCT manzara ORDER BY manzara) AS m FROM salon_alanlari "
+        "WHERE business_id = ANY($1::uuid[]) AND manzara <> 'yok' GROUP BY business_id", ids)
+    return {str(r["business_id"]): list(r["m"]) for r in rows}
 
 
 # ---------------------------------------------------------------------------

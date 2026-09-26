@@ -114,7 +114,7 @@ SERVICES = {
         # check_ins businesses'tan ONCE: business_comments.check_in_id ona bakiyor
         # cekilis_* tabloları da AYNI nedenle cekilisler'den ÖNCE (child FK'ler)
         # ve cekilisler businesses'tan ÖNCE (business_id FK'si var).
-        ["calisanlar", "doluluk_anlik", "salon_masalar", "doluluk_olaylari",
+        ["calisanlar", "doluluk_anlik", "salon_masalar", "salon_alanlari", "doluluk_olaylari",
          "doluluk_abonelik", "doluluk_saatlik",
          "business_comment_votes", "business_comment_reports", "business_answers",
          "business_questions", "business_view_stats", "business_verifications",

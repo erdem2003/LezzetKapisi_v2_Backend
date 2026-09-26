@@ -721,22 +721,59 @@ class KapasiteIn(BaseModel):
     kapasite: int | None = Field(None, ge=1, le=5000)          # None → elle kapasite kaldırılır
 
 
+Sekil = Literal["kare", "yuvarlak", "uzun", "bar", "loca"]
+Ortam = Literal["ic", "teras", "bahce", "cati", "dis"]
+Manzara = Literal["yok", "deniz", "orman", "dag", "gol", "sehir", "bahce"]
+
+
+class AlanIn(BaseModel):
+    """Kat (Zemin, 1. kat, Çatı) ya da bölüm (Bölüm 1, Teras)."""
+    ad: str = Field(..., min_length=1, max_length=30)
+    tur: Literal["kat", "bolum"] = "kat"
+    sira: int = Field(0, ge=0, le=20)
+    ortam: Ortam = "ic"
+    manzara: Manzara = "yok"
+
+
+class AlanGuncelleIn(BaseModel):
+    ad: str | None = Field(None, min_length=1, max_length=30)
+    tur: Literal["kat", "bolum"] | None = None
+    sira: int | None = Field(None, ge=0, le=20)
+    ortam: Ortam | None = None
+    manzara: Manzara | None = None
+
+
+class AlanOut(BaseModel):
+    alan_id: UUID
+    ad: str
+    tur: str
+    sira: int
+    ortam: str
+    manzara: str
+    oran: float | None = None
+    masa_sayisi: int = 0
+    bos_masa: int = 0
+    bos_koltuk: int = 0
+
+
 class MasaIn(BaseModel):
+    alan_id: UUID
     ad: str = Field(..., min_length=1, max_length=20)
     koltuk: int = Field(4, ge=1, le=20)
     x: int = Field(..., ge=0, le=29)
     y: int = Field(..., ge=0, le=29)
-    sekil: Literal["kare", "yuvarlak", "uzun"] = "kare"
-    bolge: Literal["ic", "dis", "teras"] = "ic"
+    sekil: Sekil = "kare"
+    manzarali: bool = False                        # cam kenarı / manzaraya bakan masa
 
 
 class MasaGuncelleIn(BaseModel):
+    alan_id: UUID | None = None                    # masayı başka kata/bölüme taşı
     ad: str | None = Field(None, min_length=1, max_length=20)
     koltuk: int | None = Field(None, ge=1, le=20)
     x: int | None = Field(None, ge=0, le=29)
     y: int | None = Field(None, ge=0, le=29)
-    sekil: Literal["kare", "yuvarlak", "uzun"] | None = None
-    bolge: Literal["ic", "dis", "teras"] | None = None
+    sekil: Sekil | None = None
+    manzarali: bool | None = None
 
 
 class MasaDurumIn(BaseModel):
@@ -746,12 +783,13 @@ class MasaDurumIn(BaseModel):
 
 class MasaOut(BaseModel):
     masa_id: UUID
+    alan_id: UUID
     ad: str
     koltuk: int
     x: int
     y: int
     sekil: str
-    bolge: str
+    manzarali: bool
     durum: str
     dolu_koltuk: int
     durum_degisti_at: datetime
@@ -770,14 +808,17 @@ class DolulukOut(BaseModel):
     guncellendi_at: datetime | None
     eski_mi: bool
     kapasite_elle: int | None = None
+    alanlar: list[AlanOut] = []
     masalar: list[MasaOut] = []
+    manzarali_bos_masa: int = 0
     abone: bool = False                                          # oturumdaki kullanıcı "haber ver" demiş mi
 
 
 class DolulukRozetOut(BaseModel):
-    oran: float
-    kuyruk: int
-    eski_mi: bool
+    oran: float | None = None                      # None → doluluk girilmiyor ama manzara var
+    kuyruk: int = 0
+    eski_mi: bool = True
+    manzaralar: list[str] = []
 
 
 class HaberVerIn(BaseModel):

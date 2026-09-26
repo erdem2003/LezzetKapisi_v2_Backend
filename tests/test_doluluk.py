@@ -199,12 +199,14 @@ async def test_salon_masalar(business_client, sahte_auth):
     pool = get_pool()
     bid = await _isletme(pool)
     sahip = _bas(bid, "business")
+    alan = (await business_client.post("/business-api/salon/alanlar", headers=sahip,
+                                       json={"ad": "Zemin"})).json()["alan_id"]
     m1 = (await business_client.post("/business-api/salon/masalar", headers=sahip,
-                                     json={"ad": "M1", "koltuk": 4, "x": 0, "y": 0})).json()
+                                     json={"alan_id": alan, "ad": "M1", "koltuk": 4, "x": 0, "y": 0})).json()
     await business_client.post("/business-api/salon/masalar", headers=sahip,
-                               json={"ad": "M2", "koltuk": 4, "x": 2, "y": 0, "sekil": "yuvarlak"})
+                               json={"alan_id": alan, "ad": "M2", "koltuk": 4, "x": 2, "y": 0, "sekil": "yuvarlak"})
     r = await business_client.post("/business-api/salon/masalar", headers=sahip,
-                                   json={"ad": "M3", "koltuk": 2, "x": 0, "y": 0})
+                                   json={"alan_id": alan, "ad": "M3", "koltuk": 2, "x": 0, "y": 0})
     assert r.status_code == 409                                              # aynı hücre
 
     # yalnız masa_durum yetkili çalışan: durum değiştirir ama düzen değiştiremez
@@ -323,3 +325,67 @@ async def test_populer_saat_kaynagi_ve_rapor(business_client, sahte_auth):
     assert d["giris"] == 3 and d["siparis"] == 2
     adlar = {k["ad"]: k["kayit"] for k in d["kisi_bazinda"]}
     assert adlar == {"Ali": 1, "İşletme sahibi": 1}
+
+
+
+# ---------------------------------------------------------------------------
+# kat / bölüm / manzara
+# ---------------------------------------------------------------------------
+async def test_katlar_bolumler_manzara(business_client):
+    from services.business.db import get_pool
+    pool = get_pool()
+    bid = await _isletme(pool, "Sahil Balık", 41.0, 29.0)
+    sahip = _bas(bid, "business")
+    post = business_client.post
+
+    zemin = (await post("/business-api/salon/alanlar", headers=sahip,
+                        json={"ad": "Zemin kat", "tur": "kat", "sira": 0})).json()
+    ust = (await post("/business-api/salon/alanlar", headers=sahip,
+                      json={"ad": "1. kat", "tur": "kat", "sira": 1, "ortam": "teras", "manzara": "deniz"})).json()
+    assert ust["manzara"] == "deniz" and ust["ortam"] == "teras"
+    r = await post("/business-api/salon/alanlar", headers=sahip, json={"ad": "1. kat"})
+    assert r.status_code == 409                                                # aynı ad
+
+    # aynı koordinat farklı katta serbest
+    a1 = (await post("/business-api/salon/masalar", headers=sahip,
+                     json={"alan_id": zemin["alan_id"], "ad": "Z1", "koltuk": 4, "x": 0, "y": 0})).json()
+    d1 = (await post("/business-api/salon/masalar", headers=sahip,
+                     json={"alan_id": ust["alan_id"], "ad": "D1", "koltuk": 2, "x": 0, "y": 0,
+                           "sekil": "loca", "manzarali": True})).json()
+    await post("/business-api/salon/masalar", headers=sahip,
+               json={"alan_id": ust["alan_id"], "ad": "B1", "koltuk": 1, "x": 3, "y": 0, "sekil": "bar"})
+    await business_client.put(f"/business-api/salon/masalar/{a1['masa_id']}/durum", headers=sahip,
+                              json={"durum": "dolu"})
+
+    r = await business_client.get(f"/business-api/businesses/{bid}/doluluk")
+    d = r.json()
+    alan = {a["ad"]: a for a in d["alanlar"]}
+    assert [a["ad"] for a in d["alanlar"]] == ["Zemin kat", "1. kat"]         # sıraya göre
+    assert alan["Zemin kat"]["oran"] == 1.0 and alan["1. kat"]["oran"] == 0.0
+    assert alan["1. kat"]["bos_masa"] == 2 and alan["1. kat"]["bos_koltuk"] == 3
+    assert d["manzarali_bos_masa"] == 1
+
+    # başka işletmenin alanına masa eklenemez; masayı kata taşıma
+    baska = await _isletme(pool, "Başka")
+    r = await post("/business-api/salon/masalar", headers=_bas(baska, "business"),
+                   json={"alan_id": zemin["alan_id"], "ad": "X", "koltuk": 2, "x": 5, "y": 5})
+    assert r.status_code == 404
+    r = await business_client.patch(f"/business-api/salon/masalar/{d1['masa_id']}", headers=sahip,
+                                    json={"alan_id": zemin["alan_id"], "x": 2, "y": 2})
+    assert r.status_code == 200 and r.json()["alan_id"] == zemin["alan_id"]
+
+    # masası olan alan silinmez
+    r = await business_client.delete(f"/business-api/salon/alanlar/{zemin['alan_id']}", headers=sahip)
+    assert r.status_code == 409
+
+    # keşif: manzara rozeti ve filtresi (doluluk girmeyen ama manzarası olan da görünür)
+    await _isletme(pool, "İç Lokanta", 41.001, 29.001)
+    kul = _bas(uuid4(), "user")
+    r = await business_client.get("/business-api/nearby", headers=kul,
+                                  params={"lat": 41.0, "lng": 29.0, "manzara": "deniz"})
+    assert [x["business_name"] for x in r.json()] == ["Sahil Balık"]
+    assert r.json()[0]["doluluk"]["manzaralar"] == ["deniz"]
+
+    # işletme silinince alanlar/masalar da gider (NO ACTION FK, aynı ifadede CASCADE)
+    await pool.execute("DELETE FROM businesses WHERE business_id = $1", bid)
+    assert await pool.fetchval("SELECT count(*) FROM salon_alanlari WHERE business_id = $1", bid) == 0
