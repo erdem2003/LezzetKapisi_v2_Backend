@@ -439,3 +439,19 @@ async def test_yerlesim_boyut_yon_oturma(business_client):
     masa = {m["ad"]: m for m in r.json()["masalar"]}
     assert masa["L1"]["oturma"] == "l_koltuk" and masa["K1"]["oturma"] == "berjer"
     assert r.json()["alanlar"][0]["genislik"] == 10
+
+
+
+async def test_geri_al(business_client):
+    from services.business.db import get_pool
+    bid = await _isletme(get_pool())
+    sahip = _bas(bid, "business")
+    await business_client.put("/business-api/doluluk/kapasite", headers=sahip, json={"kapasite": 10})
+    await business_client.post("/business-api/doluluk/olay", headers=sahip, json={"tur": "giris", "adet": 4})
+    await business_client.post("/business-api/doluluk/olay", headers=sahip, json={"tur": "cikis", "adet": 1})
+    r = await business_client.post("/business-api/doluluk/geri-al", headers=sahip)
+    assert r.status_code == 200 and r.json()["iceride"] == 4            # çıkış geri alındı
+    r = await business_client.post("/business-api/doluluk/geri-al", headers=sahip)
+    assert r.json()["iceride"] == 0                                     # giriş de
+    r = await business_client.post("/business-api/doluluk/geri-al", headers=sahip)
+    assert r.status_code == 404

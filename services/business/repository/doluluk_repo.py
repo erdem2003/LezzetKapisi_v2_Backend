@@ -205,6 +205,31 @@ async def olay_ekle(db: asyncpg.Connection, bid: UUID, yapan: UUID, tur: str, ad
         "DELETE FROM doluluk_olaylari WHERE business_id = $1 AND created_at < now() - interval '90 days'", bid)
 
 
+async def geri_al(db: asyncpg.Connection, bid: UUID, yapan: UUID) -> str | None:
+    """Bu kişinin son 5 dk'daki son SAYAÇ kaydını siler ve sayaca tersini uygular (yanlış
+    dokunuş için). Masa olayları geri alınmaz (masa durumu zaten tek dokunuşla düzeltilir).
+    Geri alınan olay türünü döner; yoksa None."""
+    await _gun_sifirla(db, bid)
+    r = await db.fetchrow(
+        """
+        DELETE FROM doluluk_olaylari WHERE olay_id = (
+            SELECT olay_id FROM doluluk_olaylari
+             WHERE business_id = $1 AND yapan_id = $2
+               AND tur IN ('giris', 'cikis', 'siparis', 'kuyruk_ekle', 'kuyruk_cikar')
+               AND created_at > now() - interval '5 minutes'
+             ORDER BY olay_id DESC LIMIT 1)
+        RETURNING tur, adet
+        """, bid, yapan)
+    if r is None:
+        return None
+    sutun, yon = SAYAC_ETKISI[r["tur"]]
+    if sutun:
+        await db.execute(
+            f"UPDATE doluluk_anlik SET {sutun} = least(5000, greatest(0, {sutun} - $2)), "
+            f"guncellendi_at = now() WHERE business_id = $1", bid, yon * r["adet"])
+    return r["tur"]
+
+
 async def kapasite_ayarla(db: DB, bid: UUID, kapasite: int | None) -> None:
     await _gun_sifirla(db, bid)
     await db.execute("UPDATE doluluk_anlik SET kapasite_elle = $2 WHERE business_id = $1", bid, kapasite)

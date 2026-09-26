@@ -188,6 +188,16 @@ async def doluluk_olay(body: DolulukOlayIn, y: Yetkili = Depends(isletme_yetkisi
     return await _yazma_sonrasi(y.isletme_id, body.tur)
 
 
+@router.post("/doluluk/geri-al", response_model=DolulukOut)
+async def doluluk_geri_al(y: Yetkili = Depends(isletme_yetkisi("kayit"))):
+    """Kişinin son 5 dk'daki son sayaç kaydını geri alır; geri alınacak kayıt yoksa 404."""
+    async with get_pool().acquire() as conn, conn.transaction():
+        tur = await dr.geri_al(conn, y.isletme_id, y.kullanici_id)
+    if tur is None:
+        raise HTTPException(status_code=404, detail="Geri alınacak kayıt yok (son 5 dakika).")
+    return await _yazma_sonrasi(y.isletme_id, "geri_al")
+
+
 @router.put("/doluluk/kapasite", response_model=DolulukOut)
 async def kapasite(body: KapasiteIn, y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
     await _profil_sart(y.isletme_id)
