@@ -18,7 +18,7 @@ from shared.auth_dep import CurrentUser, require_roles
 from services.business.db import get_pool
 from services.business.repository import doluluk_repo as dr
 
-YETKILER = ("kayit", "masa_durum", "masa_duzen", "rapor")
+YETKILER = ("kayit", "masa_durum", "masa_duzen", "rapor", "rezervasyon")
 _CACHE_TTL = 60
 
 

@@ -134,6 +134,13 @@ async def durum(db: DB, bid: UUID) -> dict:
     anlik = dict(await db.fetchrow(
         "SELECT iceride, kuyruk, kapasite_elle, guncellendi_at FROM doluluk_anlik WHERE business_id = $1", bid))
     m = await masalar(db, bid)
+    # Faz 11: yaklaşan onaylı rezervasyonun boş masası salonda "rezerve" görünür (yazma yok).
+    from services.business.repository.rezervasyon_repo import rezerve_masalar
+    rez = await rezerve_masalar(db, bid)
+    for x in m:
+        if x["masa_id"] in rez and x["durum"] == "bos":
+            x["durum"] = "rezerve"
+            x["rezerve_saat"] = rez[x["masa_id"]]["baslangic"]
     kalma = await ort_kalma_dk(db, bid)
     sonuc = hesapla(anlik, m, kalma)
     sonuc["kapasite_elle"] = anlik["kapasite_elle"]

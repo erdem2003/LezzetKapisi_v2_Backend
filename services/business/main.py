@@ -30,6 +30,7 @@ from services.business.routers.admin import router as admin_router
 from services.business.routers.businesses import router as businesses_router
 from services.business.routers.cekilis import router as cekilis_router
 from services.business.routers.doluluk import router as doluluk_router
+from services.business.routers.rezervasyon import router as rezervasyon_router
 from services.business.routers.geo import router as geo_router
 
 
@@ -86,6 +87,8 @@ app.include_router(businesses_router)
 app.include_router(cekilis_router)
 # Faz 10: çalışanlar, anlık doluluk, salon
 app.include_router(doluluk_router)
+# Faz 11: masa rezervasyonu
+app.include_router(rezervasyon_router)
 # /geo/* uçları (il + ilçe referansı — public)
 app.include_router(geo_router)
 # /business-api/admin/* — role="admin" zorunlu (#57, #58)

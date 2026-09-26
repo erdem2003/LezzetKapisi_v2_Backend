@@ -1337,6 +1337,9 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
             # (konum + zaman geçmişi). Kendi işletmesininkiler aşağıdaki CASCADE ile gider.
             # Bu satır atlanırsa hesap silinmiş olmasına rağmen konum geçmişi sistemde kalır.
             await conn.execute("DELETE FROM check_ins WHERE user_id = $1", business_id)
+            # Faz 10/11 — başka işletmelerdeki rezervasyonları ve "haber ver" abonelikleri kişisel veri.
+            await conn.execute("DELETE FROM rezervasyonlar WHERE user_id = $1", business_id)
+            await conn.execute("DELETE FROM doluluk_abonelik WHERE user_id = $1", business_id)
             await conn.execute("DELETE FROM business_comment_votes WHERE voter_id = $1", business_id)
             await conn.execute("DELETE FROM business_comment_reports WHERE reporter_id = $1", business_id)
             await conn.execute(

@@ -287,6 +287,9 @@ async def masa_guncelle(masa_id: UUID, body: MasaGuncelleIn,
 
 @router.delete("/salon/masalar/{masa_id}", status_code=204)
 async def masa_sil(masa_id: UUID, y: Yetkili = Depends(isletme_yetkisi("masa_duzen"))):
+    from services.business.repository.rezervasyon_repo import masada_gelecek_var
+    if await masada_gelecek_var(get_pool(), masa_id):
+        raise HTTPException(status_code=409, detail="Bu masada yaklaşan rezervasyon var; önce başka masaya taşı ya da iptal et.")
     if not await dr.masa_sil(get_pool(), y.isletme_id, masa_id):
         raise HTTPException(status_code=404, detail="Masa bulunamadı.")
     await cache.delete(_doluluk_anahtari(y.isletme_id))

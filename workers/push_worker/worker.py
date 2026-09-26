@@ -34,6 +34,10 @@ from shared.event_bus import (
     EVENT_PUSH_NEW_COMMENT,
     EVENT_PUSH_PRICE_CHANGE,
     EVENT_PUSH_DOLULUK_SAKIN,
+    EVENT_PUSH_REZ_YENI,
+    EVENT_PUSH_REZ_KARAR,
+    EVENT_PUSH_REZ_HATIRLATMA,
+    EVENT_PUSH_REZ_IPTAL,
     STREAM_PUSH,
     EVENT_PUSH_NEW_MESSAGE,
     EVENT_PUSH_FRIEND_REQUEST,
@@ -113,6 +117,11 @@ SABLONLAR = {
         "Yer açıldı",
         "Takip ettiğin işletme şu an sakin.",
     ),
+    # Faz 11 — yedek metinler; business her zaman ayrıntılı title/body yollar.
+    EVENT_PUSH_REZ_YENI: ("Yeni rezervasyon", "Rezervasyon listene yeni bir istek geldi."),
+    EVENT_PUSH_REZ_KARAR: ("Rezervasyonun güncellendi", "Rezervasyonunun durumu değişti."),
+    EVENT_PUSH_REZ_HATIRLATMA: ("Rezervasyonun yaklaşıyor", "Masan birazdan hazır."),
+    EVENT_PUSH_REZ_IPTAL: ("Rezervasyon iptal edildi", "Bir müşteri rezervasyonunu iptal etti."),
 }
 
 

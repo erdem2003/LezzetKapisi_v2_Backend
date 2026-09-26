@@ -676,7 +676,7 @@ class InternalCommentsOut(BaseModel):
 # ---------------------------------------------------------------------------
 # Faz 10 — çalışanlar, anlık doluluk, salon
 # ---------------------------------------------------------------------------
-Yetki = Literal["kayit", "masa_durum", "masa_duzen", "rapor"]
+Yetki = Literal["kayit", "masa_durum", "masa_duzen", "rapor", "rezervasyon"]
 
 
 class CalisanOlusturIn(BaseModel):
@@ -813,6 +813,7 @@ class MasaOut(BaseModel):
     durum: str
     dolu_koltuk: int
     durum_degisti_at: datetime
+    rezerve_saat: datetime | None = None      # Faz 11: "rezerve" rezervasyondan geliyorsa başlangıcı
 
 
 class DolulukOut(BaseModel):
@@ -856,6 +857,105 @@ class RaporOut(BaseModel):
     en_yogun_saat: int | None
     saatlik: list[dict]
     kisi_bazinda: list[dict]
+
+
+# ---------------------------------------------------------------------------
+# Faz 11 — masa rezervasyonu
+# ---------------------------------------------------------------------------
+class RezAyarOut(BaseModel):
+    aktif: bool
+    otomatik_onay: bool
+    slot_dk: int
+    sure_dk: int
+    min_onceden_dk: int
+    max_gun: int
+    iptal_son_dk: int
+    max_kisi: int
+    acilis_saati_var: bool = True       # yoksa uygun saat üretilemez (mobil uyarır)
+    masa_sayisi: int = 0                # 0 ise rezervasyon açılamaz
+
+
+class RezAyarIn(BaseModel):
+    aktif: bool | None = None
+    otomatik_onay: bool | None = None
+    slot_dk: Literal[15, 30, 60] | None = None
+    sure_dk: int | None = Field(None, ge=30, le=240)
+    min_onceden_dk: int | None = Field(None, ge=0, le=10080)
+    max_gun: int | None = Field(None, ge=1, le=90)
+    iptal_son_dk: int | None = Field(None, ge=0, le=2880)
+    max_kisi: int | None = Field(None, ge=1, le=20)
+
+
+class RezMasaOut(BaseModel):
+    masa_id: UUID
+    ad: str
+    koltuk: int
+    oturma: str
+    manzarali: bool
+    alan_ad: str
+    manzara: str
+
+
+class RezSlotOut(BaseModel):
+    baslangic: datetime
+    bitis: datetime
+    uygun: bool
+    masa_sayisi: int
+    oneri: RezMasaOut | None = None
+
+
+class RezUygunOut(BaseModel):
+    aktif: bool
+    otomatik_onay: bool
+    sure_dk: int
+    iptal_son_dk: int
+    max_kisi: int
+    max_gun: int
+    slotlar: list[RezSlotOut]
+    en_yakin: datetime | None = None    # seçilen günde yer yoksa sonraki 7 günün ilki
+    uygun_masalar: list[RezMasaOut] = []  # `saat` verildiyse o slottaki boş masalar
+
+
+class RezIn(BaseModel):
+    baslangic: datetime
+    kisi: int = Field(..., ge=1, le=20)
+    ad: str = Field(..., min_length=1, max_length=40)
+    masa_id: UUID | None = None
+    notu: str | None = Field(None, max_length=200)
+    manzara: bool = False
+
+
+class RezOut(BaseModel):
+    rez_id: UUID
+    business_id: UUID
+    business_name: str
+    masa_id: UUID | None
+    masa_ad: str | None
+    alan_ad: str | None
+    manzarali: bool
+    manzara: str
+    ad: str
+    kisi: int
+    baslangic: datetime
+    bitis: datetime
+    durum: str
+    notu: str | None
+    created_at: datetime
+    iptal_son: datetime | None
+    gelmeme: int = 0
+
+
+class RezListeOut(BaseModel):
+    gun: date
+    toplam: int
+    bekliyor: int
+    kisi: int
+    gelmedi: int
+    rezervasyonlar: list[RezOut]
+
+
+class RezMasaIn(BaseModel):
+    masa_id: UUID
 
 
 # BusinessOut.doluluk ileri başvuru: rozet modeli dosyanın sonunda tanımlı.

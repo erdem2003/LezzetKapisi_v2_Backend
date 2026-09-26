@@ -36,7 +36,7 @@ import time
 import httpx
 import redis.asyncio as redis
 
-from shared.event_bus import CEKILIS_ZAMANLAYICI_KEY
+from shared.event_bus import CEKILIS_ZAMANLAYICI_KEY, REZ_ZAMANLAYICI_KEY
 from shared.internal_token import internal_headers
 from shared.logging_setup import setup_logging
 from workers.cekilis_worker.config import settings
@@ -51,6 +51,7 @@ BATCH = 50          # bir turda en fazla bu kadar süresi geçmiş çekiliş iş
 # her poll turunda sonsuza dek aynı ucu çağırıyordu (denetim 2026-09-25).
 MAX_DENEME = 5
 DENEME_KEY = "cekilis:deneme"   # hash: cekilis_id -> başarısız 5xx sayısı
+REZ_DENEME_KEY = "rezervasyon:deneme"   # hash: üye -> başarısız 5xx sayısı
 
 
 async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
@@ -87,6 +88,29 @@ async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
                             deneme, MAX_DENEME, cekilis_id)
 
 
+async def rez_tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
+    """Faz 11 — rezervasyon zamanlayıcısı (hatırlatma + süresi dolan istek). Çekilişle aynı
+    kural: < 500 → ZSET'ten düşür (uygulanamayan üye de no-op sayılır), 5xx → sınırlı tekrar."""
+    due = await r.zrangebyscore(REZ_ZAMANLAYICI_KEY, min=0, max=time.time(), start=0, num=BATCH)
+    for uye in due:
+        url = f"{settings.business_service_url}/business-api/internal/rezervasyon/zamanlayici"
+        try:
+            resp = await client.post(url, params={"uye": uye}, headers=internal_headers(), timeout=HTTP_TIMEOUT)
+        except Exception as e:
+            log.warning("rezervasyon zamanlayici ag hatasi, tekrar denenecek: %s: %s", uye, e)
+            continue
+        if resp.status_code < 500:
+            await r.zrem(REZ_ZAMANLAYICI_KEY, uye)
+            await r.hdel(REZ_DENEME_KEY, uye)
+        else:
+            deneme = await r.hincrby(REZ_DENEME_KEY, uye, 1)
+            if deneme >= MAX_DENEME:
+                await r.zrem(REZ_ZAMANLAYICI_KEY, uye)
+                await r.hdel(REZ_DENEME_KEY, uye)
+                log.error("rezervasyon zamanlayici %d denemede islenemedi: %s (HTTP %s)",
+                          deneme, uye, resp.status_code)
+
+
 async def main() -> None:
     r = redis.from_url(
         settings.redis_queue_url, decode_responses=True,
@@ -99,6 +123,10 @@ async def main() -> None:
                 await tick(r, client)
             except Exception:
                 log.exception("tick basarisiz")
+            try:
+                await rez_tick(r, client)
+            except Exception:
+                log.exception("rezervasyon tick basarisiz")
             await asyncio.sleep(settings.poll_interval_s)
 
 
