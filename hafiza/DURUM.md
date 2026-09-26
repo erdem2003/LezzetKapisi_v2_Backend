@@ -343,6 +343,10 @@ koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) 
 
 ## 3. Açık kalan kararlar
 
+- **Faz 12 grup kararı ekranları** — karar kur · karar odası · sohbet kartı için 3'er Figma
+  alternatifi hazır, KULLANICI SEÇİMİ BEKLENİYOR. Figma `xy3LkScXtPdiy2ChxXIbcA` y=14500
+  (x=61200 / 62600 / 64450; ortak sonuç x=63890), boş durumlar y=15450. Masaüstü:
+  `grup-karari-secenekler.html`. Kararlar: bağımsız karar odası · elle + Öner · çoklu onay.
 - ~~**Faz 11 rezervasyon ekranları** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** dört ekranda da
   **B (bilgi yoğun)** seçildi ve uygulandı. Bkz. `faz11.md`.
 - ~~**Faz 10 ekranları (anlık doluluk)** — seçim bekleniyor~~ **KAPANDI (2026-09-26):**

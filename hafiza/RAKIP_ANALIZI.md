@@ -20,6 +20,7 @@
 | `faz9.md` | **Admin paneli genişletmesi**: #71 · #72 · #73 · #74 · #75 |
 | `faz10.md` | **Anlık doluluk + çalışan hesapları + izometrik salon**: #76 · #77 · #78 · #79 · #80 · #81 · #82 |
 | `faz11.md` | **Masa rezervasyonu**: #83 · #84 · #85 · #86 · #87 |
+| `faz12.md` | **"Nerede yesek?" grup kararı**: #30 (+ #88 ⏸ Chef rezervasyon) |
 
 > **Birleştirme geçmişi (2026-08-21):** `current_state.md` (durum + kritik yol) ·
 > `KESINLIKLE_EKLENECEKLER.md` (M1–M6 kararı) · `YAPILABILECEKLER.md` (fikir havuzu) ·
@@ -122,7 +123,7 @@ Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamland
 | **#28** | İşletmeye haftalık aksiyon kartı | YENİ | 🟡⭐ | ⏸ | Veri veriyorlar; **ne yapması gerektiğini söylemiyorlar** |
 | **#31** | Gastro-pasaport / ilçe fethi | YENİ | 🟢 | ⏸ | Beli · Foursquare oyunlaştırıyor; coğrafi+kategorik ikisi birden yok |
 | **#33** | Bütçe modu ("öğrenci modu") | YENİ | 🟢 | ⏸ | Fiyat filtresi var; **kalıcı mod** olarak yok |
-| **#30** | "Nerede yesek?" grup kararı | YENİ | 🟡 | ⏸ | **Yok** |
+| **#30** | "Nerede yesek?" grup kararı | YENİ | 🟡 | 🔄 Faz 12 | **Yok** |
 
 ### Faz 2.5 — Kademeli güven: ziyaret doğrulaması → `faz2.md`
 
@@ -354,6 +355,23 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 | **#85** | İşletme: ayar, liste, onay/red/geldi/gelmedi, masa değiştir | 🟡 | ✅ | #83 · #76 |
 | **#86** | Zamanlayıcı (hatırlatma, süresi dolan istek) | 🟢 | ✅ | cekilis-worker |
 | **#87** | Mobil 4 ekran (Figma B) | 🔴 | ✅ | #84 · #85 |
+
+### Faz 12 — "Nerede yesek?" grup kararı → `faz12.md`
+
+> **Neden:** 2026-09-26 rakip boşluk analizinde kullanıcı seçti. #30 arkadaşlık olmadığı için
+> bekliyordu; Faz 8 (mesajlaşma + arkadaşlık) ve Faz 11 (rezervasyon) onu mümkün kıldı.
+
+| # | Madde | Maliyet | Durum | Bağımlılık |
+|---|-------|---------|-------|------------|
+| **#30** | Grup kararı: arkadaşlarla karar odası, çoklu onay, kazanana rezervasyon | 🟡 | 🔄 | #63 · #84 |
+| **#88** | Chef rezervasyon yapsın (LangGraph tool → Faz 11 `uygun`/`olustur`) | 🟡 | ⏸ | #14 · #84 |
+
+> **#88 notu:** kullanıcı "hafızada kalsın, şimdilik yapmayalım" dedi (2026-09-26).
+
+> **Aynı analizde öne çıkan diğer adaylar (seçilmedi, havuzda):** uzaktan sıraya gir (Yelp Waitlist) ·
+> dolu rezervasyon saatine "boşalınca haber ver" (Resy Notify) · kişi başı tahmini hesap (Zomato) ·
+> Beli tarzı ikili karşılaştırmalı kişisel sıralama · müdavim rozeti (Swarm) · iki işletmeyi kıyasla ·
+> yıllık seçki ödülü · son dakika fırsatı (gel-al, ödeme yok).
 
 
 ---
