@@ -344,7 +344,8 @@ koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) 
 ## 3. Açık kalan kararlar
 
 - **Faz 10 ekranları (anlık doluluk)** — 5 ekranın 3'er Figma alternatifi hazır, KULLANICI
-  SEÇİMİ BEKLENİYOR: doluluk kartı (y=5400) · izometrik salon (y=4400) · çalışan paneli
+  SEÇİMİ BEKLENİYOR: doluluk kartı (y=5400) · izometrik salon v2 (y=4400; kat/bölüm, manzara
+  temaları, detaylı mobilya — kullanıcı isteğiyle yeniden çizildi) · çalışan paneli
   (y=6400) · çalışanlar (y=7400) · şifre değiştirme (y=8400). Figma dosyası `xy3LkScXtPdiy2ChxXIbcA`,
   x=61200 (A) / 61630 (B) / 62060 (C). Backend (F1–F6) bitti. Seçim sonrası: mobil F7–F8.
 - ~~**Mesajlaşma ekranları (Faz 8 / #69)** — kullanıcı seçimi bekleniyor~~ **KAPANDI
