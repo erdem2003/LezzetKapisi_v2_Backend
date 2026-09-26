@@ -33,6 +33,7 @@ from shared.event_bus import (
     EVENT_PUSH_LABELS_READY,
     EVENT_PUSH_NEW_COMMENT,
     EVENT_PUSH_PRICE_CHANGE,
+    EVENT_PUSH_DOLULUK_SAKIN,
     STREAM_PUSH,
     EVENT_PUSH_NEW_MESSAGE,
     EVENT_PUSH_FRIEND_REQUEST,
@@ -106,6 +107,11 @@ SABLONLAR = {
     EVENT_PUSH_PRICE_CHANGE: (
         "Fiyat değişti",
         "Değerlendirdiğin bir yemeğin fiyatı değişti.",
+    ),
+    # Faz 10 — yedek metin; business her zaman işletme adıyla title/body yollar.
+    EVENT_PUSH_DOLULUK_SAKIN: (
+        "Yer açıldı",
+        "Takip ettiğin işletme şu an sakin.",
     ),
 }
 

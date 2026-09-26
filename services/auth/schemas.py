@@ -77,6 +77,8 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    # Faz 10: çalışan geçici şifreyle girdiyse true → uygulama önce şifre değiştirme ekranı açar.
+    sifre_degismeli: bool = False
 
 
 class InternalCredentialResponse(BaseModel):
@@ -112,3 +114,20 @@ class DeviceTokensOut(BaseModel):
 
     subject_id: UUID
     tokens: list[str]
+
+
+class SifreDegistirRequest(BaseModel):
+    """Faz 10 — oturumdaki hesabın şifresini değiştirir (çalışanın ilk girişi dahil)."""
+    eski_sifre: str = Field(..., min_length=1, max_length=128)
+    yeni_sifre: str = Field(..., min_length=6, max_length=128)
+
+
+class CalisanOlusturRequest(BaseModel):
+    """İç uç: business servisi çağırır."""
+    email: EmailStr
+    password: str = Field(..., min_length=6, max_length=128)
+    isletme_id: UUID
+
+
+class CalisanSifreRequest(BaseModel):
+    password: str = Field(..., min_length=6, max_length=128)

@@ -29,6 +29,8 @@ class BusinessConfig(BaseConfig):
     # cross-DB JOIN yerine User servisinin internal ucu. BEST-EFFORT çağrılır
     # (erişilemezse ekran ham kimliğe düşer, doğrulama matematiği etkilenmez).
     user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:8006")
+    # Faz 10 — çalışan kimliği auth'ta açılır/silinir (iç uç).
+    auth_service_url = os.getenv("AUTH_SERVICE_URL", "http://localhost:8001")
 
     # --- #46-#49 Kademeli güven ayarları ---
     # Hepsi env'den: bunlar SAHA ayarıdır, kod sabiti değil. Yarıçap şehir dokusuna

@@ -29,6 +29,7 @@ from services.business.config import settings
 from services.business.db import get_pool
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from services.business import message_client
+from services.business.repository import doluluk_repo
 from services.business.repository import businesses_repo as br
 from services.business.repository import social_repo as sr
 from services.business.repository import campaigns_repo as c_repo
@@ -276,14 +277,24 @@ async def nearby(
     limit: int = Query(20, ge=1, le=100),
     open_now: bool = Query(False, description="#1 — yalnızca ŞU AN açık olanlar"),
     price_level: int | None = Query(None, ge=1, le=4, description="#1 — fiyat segmenti (1=₺ … 4=₺₺₺₺)"),
+    sakin: bool = Query(False, description="Faz 10 — yalnız şu an sakin olanlar (doluluk < %50, kuyruk yok, veri taze)"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).
-    #1: open_now / price_level filtreleri SQL'de uygulanır (LIMIT'ten önce elenmeleri gerekir)."""
+    #1: open_now / price_level filtreleri SQL'de uygulanır (LIMIT'ten önce elenmeleri gerekir).
+    Faz 10: her satıra doluluk rozeti; `sakin` filtresi rozet üzerinden uygulanır (doluluk
+    verisi girmeyen işletme "sakin" sayılmaz — bilinmeyeni sakin göstermek yanıltırdı)."""
     pool = get_pool()
-    rows = await br.list_nearby(pool, lat, lng, radius_m, limit,
+    rows = await br.list_nearby(pool, lat, lng, radius_m, 100 if sakin else limit,
                                 open_now=open_now, price_level=price_level)
-    return await _attach_stats(pool, [dict(r) for r in rows])   # mesafe_m korunur, stats bindirilir
+    liste = await _attach_stats(pool, [dict(r) for r in rows])   # mesafe_m korunur, stats bindirilir
+    rozet = await doluluk_repo.rozetler(pool, [r["business_id"] for r in liste])
+    for r in liste:
+        r["doluluk"] = rozet.get(str(r["business_id"]))
+    if sakin:
+        liste = [r for r in liste if r["doluluk"] and not r["doluluk"]["eski_mi"]
+                 and r["doluluk"]["oran"] < 0.5 and r["doluluk"]["kuyruk"] == 0][:limit]
+    return liste
 
 
 # ---------------------------------------------------------------------------
@@ -717,8 +728,15 @@ async def popular_hours(business_id: UUID, user: CurrentUser = Depends(get_curre
     ⚠️ Bu İLGİ yoğunluğudur, GERÇEK DOLULUK DEĞİL — sayfa görüntülemelerinden
     üretiliyor. Arayüzde de böyle etiketlenmeli; jürinin ilk soracağı şey bu.
     Google check-in'den üretiyor, biz görüntülemeden; farkı söylemek özelliği
-    zayıflatmıyor, DÜRÜST kılıyor."""
-    return await qa.popular_hours(get_pool(), business_id)
+    zayıflatmıyor, DÜRÜST kılıyor.
+
+    Faz 10: işletme çalışanlarıyla doluluk giriyorsa ve ≥ 7 farklı güne yayılan örnek
+    varsa GERÇEK doluluk döner (`kaynak: "gercek"`); yoksa ilgi verisi (`kaynak: "ilgi"`)."""
+    pool = get_pool()
+    gercek = await doluluk_repo.gercek_populer_saatler(pool, business_id)
+    if gercek is not None:
+        return [{**g, "kaynak": "gercek"} for g in gercek]
+    return [{**h, "kaynak": "ilgi"} for h in await qa.popular_hours(pool, business_id)]
 
 
 # ---------------------------------------------------------------------------

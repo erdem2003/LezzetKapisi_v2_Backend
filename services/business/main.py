@@ -29,6 +29,7 @@ from services.business.routers.admin_internal import router as admin_internal_ro
 from services.business.routers.admin import router as admin_router
 from services.business.routers.businesses import router as businesses_router
 from services.business.routers.cekilis import router as cekilis_router
+from services.business.routers.doluluk import router as doluluk_router
 from services.business.routers.geo import router as geo_router
 
 
@@ -83,6 +84,8 @@ app.include_router(businesses_router)
 # /business-api/cekilisler/* uçları (#51 — işletme çekilişi, ayrı dosya: businesses.py
 # zaten 1300+ satır)
 app.include_router(cekilis_router)
+# Faz 10: çalışanlar, anlık doluluk, salon
+app.include_router(doluluk_router)
 # /geo/* uçları (il + ilçe referansı — public)
 app.include_router(geo_router)
 # /business-api/admin/* — role="admin" zorunlu (#57, #58)

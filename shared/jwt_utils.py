@@ -5,7 +5,11 @@ from uuid import uuid4
 from jose import jwt, JWTError
 from shared.config import BaseConfig
 
-def create_access_token(user_id: str, role: str, settings: BaseConfig) -> str:
+def create_access_token(user_id: str, role: str, settings: BaseConfig,
+                        isletme_id: str | None = None, sifre_degismeli: bool = False) -> str:
+    """Faz 10: çalışan token'ı `biz` (bağlı işletme) ve gerekirse `sd` (önce şifreni
+    değiştir) taşır. İşletme servisi yetkiyi bunlardan + kendi `calisanlar` tablosundan
+    kurar; her istekte auth'a sormaz."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_ttl_min)
     payload = {
         "sub": str(user_id),
@@ -13,6 +17,10 @@ def create_access_token(user_id: str, role: str, settings: BaseConfig) -> str:
         "type": "access",
         "exp": expire,
     }
+    if isletme_id:
+        payload["biz"] = str(isletme_id)
+    if sifre_degismeli:
+        payload["sd"] = True
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
@@ -42,7 +50,8 @@ def decode_access_token(token: str, settings: BaseConfig) -> dict | None:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         if payload.get("type") != "access":
             return None
-        return {"user_id": payload["sub"], "role": payload["role"]}
+        return {"user_id": payload["sub"], "role": payload["role"],
+                "isletme_id": payload.get("biz"), "sifre_degismeli": bool(payload.get("sd"))}
     except JWTError:
         return None
 

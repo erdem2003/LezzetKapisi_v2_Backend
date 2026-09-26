@@ -29,6 +29,7 @@ from shared.jwt_utils import create_access_token, create_refresh_token, decode_r
 from services.auth.config import settings
 from services.auth.db import get_pool
 from services.auth.schemas import (
+    SifreDegistirRequest,
     DeleteAccountRequest,
     LoginRequest,
     LogoutRequest,
@@ -65,6 +66,14 @@ MAX_RESEND = 5      # toplam kaç kez yeni kod üretilebilir (e-posta bombasın�
 # "şifre yanlış" yanıtından ölçülebilir derecede HIZLI dönerdi. Mesaj aynı olsa da
 # yanıt SÜRESİ e-postanın kayıtlı olup olmadığını sızdırırdı (zamanlama yan-kanalı).
 _DUMMY_HASH = "$2b$12$bILQw/IL7InplPfVlWu3uOd1mp/vfJZAwuB2dujHY1BA5tfrr6uEK"
+
+
+def _access_token(cred) -> str:
+    """Faz 10: çalışanın token'ı bağlı işletmeyi (`biz`) ve şifre değiştirme zorunluluğunu
+    (`sd`) taşır; refresh'te de credential'dan tazelenir (işletme değişemez ama bayrak değişir)."""
+    isletme = str(cred["isletme_id"]) if cred["isletme_id"] else None
+    return create_access_token(str(cred["id"]), cred["role"], settings,
+                               isletme_id=isletme, sifre_degismeli=cred["sifre_degismeli"])
 
 
 def _now() -> datetime:
@@ -354,14 +363,15 @@ async def login(body: LoginRequest, request: Request):
         raise HTTPException(status_code=403, detail=_aski_mesaji(cred))
 
     user_id = str(cred["id"])
-    access = create_access_token(user_id, cred["role"], settings)
+    access = _access_token(cred)
     refresh = create_refresh_token(user_id, cred["role"], settings)
 
     # Refresh token'ın HASH'i DB'ye (iptal edebilmek için); süresi token ile aynı.
     refresh_expires = _now() + timedelta(days=settings.refresh_token_ttl_days)
     await rt.create_refresh_token(pool, cred["id"], hash_token(refresh), refresh_expires)
 
-    return TokenResponse(access_token=access, refresh_token=refresh)
+    return TokenResponse(access_token=access, refresh_token=refresh,
+                         sifre_degismeli=cred["sifre_degismeli"])
 
 
 # ---------------------------------------------------------------------------
@@ -442,13 +452,38 @@ async def refresh(body: RefreshRequest):
             detail="Oturum güvenliği nedeniyle tüm oturumlar kapatıldı. Lütfen tekrar giriş yap.",
         )
 
-    access = create_access_token(str(cred["id"]), cred["role"], settings)
-    return TokenResponse(access_token=access, refresh_token=yeni_refresh)
+    access = _access_token(cred)
+    return TokenResponse(access_token=access, refresh_token=yeni_refresh,
+                         sifre_degismeli=cred["sifre_degismeli"])
 
 
 # ---------------------------------------------------------------------------
 # logout
 # ---------------------------------------------------------------------------
+@router.post("/sifre-degistir", response_model=TokenResponse)
+async def sifre_degistir(body: SifreDegistirRequest, user: CurrentUser = Depends(get_current_user)):
+    """Faz 10 — şifre değiştirme (çalışanın ilk girişinde zorunlu). Eski şifre istenir.
+    Tüm oturumlar kapanır ve bu cihaza yeni token çifti verilir: geçici şifreyi bilen
+    başka bir cihaz (ör. işletme sahibi) açık kalmasın."""
+    pool = get_pool()
+    cred = await cr.get_credential_with_password(pool, UUID(user.user_id))
+    if cred is None:
+        raise HTTPException(status_code=404, detail="Kimlik bulunamadı.")
+    if not await asyncio.to_thread(verify_password, body.eski_sifre, cred["password_hash"]):
+        raise HTTPException(status_code=403, detail="Mevcut şifre hatalı.")
+    if body.eski_sifre == body.yeni_sifre:
+        raise HTTPException(status_code=422, detail="Yeni şifre eskisiyle aynı olamaz.")
+    yeni_hash = await asyncio.to_thread(hash_password, body.yeni_sifre)
+    async with pool.acquire() as conn, conn.transaction():
+        await cr.sifre_guncelle(conn, UUID(user.user_id), yeni_hash)
+        await rt.delete_all_for_subject(conn, UUID(user.user_id))
+    guncel = await cr.get_credential_by_id(pool, UUID(user.user_id))
+    refresh = create_refresh_token(user.user_id, guncel["role"], settings)
+    await rt.create_refresh_token(pool, guncel["id"], hash_token(refresh),
+                                  _now() + timedelta(days=settings.refresh_token_ttl_days))
+    return TokenResponse(access_token=_access_token(guncel), refresh_token=refresh)
+
+
 @router.post("/logout", response_model=MessageResponse)
 async def logout(body: LogoutRequest):
     """Oturumu kapatır. Token bilinmese bile başarı döner (idempotent).
@@ -505,6 +540,10 @@ async def delete_account(
         raise HTTPException(status_code=404, detail="Kimlik bulunamadı.")
     if not verify_password(body.password, cred["password_hash"]):
         raise HTTPException(status_code=403, detail="Şifre hatalı.")
+    if cred["role"] == "employee":
+        # Çalışan hesabını işletmesi yönetir (business `calisanlar` satırı öksüz kalmasın).
+        raise HTTPException(status_code=403, detail="Çalışan hesabını yalnız işletmen silebilir.")
+    calisanlar = await cr.isletme_calisanlari(pool, UUID(user.user_id)) if cred["role"] == "business" else []
 
     # 1) ÖNCE event: patlarsa hiçbir şey silinmemiş olur (fail-fast).
     try:
@@ -521,7 +560,13 @@ async def delete_account(
 
     # 2) Sonra kimlik + oturumlar (refresh_tokens/email_verifications CASCADE ile gider).
     await cr.delete_credential(pool, UUID(user.user_id))
-    log.info("Hesap silindi: subject=%s role=%s", user.user_id, cred["role"])
+    # Faz 10: çalışan kimlikleri FK CASCADE ile gitti; ellerindeki access token da düşsün.
+    for c in calisanlar:
+        try:
+            await event_bus.aski_isaretle(str(c), settings.access_token_ttl_min * 60)
+        except Exception as e:
+            log.warning("çalışan token'ı düşürülemedi (en geç token ömründe biter): %s", e)
+    log.info("Hesap silindi: subject=%s role=%s calisan=%d", user.user_id, cred["role"], len(calisanlar))
     return MessageResponse(message="Hesabın silindi. Verilerin kaldırılıyor.")
 
 

@@ -24,7 +24,8 @@ async def get_credential_by_email(db: DB, email: str) -> asyncpg.Record | None:
     """E-posta ile kimlik getirir (login + 'email zaten var mı' kontrolü). Yoksa None."""
     return await db.fetchrow(
         """
-        SELECT id, email, password_hash, role, email_verified, askiya_bitis, askiya_sebebi
+        SELECT id, email, password_hash, role, email_verified, askiya_bitis, askiya_sebebi,
+               isletme_id, sifre_degismeli
         FROM credentials
         WHERE email = $1
         """,
@@ -36,7 +37,8 @@ async def get_credential_by_id(db: DB, credential_id: UUID) -> asyncpg.Record | 
     """id ile kimlik getirir. Yoksa None."""
     return await db.fetchrow(
         """
-        SELECT id, email, role, email_verified, askiya_bitis, askiya_sebebi
+        SELECT id, email, role, email_verified, askiya_bitis, askiya_sebebi,
+               isletme_id, sifre_degismeli
         FROM credentials
         WHERE id = $1
         """,
@@ -82,7 +84,8 @@ async def claim_or_create_credential(db: DB, email: str, password_hash: str, rol
 
 
 async def get_credential_with_password(db: DB, credential_id: UUID) -> asyncpg.Record | None:
-    """id ile kimliği ŞİFRE HASH'İ DAHİL getirir — yalnızca #18 (hesap silme) kullanır.
+    """id ile kimliği ŞİFRE HASH'İ DAHİL getirir — yalnız #18 (hesap silme) ve Faz 10
+    şifre değiştirme kullanır.
 
     Ayrı fonksiyon çünkü password_hash'i varsayılan okuma yoluna koymak, onu yanlışlıkla
     bir yanıta sızdırma riskini her uca yayardı. Hash'e ihtiyacı olan tek yer burası."""
@@ -119,3 +122,52 @@ async def list_ids_by_role(db: DB, hedef: str) -> list[UUID]:
             hedef,
         )
     return [r["id"] for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Faz 10 — çalışan hesapları
+# ---------------------------------------------------------------------------
+async def create_calisan(db: DB, email: str, password_hash: str, isletme_id: UUID) -> UUID | None:
+    """Doğrulanmış (işletme kefil) ve ilk girişte şifre değiştirmesi gereken çalışan.
+    E-posta zaten varsa None (hiçbir hesabın üzerine yazılmaz)."""
+    return await db.fetchval(
+        """
+        INSERT INTO credentials (email, password_hash, role, email_verified, verified_at,
+                                 isletme_id, sifre_degismeli)
+        VALUES ($1, $2, 'employee', true, now(), $3, true)
+        ON CONFLICT (email) DO NOTHING
+        RETURNING id
+        """,
+        email, password_hash, isletme_id,
+    )
+
+
+async def delete_calisan(db: DB, calisan_id: UUID, isletme_id: UUID) -> bool:
+    """Yalnız o işletmenin çalışanı silinir (başka işletmenin kimliğine dokunulamaz)."""
+    return await db.fetchval(
+        "DELETE FROM credentials WHERE id = $1 AND role = 'employee' AND isletme_id = $2 RETURNING true",
+        calisan_id, isletme_id,
+    ) is True
+
+
+async def calisan_sifre_sifirla(db: DB, calisan_id: UUID, isletme_id: UUID, password_hash: str) -> bool:
+    return await db.fetchval(
+        """
+        UPDATE credentials SET password_hash = $3, sifre_degismeli = true
+         WHERE id = $1 AND role = 'employee' AND isletme_id = $2
+        RETURNING true
+        """,
+        calisan_id, isletme_id, password_hash,
+    ) is True
+
+
+async def isletme_calisanlari(db: DB, isletme_id: UUID) -> list[UUID]:
+    return [r["id"] for r in await db.fetch(
+        "SELECT id FROM credentials WHERE isletme_id = $1", isletme_id)]
+
+
+async def sifre_guncelle(db: DB, credential_id: UUID, password_hash: str) -> None:
+    await db.execute(
+        "UPDATE credentials SET password_hash = $2, sifre_degismeli = false WHERE id = $1",
+        credential_id, password_hash,
+    )

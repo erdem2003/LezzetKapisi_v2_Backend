@@ -23,7 +23,10 @@ from shared.jwt_utils import decode_access_token
 @dataclass
 class CurrentUser:
     user_id: str   # token 'sub' = credentials.id (= business_id / user_id)
-    role: str      # "user" | "business"
+    role: str      # "user" | "business" | "admin" | "employee"
+    # Faz 10: işletme sahibinde kendi id'si, çalışanda bağlı olduğu işletme; diğerlerinde None.
+    isletme_id: str | None = None
+    sifre_degismeli: bool = False   # yalnız çalışan, ilk girişte
 
 
 async def get_current_user(authorization: str | None = Header(default=None)) -> CurrentUser:
@@ -42,13 +45,27 @@ async def get_current_user(authorization: str | None = Header(default=None)) -> 
         # Başlık: istemci bu 403'ü "yetkin yok"tan ayırıp oturumu kapatabilsin.
         raise HTTPException(status_code=403, detail="Hesabın askıya alındı.",
                             headers={"X-Hesap-Askida": "1"})
-    return CurrentUser(user_id=payload["user_id"], role=payload["role"])
+    isletme_id = payload.get("isletme_id")
+    if payload["role"] == "business":
+        isletme_id = payload["user_id"]
+    return CurrentUser(user_id=payload["user_id"], role=payload["role"],
+                       isletme_id=isletme_id, sifre_degismeli=payload.get("sifre_degismeli", False))
 
 
 def require_role(role: str):
     """Belirli bir rolü zorunlu kılan dependency üretir. Rol uymazsa 403."""
     async def checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         if user.role != role:
+            raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
+        return user
+
+    return checker
+
+
+def require_roles(*roller: str):
+    """require_role'un çoklu hâli (Faz 10: işletme sahibi VEYA çalışanı)."""
+    async def checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if user.role not in roller:
             raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
         return user
 

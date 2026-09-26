@@ -12,7 +12,9 @@ tek kaynağı auth_db.credentials.
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field
 
 
 # ---- İstekler --------------------------------------------------------------
@@ -174,6 +176,8 @@ class BusinessOut(BaseModel):
     # --- #60: canlı doluluk göstergesi ---
     # Aynı gerekçeyle yalnız GET /businesses/{id} doldurur (liste uçlarında 0 kalır).
     aktif_checkin: int = 0
+    # Faz 10 — liste/yakındakiler rozeti (işletme doluluk girmediyse None)
+    doluluk: "DolulukRozetOut | None" = None
 
 class BusinessNearbyOut(BusinessOut):
     """Yakınımdaki (nearby) yanıtı — BusinessOut + kullanıcıya UZAKLIK (metre).
@@ -633,6 +637,7 @@ class PopularHourOut(BaseModel):
     dow: int
     hour: int
     yogunluk: int      # 0-100 normalize
+    kaynak: Literal["ilgi", "gercek"] = "ilgi"     # Faz 10: çalışan kayıtlarından gerçek doluluk
 
 
 class AppliedFiltersOut(BaseModel):
@@ -666,3 +671,132 @@ class InternalCommentsOut(BaseModel):
     başka bir şey kullanmıyor, gereksiz alan taşımak PII yüzeyini büyütür)."""
 
     comments: list[str]
+
+
+# ---------------------------------------------------------------------------
+# Faz 10 — çalışanlar, anlık doluluk, salon
+# ---------------------------------------------------------------------------
+Yetki = Literal["kayit", "masa_durum", "masa_duzen", "rapor"]
+
+
+class CalisanOlusturIn(BaseModel):
+    ad: str = Field(..., min_length=1, max_length=60)
+    email: EmailStr
+    sifre: str = Field(..., min_length=6, max_length=128)       # geçici; ilk girişte değişir
+    yetkiler: list[Yetki] = Field(default_factory=lambda: ["kayit"])
+
+
+class CalisanGuncelleIn(BaseModel):
+    ad: str | None = Field(None, min_length=1, max_length=60)
+    yetkiler: list[Yetki] | None = None
+
+
+class CalisanSifreIn(BaseModel):
+    sifre: str = Field(..., min_length=6, max_length=128)
+
+
+class CalisanOut(BaseModel):
+    calisan_id: UUID
+    ad: str
+    email: str
+    yetkiler: list[str]
+    created_at: datetime
+
+
+class BenOut(BaseModel):
+    """Oturumdaki işletme sahibi/çalışanın işletme bağlamı (mobil çalışan ana ekranı)."""
+    isletme_id: UUID
+    isletme_adi: str
+    sahip: bool
+    ad: str | None = None
+    yetkiler: list[str]
+
+
+class DolulukOlayIn(BaseModel):
+    tur: Literal["giris", "cikis", "siparis", "kuyruk_ekle", "kuyruk_cikar"]
+    adet: int = Field(1, ge=1, le=50)
+
+
+class KapasiteIn(BaseModel):
+    kapasite: int | None = Field(None, ge=1, le=5000)          # None → elle kapasite kaldırılır
+
+
+class MasaIn(BaseModel):
+    ad: str = Field(..., min_length=1, max_length=20)
+    koltuk: int = Field(4, ge=1, le=20)
+    x: int = Field(..., ge=0, le=29)
+    y: int = Field(..., ge=0, le=29)
+    sekil: Literal["kare", "yuvarlak", "uzun"] = "kare"
+    bolge: Literal["ic", "dis", "teras"] = "ic"
+
+
+class MasaGuncelleIn(BaseModel):
+    ad: str | None = Field(None, min_length=1, max_length=20)
+    koltuk: int | None = Field(None, ge=1, le=20)
+    x: int | None = Field(None, ge=0, le=29)
+    y: int | None = Field(None, ge=0, le=29)
+    sekil: Literal["kare", "yuvarlak", "uzun"] | None = None
+    bolge: Literal["ic", "dis", "teras"] | None = None
+
+
+class MasaDurumIn(BaseModel):
+    durum: Literal["bos", "dolu", "rezerve", "temizleniyor"]
+    dolu_koltuk: int = Field(0, ge=0, le=20)                   # dolu için; 0 → tüm koltuklar
+
+
+class MasaOut(BaseModel):
+    masa_id: UUID
+    ad: str
+    koltuk: int
+    x: int
+    y: int
+    sekil: str
+    bolge: str
+    durum: str
+    dolu_koltuk: int
+    durum_degisti_at: datetime
+
+
+class DolulukOut(BaseModel):
+    """Herkese açık anlık durum. oran None → işletme henüz kapasite/salon girmedi."""
+    oran: float | None
+    iceride: int
+    kapasite: int | None
+    kuyruk: int
+    tahmini_bekleme_dk: int
+    tahmin_kaynagi: Literal["gecmis", "varsayilan"]
+    masa_sayisi: int
+    bos_masa: int
+    guncellendi_at: datetime | None
+    eski_mi: bool
+    kapasite_elle: int | None = None
+    masalar: list[MasaOut] = []
+    abone: bool = False                                          # oturumdaki kullanıcı "haber ver" demiş mi
+
+
+class DolulukRozetOut(BaseModel):
+    oran: float
+    kuyruk: int
+    eski_mi: bool
+
+
+class HaberVerIn(BaseModel):
+    esik: float = Field(0.7, gt=0, le=1)
+
+
+class RaporOut(BaseModel):
+    gun: date
+    giris: int
+    cikis: int
+    siparis: int
+    kuyruga_giren: int
+    masa_acilis: int
+    ort_kalma_dk: int | None
+    en_yogun_saat: int | None
+    saatlik: list[dict]
+    kisi_bazinda: list[dict]
+
+
+# BusinessOut.doluluk ileri başvuru: rozet modeli dosyanın sonunda tanımlı.
+for _m in [BusinessOut, *BusinessOut.__subclasses__()]:
+    _m.model_rebuild()

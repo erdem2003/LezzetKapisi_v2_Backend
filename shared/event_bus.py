@@ -96,6 +96,9 @@ EVENT_PUSH_ADMIN_DUYURU = "push.admin_duyuru"           # admin'den: tüm/user/b
 # #61 — fiyat değişim bildirimi. AYRI stream YOK, aynı gerekçe. Alıcı kümesi: o menü öğesine
 # daha önce yıldız/yorum vermiş kullanıcılar (menu_repo.ilgilenen_kullanicilar).
 EVENT_PUSH_PRICE_CHANGE = "push.price_change"           # ilgilenen kullanıcıya: fiyat belirgin değişti
+# Faz 10 — "sakinleşince haber ver". AYRI stream YOK: doluluğu düşüren yazma, eşiğin altına
+# inildiğini görünce abonelere bırakır (cronjob/polling yok).
+EVENT_PUSH_DOLULUK_SAKIN = "push.doluluk_sakin"         # abone kullanıcıya: işletme sakinleşti
 # Faz 8 (#63-#64) — mesajlaşma. AYRI stream YOK, aynı gerekçe: STREAM_PUSH + push-worker yeter.
 # Yeni mesaj bildirimi YALNIZCA alıcı o sohbette değilken yayınlanır (message servisi karar verir):
 # ekranda duran kullanıcıya bildirim göndermek gürültüdür.
