@@ -169,7 +169,7 @@ async def en_yakin_uygun(db: DB, bid: UUID, gun: date, kisi: int, manzara: bool 
 
 
 _REZ_SECIM = """
-    SELECT r.rez_id, r.business_id, b.business_name, r.masa_id, m.ad AS masa_ad, a.ad AS alan_ad,
+    SELECT r.rez_id, r.business_id, b.business_name, b.latitude, b.longitude, r.masa_id, m.ad AS masa_ad, a.ad AS alan_ad,
            coalesce(m.manzarali, false) AS manzarali, coalesce(a.manzara, 'yok') AS manzara,
            r.user_id, r.ad, r.kisi, lower(r.zaman) AS baslangic, upper(r.zaman) AS bitis, r.durum,
            r.notu, r.created_at,

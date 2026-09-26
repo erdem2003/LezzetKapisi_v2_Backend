@@ -929,6 +929,8 @@ class RezOut(BaseModel):
     rez_id: UUID
     business_id: UUID
     business_name: str
+    latitude: float | None = None       # yol tarifi
+    longitude: float | None = None
     masa_id: UUID | None
     masa_ad: str | None
     alan_ad: str | None
