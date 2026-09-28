@@ -18,7 +18,7 @@ DB = asyncpg.Pool | asyncpg.Connection
 
 # UserOut için ortak kolon listesi (username_lower HARİÇ — iç alan).
 _COLS = """
-    user_id, username, gender, profile_photo, created_at, updated_at
+    user_id, username, gender, profile_photo, city, created_at, updated_at
 """
 
 
@@ -29,18 +29,19 @@ async def create_user(
     username: str,
     gender: str | None,
     profile_photo: str | None,
+    city: str | None = None,
 ) -> asyncpg.Record | None:
     """Profil satırını oluşturur. user_id (=sub) PK olduğu için zaten varsa
     ON CONFLICT DO NOTHING → None döner (çağıran 409 verir).
     username_lower başka kullanıcıda ise UniqueViolationError fırlar (router yakalar)."""
     return await db.fetchrow(
         f"""
-        INSERT INTO users (user_id, username, username_lower, gender, profile_photo)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO users (user_id, username, username_lower, gender, profile_photo, city)
+        VALUES ($1, $2, $3, $4, $5, $6)
         ON CONFLICT (user_id) DO NOTHING
         RETURNING {_COLS}
         """,
-        user_id, username, username.lower(), gender, profile_photo,
+        user_id, username, username.lower(), gender, profile_photo, city,
     )
 
 
@@ -98,6 +99,7 @@ async def update_user(
     username: str,
     gender: str | None,
     profile_photo: str | None,
+    city: str | None,
 ) -> asyncpg.Record | None:
     """Değiştirilebilir alanların TAMAMINI yazar (çağıran, mevcutla birleştirip verir →
     kısmi PATCH etkisi). username_lower yeniden türetilir; updated_at yenilenir."""
@@ -108,9 +110,10 @@ async def update_user(
             username_lower = $3,
             gender         = $4,
             profile_photo  = $5,
+            city           = $6,
             updated_at     = now()
         WHERE user_id = $1
         RETURNING {_COLS}
         """,
-        user_id, username, username.lower(), gender, profile_photo,
+        user_id, username, username.lower(), gender, profile_photo, city,
     )

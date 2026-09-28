@@ -24,6 +24,7 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=2, max_length=40)
     gender: str | None = Field(default=None, max_length=20)
     profile_photo: str | None = Field(default=None, max_length=500)   # Media (GCS) URL
+    city: str | None = Field(default=None, pattern=r"^\d{2}$")         # il plakası "06" (opsiyonel)
 
 
 class UserUpdate(BaseModel):
@@ -31,6 +32,7 @@ class UserUpdate(BaseModel):
     username: str | None = Field(default=None, min_length=2, max_length=40)
     gender: str | None = Field(default=None, max_length=20)
     profile_photo: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default=None, pattern=r"^\d{2}$")
 
 
 # ---- Yanıtlar --------------------------------------------------------------
@@ -41,6 +43,7 @@ class UserOut(BaseModel):
     username: str
     gender: str | None
     profile_photo: str | None
+    city: str | None             # il plakası; adı istemci /geo/cities'ten çözer
     created_at: datetime
     updated_at: datetime
 

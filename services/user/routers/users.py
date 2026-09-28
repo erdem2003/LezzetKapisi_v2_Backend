@@ -326,6 +326,7 @@ async def update_user(
         "username":      patch.get("username",      current["username"]),
         "gender":        patch.get("gender",        current["gender"]),
         "profile_photo": patch.get("profile_photo", current["profile_photo"]),
+        "city":          patch.get("city",          current["city"]),
     }
     try:
         row = await ur.update_user(pool, user_id, **merged)
