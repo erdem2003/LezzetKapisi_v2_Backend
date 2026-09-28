@@ -40,8 +40,13 @@ async def get_current_user(authorization: str | None = Header(default=None)) -> 
         raise HTTPException(status_code=401, detail="Geçersiz veya süresi dolmuş token.")
 
     # Faz 9 — askıya alınmış hesap, elindeki henüz süresi dolmamış token'la da giremez.
-    from shared import event_bus
-    if await event_bus.askida_mi(payload["user_id"]):
+    # media ve yolo imajlarında redis paketi yok ve kuyruk bağlantısı açmıyorlar: import
+    # patlarsa askida_mi'nin kendi FAIL-OPEN kuralı uygulanır (istemci yok → askıda değil).
+    try:
+        from shared import event_bus
+    except ImportError:
+        event_bus = None
+    if event_bus is not None and await event_bus.askida_mi(payload["user_id"]):
         # Başlık: istemci bu 403'ü "yetkin yok"tan ayırıp oturumu kapatabilsin.
         raise HTTPException(status_code=403, detail="Hesabın askıya alındı.",
                             headers={"X-Hesap-Askida": "1"})
