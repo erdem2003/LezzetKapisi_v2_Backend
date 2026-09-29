@@ -46,6 +46,7 @@ async def list_reports(
             "comment_id": str(r["comment_id"]),
             "reporter_id": str(r["reporter_id"]),
             "business_id": str(r["business_id"]),
+            "business_name": r["business_name"],
             "sender_id": str(r["sender_id"]),
             "reason": r["reason"],
             "status": r["status"],

@@ -296,6 +296,23 @@ async def admin_sikayet_karar(
     )
 
 
+@router.post("/internal/businesses/{business_id}/messaging", status_code=204,
+             dependencies=[Depends(require_internal_token)])
+async def internal_mesajlasma_durumu(business_id: UUID, enabled: bool = Query(...)) -> None:
+    """İÇ UÇ — Business servisi, işletme mesajlaşmayı açıp kapatınca çağırır.
+
+    Anahtar business_db'de, sohbetler burada: business servisi kimin sohbeti olduğunu
+    bilemez (cross-DB yok), o yüzden olayı biz yayarız. Açık sohbet ekranı girişi hemen
+    kilitler/açar — önceden kullanıcı ancak mesaj göndermeyi deneyince fark ediyordu.
+    Yalnız ANLIK bilgidir: ekran açılışta durumu zaten işletme profilinden okur."""
+    for r in await cr.isletme_sohbetleri(get_pool(), business_id):
+        await gercek_zamanli.yayinla(
+            str(r["user_low"]),
+            {"type": "business_messaging", "conversation_id": str(r["conversation_id"]),
+             "business_id": str(business_id), "enabled": enabled},
+        )
+
+
 @router.delete("/internal/accounts/{sub_id}", status_code=204,
                dependencies=[Depends(require_internal_token)])
 async def internal_hesap_sil(sub_id: UUID) -> None:

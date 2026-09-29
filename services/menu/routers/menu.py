@@ -202,6 +202,18 @@ async def list_menu(
     return await _attach_stats(pool, data)        # yanıta TAZE istatistik ekle
 
 
+@router.get("/menu/mine", response_model=list[MenuItemOut])
+async def list_my_menu(user: CurrentUser = Depends(require_role("business"))):
+    """İşletme sahibinin menüsü — PASİFLER DAHİL ("Menüm" ekranı).
+
+    Herkese açık /menu?business_id= yalnız aktifleri döner; sahip onu kullanınca pasife
+    aldığı ürün listeden kaybolup geri açılamıyordu. Cache'lenmez: sahip her değişikliği
+    hemen görmeli ve bu uç yalnız tek kişinin trafiği."""
+    pool = get_pool()
+    rows = await menu_repo.list_by_business(pool, UUID(user.user_id), include_inactive=True)
+    return await _attach_stats(pool, [_to_json(r) for r in rows])
+
+
 # ---------------------------------------------------------------------------
 # curated (ana sayfa menü rafları)   — /menu/{id}'DEN ÖNCE tanımlı olmalı
 # ---------------------------------------------------------------------------
@@ -773,7 +785,8 @@ async def recommendations(
 
 @router.get("/menu/by-diet", response_model=list[MenuItemOut])
 async def menu_by_diet(
-    tags: str = Query(..., description="Virgülle ayrılmış etiketler: vegan,glutensiz"),
+    tags: str = Query("", description="İSTENEN etiketler (hepsi): vegan,glutensiz"),
+    exclude: str = Query("", description="HARİÇ tutulacak etiketler (hiçbiri): findik_iceriyor,deniz_urunu"),
     city: str | None = Query(default=None, max_length=2),
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
@@ -788,12 +801,17 @@ async def menu_by_diet(
 
     Birden çok etiket VE ile birleşir (`@>`): "vegan,glutensiz" → ikisini birden
     sağlayanlar. VEYA olsaydı, alerjisi olan biri için yanlış cevap dönerdi.
+
+    `exclude` alerjen içindir: "findik_iceriyor" → fındık içeren ürünler DIŞLANIR. Eskiden
+    alerjen etiketi de `tags`e gidiyor ve fındık İÇERENLERİ listeliyordu — alerjisi olan
+    kullanıcının beklediğinin tam tersi.
     """
     istenen = [e.strip() for e in tags.split(",") if e.strip()]
-    if not istenen:
+    haric = [e.strip() for e in exclude.split(",") if e.strip()]
+    if not istenen and not haric:
         raise HTTPException(status_code=422, detail="En az bir etiket gerekli.")
 
-    gecersiz = set(istenen) - menu_repo.GECERLI_DIYET_ETIKETLERI
+    gecersiz = (set(istenen) | set(haric)) - menu_repo.GECERLI_DIYET_ETIKETLERI
     if gecersiz:
         # Sessizce boş liste dönmek DAHA KÖTÜ olurdu: kullanıcı "glutensiz yemek yok"
         # sanırdı, oysa etiketi yanlış yazmıştı.
@@ -815,7 +833,7 @@ async def menu_by_diet(
         if bids is not None and not bids:
             return []
 
-    rows = await menu_repo.list_by_diet(pool, istenen, limit, offset, bids)
+    rows = await menu_repo.list_by_diet(pool, istenen, limit, offset, bids, exclude=haric)
     return await _attach_stats(pool, [_to_json(r) for r in rows])
 
 

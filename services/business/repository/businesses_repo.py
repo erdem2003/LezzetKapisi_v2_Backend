@@ -514,9 +514,11 @@ async def list_reports(db: DB, status: str, limit: int, offset: int) -> list[asy
     return await db.fetch(
         """
         SELECT r.report_id, r.comment_id, r.reporter_id, r.reason, r.status, r.created_at,
-               c.business_id, c.sender_id, c.comment, c.status AS comment_status
+               c.business_id, c.sender_id, c.comment, c.status AS comment_status,
+               b.business_name
         FROM business_comment_reports r
         JOIN business_comments c USING (comment_id)
+        LEFT JOIN businesses b ON b.business_id = c.business_id   -- aynı DB; moderatör UUID değil ad görsün
         WHERE r.status = $1
         ORDER BY r.created_at
         LIMIT $2 OFFSET $3
@@ -1177,6 +1179,28 @@ async def activity_timeseries(db: DB, business_id: UUID, days: int) -> list[asyn
             GROUP BY 1
         ) c ON s.gun = c.gun
         ORDER BY 1
+        """,
+        business_id, days,
+    )
+
+
+async def window_summary(db: DB, business_id: UUID, days: int) -> asyncpg.Record:
+    """Seçilen pencerenin (son `days` gün) özeti: oy sayısı + ortalaması, görünür yorum sayısı.
+
+    business_stats sayaçları TÜM ZAMANLARIN toplamıdır; panelin "son 24 saat" kartı ve
+    istatistik ekranının 7/30/90 gün seçimi bu pencere değerlerini gösterir. Görüntülenme
+    burada YOK: count_clicks zaman damgası taşımıyor (business_view_stats yalnız gün/saat
+    kovası tutar, tarih değil), o yüzden pencereye bölünemez."""
+    return await db.fetchrow(
+        """
+        SELECT
+            (SELECT count(*) FROM business_stars
+              WHERE business_id = $1 AND created_at > now() - make_interval(days => $2)) AS star_count,
+            (SELECT avg(star_value) FROM business_stars
+              WHERE business_id = $1 AND created_at > now() - make_interval(days => $2)) AS star_avg,
+            (SELECT count(*) FROM business_comments
+              WHERE business_id = $1 AND created_at > now() - make_interval(days => $2)
+                AND status = 'visible') AS comment_count
         """,
         business_id, days,
     )

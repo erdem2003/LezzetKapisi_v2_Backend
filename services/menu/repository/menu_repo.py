@@ -70,6 +70,7 @@ async def create_menu_item(
 async def list_by_diet(
     db: DB, tags: list[str], limit: int, offset: int,
     business_ids: list[UUID] | None = None,
+    exclude: list[str] | None = None,
 ) -> list[asyncpg.Record]:
     """#11 — Diyet etiketine gore aktif menu ogeleri.
 
@@ -83,20 +84,21 @@ async def list_by_diet(
         return await db.fetch(
             f"""
             SELECT {_COLS} FROM menu_items
-             WHERE active AND diet_tags @> $1::text[] AND business_id = ANY($2::uuid[])
+             WHERE active AND diet_tags @> $1::text[] AND NOT (diet_tags && $5::text[])
+               AND business_id = ANY($2::uuid[])
              ORDER BY created_at DESC
              LIMIT $3 OFFSET $4
             """,
-            tags, business_ids, limit, offset,
+            tags, business_ids, limit, offset, exclude or [],
         )
     return await db.fetch(
         f"""
         SELECT {_COLS} FROM menu_items
-         WHERE active AND diet_tags @> $1::text[]
+         WHERE active AND diet_tags @> $1::text[] AND NOT (diet_tags && $4::text[])
          ORDER BY created_at DESC
          LIMIT $2 OFFSET $3
         """,
-        tags, limit, offset,
+        tags, limit, offset, exclude or [],
     )
 
 
@@ -105,11 +107,15 @@ async def get_menu_item(db: DB, menu_id: UUID) -> asyncpg.Record | None:
     return await db.fetchrow(f"SELECT {_COLS} FROM menu_items WHERE menu_id = $1", menu_id)
 
 
-async def list_by_business(db: DB, business_id: UUID) -> list[asyncpg.Record]:
-    """Bir işletmenin AKTİF menü öğeleri (en yeni önce). Cache'lenen sorgu."""
+async def list_by_business(
+    db: DB, business_id: UUID, *, include_inactive: bool = False,
+) -> list[asyncpg.Record]:
+    """Bir işletmenin menü öğeleri (en yeni önce). Varsayılan yalnız AKTİF (cache'lenen
+    herkese açık sorgu); include_inactive=True sahibin "Menüm" ekranı içindir."""
     return await db.fetch(
-        f"SELECT {_COLS} FROM menu_items WHERE business_id = $1 AND active ORDER BY created_at DESC",
-        business_id,
+        f"SELECT {_COLS} FROM menu_items WHERE business_id = $1 AND ($2 OR active) "
+        "ORDER BY created_at DESC",
+        business_id, include_inactive,
     )
 
 

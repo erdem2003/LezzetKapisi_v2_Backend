@@ -58,7 +58,10 @@ def hesapla(anlik: dict, masalar: list[dict], ort_kalma_dk: float | None,
     bos_masa = sum(1 for m in masalar if m["durum"] == "bos")
 
     if masa_n:
-        kapasite, oran = koltuk, dolu / koltuk
+        # Sayaç ("müşteri geldi +2") kişiyi masaya atamadan artırır; ekranda "iceride / kapasite"
+        # gösterilirken oranı yalnız dolu koltuktan hesaplamak "2/51 kişi · %0" çelişkisi
+        # doğuruyordu. Oran, gösterilen kişi sayısıyla aynı kaynaktan: max(sayaç, dolu koltuk).
+        kapasite, oran = koltuk, min(1.0, max(anlik["iceride"], dolu) / koltuk)
     elif anlik.get("kapasite_elle"):
         kapasite = anlik["kapasite_elle"]
         oran = min(1.0, anlik["iceride"] / kapasite)
@@ -149,7 +152,8 @@ async def durum(db: DB, bid: UUID) -> dict:
     sonuc["alanlar"] = []
     for a in await alanlar(db, bid):
         am = [x for x in m if x["alan_id"] == a["alan_id"]]
-        h = hesapla({**anlik, "kuyruk": 0, "kapasite_elle": None}, am, kalma) if am else None
+        # Alan oranı YALNIZ o alanın masalarından: toplam sayaç kişisi hangi katta bilinmez.
+        h = hesapla({**anlik, "iceride": 0, "kuyruk": 0, "kapasite_elle": None}, am, kalma) if am else None
         sonuc["alanlar"].append({**a, "oran": h["oran"] if h else None, "masa_sayisi": len(am),
                                  "bos_masa": h["bos_masa"] if h else 0,
                                  "bos_koltuk": sum(x["koltuk"] - x["dolu_koltuk"] for x in am if x["durum"] in ("bos", "dolu"))})
@@ -179,7 +183,7 @@ async def rozetler(db: DB, ids: list[UUID]) -> dict[str, dict]:
     cikti = {}
     for r in rows:
         if r["koltuk"]:
-            oran = (r["dolu"] or 0) / r["koltuk"]
+            oran = min(1.0, max(r["iceride"], r["dolu"] or 0) / r["koltuk"])
         elif r["kapasite_elle"]:
             oran = min(1.0, r["iceride"] / r["kapasite_elle"])
         else:

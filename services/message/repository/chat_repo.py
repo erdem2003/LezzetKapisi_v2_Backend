@@ -227,6 +227,16 @@ def karsi_taraf(conv: asyncpg.Record, kimlik: UUID) -> UUID:
     return conv["business_id"] if kimlik == conv["user_low"] else conv["user_low"]
 
 
+async def isletme_sohbetleri(db: DB, business_id: UUID) -> list[asyncpg.Record]:
+    """İşletmenin tüm sohbetleri (kullanıcı + sohbet id) — mesajlaşma aç/kapa olayını
+    açık sohbet ekranlarına canlı yaymak için."""
+    return await db.fetch(
+        "SELECT conversation_id, user_low FROM conversations "
+        "WHERE kind = 'business' AND business_id = $1",
+        business_id,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Engelleme (yalnız işletme tarafı) ve şikâyet
 # ---------------------------------------------------------------------------

@@ -583,6 +583,9 @@ async def update_business(
     }
     row = await br.update_business(pool, business_id, **merged)
     await cache.delete(_profile_key(str(business_id)))   # profil değişti → cache'i düşür
+    if merged["messaging_enabled"] != current["messaging_enabled"]:
+        # Açık sohbet ekranları girişi hemen kilitlesin/açsın (sohbetler message_db'de).
+        await message_client.mesajlasma_durumu_bildir(business_id, merged["messaging_enabled"])
     return (await _attach_stats(pool, [dict(row)]))[0]   # oynak sayaçları yansıt
 
 
@@ -1445,6 +1448,7 @@ async def business_statistics(
     seri = await br.activity_timeseries(pool, business_id, days)
     trend = await br.label_trend(pool, business_id, weeks)
     cevapsiz = await br.unanswered_comments(pool, business_id)
+    pencere = await br.window_summary(pool, business_id, days)
 
     tik = s["count_clicks"] or 0
     return StatisticsOut(
@@ -1457,7 +1461,13 @@ async def business_statistics(
         labels=list(s["labels"]),
         unanswered_comments=cevapsiz,
         # Tık ile yorum arasındaki oran: çıplak sayaçlardan daha anlamlı tek gösterge.
-        conversion_pct=round((s["count_comments"] / tik) * 100, 1) if tik else 0.0,
+        # %100 ile sınırlı: tohum/eski veride yorum sayısı görüntülenmeyi aşabiliyor
+        # (count_clicks sonradan eklendi); oran anlamını yitirmesin.
+        conversion_pct=min(100.0, round((s["count_comments"] / tik) * 100, 1)) if tik else 0.0,
+        window_star_count=pencere["star_count"],
+        window_average_star=(round(float(pencere["star_avg"]), 2)
+                             if pencere["star_avg"] is not None else None),
+        window_comment_count=pencere["comment_count"],
         star_histogram=[StarBucket(**dict(r)) for r in histogram],
         timeseries=[ActivityPoint(**dict(r)) for r in seri],
         label_trend=[LabelTrendPoint(**dict(r)) for r in trend],

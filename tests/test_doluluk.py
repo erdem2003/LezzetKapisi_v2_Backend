@@ -88,8 +88,15 @@ def test_hesapla_oran_ve_bekleme():
 
     masa = lambda d, k, dk: {"koltuk": k, "dolu_koltuk": dk, "durum": d}
     masalar = [masa("dolu", 4, 4), masa("dolu", 4, 2), masa("bos", 4, 0), masa("bos", 4, 0)]
-    h = hesapla({**anlik, "kuyruk": 0}, masalar, None)
+    # Sayaç masadakilerden az → oran dolu koltuktan (6/16).
+    h = hesapla({**anlik, "iceride": 3, "kuyruk": 0}, masalar, None)
     assert h["oran"] == 0.375 and h["kapasite"] == 16 and h["tahmini_bekleme_dk"] == 0
+    # Sayaç masaya atanmamış kişileri de sayar (10 içeride, 6 oturuyor): ekranda "10/16 kişi"
+    # yazarken oran da 10/16 olmalı — eskiden 6/16 idi, "2/51 kişi · %0" çelişkisi buradan.
+    h = hesapla({**anlik, "kuyruk": 0}, masalar, None)
+    assert h["oran"] == 0.625 and h["iceride"] == 10
+    # Kapasiteyi aşan sayaç %100'de durur.
+    assert hesapla({**anlik, "iceride": 40, "kuyruk": 0}, masalar, None)["oran"] == 1.0
     # 9 kişi kuyruk, grup ort. 3 kişi → 3 grup; 2 boş masa → 1 grup bekler; 45 dk / 4 masa → 12 dk
     h = hesapla({**anlik, "kuyruk": 9}, masalar, None)
     assert h["tahmini_bekleme_dk"] == 12 and h["tahmin_kaynagi"] == "varsayilan"

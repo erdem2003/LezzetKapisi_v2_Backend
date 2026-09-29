@@ -34,3 +34,17 @@ async def arkadas_idleri(user_id: UUID) -> list[UUID]:
     except Exception as e:
         logger.warning("Arkadas listesi alinamadi (sosyal rozet gosterilmeyecek): %s", e)
         return []
+
+
+async def mesajlasma_durumu_bildir(business_id: UUID, enabled: bool) -> None:
+    """İşletme mesajlaşmayı açtı/kapattı → message servisi açık sohbetlere canlı yayar.
+
+    FAIL-SOFT: yayın bir kolaylıktır; message servisi erişilemezse ayar yine kaydedilmiş
+    sayılır (kullanıcı ekranı açılışta ya da gönderme denemesinde zaten doğru durumu görür)."""
+    url = f"{settings.message_service_url}/message-api/internal/businesses/{business_id}/messaging"
+    try:
+        async with httpx.AsyncClient(timeout=3) as c:
+            r = await c.post(url, params={"enabled": str(enabled).lower()}, headers=internal_headers())
+            r.raise_for_status()
+    except Exception as e:
+        logger.warning("Mesajlasma durumu yayilamadi (ayar kaydedildi): %s", e)

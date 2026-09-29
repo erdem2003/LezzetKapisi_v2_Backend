@@ -257,8 +257,12 @@ class StatisticsOut(BaseModel):
     count_clicks: int
     labels: list[int]
     unanswered_comments: int
-    # count_clicks ↔ count_comments dönüşümü: "100 kişi baktı, 4'ü yorum yazdı"
+    # count_clicks ↔ count_comments dönüşümü: "100 kişi baktı, 4'ü yorum yazdı".
+    # Üstteki sayaçlar TÜM ZAMANLAR; aşağıdaki window_* alanları seçilen `days` penceresi.
     conversion_pct: float
+    window_star_count: int = 0
+    window_average_star: float | None = None    # pencerede oy yoksa null
+    window_comment_count: int = 0
     star_histogram: list[StarBucket]
     timeseries: list[ActivityPoint]
     label_trend: list[LabelTrendPoint]
