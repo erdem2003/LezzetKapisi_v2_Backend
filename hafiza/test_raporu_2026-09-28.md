@@ -82,4 +82,9 @@ Tablo 1'deki önemli hatalar (#1–#12) düzeltildi. Backend testleri: `tests/te
 | 10 | Kök neden: `ApiHelper` 204'ü (gövdesiz) hata sayıyor, iyimser güncelleme geri alınıyordu → 204 başarı. Kuyrukta `business_name`. |
 | 11 | Business `PATCH messaging_enabled` değişince message servisinin iç ucu (`POST /message-api/internal/businesses/{id}/messaging`) açık sohbetlere `business_messaging` WS olayı yayar; sohbet ekranı girişi anında kilitler/açar. |
 
-Cihazda yeniden doğrulanmadı (tünel ve emülatörler bellek yüzünden kapalı); backend uçları gateway üzerinden, mobil derleme 0 hata.
+**Telefonda doğrulandı (2026-09-29, Redmi 10X):** 11 maddenin tamamı. Saatler yerel (21:39, önce 18:39);
+bildirim açık ekranı çoğaltmıyor, "Kazandın!" → Kuponlarım; Menüden bul → OCR; chatbot isteğinde lat/lng;
+"Fındık içermeyen" → `exclude=findik_iceriyor`; mesajlaşma kapat/aç açık sohbete ~4 sn'de yansıyor; "Bugün" kartı
+1 oy · 1 yorum, 7/90 gün özeti değişiyor; Menüm "1 pasif", Aktif yap/Pasif yap; üst "Kaydet" PATCH 200;
++2 → "2/51 · %4" ve Bugün Giriş 2; moderasyon "İşletme: Adana Sofrası", Onayla → "0 bekleyen".
+Test sırasında bulunan ek düzeltme: doluluk yüzdesi kırpılıyordu (%3,9 → "%3"), artık yuvarlanıyor.
