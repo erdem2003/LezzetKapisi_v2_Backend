@@ -78,6 +78,9 @@ os.environ["CHECKIN_WINDOW_HOURS"] = "24"
 os.environ["CHECKIN_MENU_QUOTA"] = "5"
 os.environ["CHECKIN_MAX_ACCURACY_M"] = "100"
 os.environ["TRUST_MIN_VERIFIED"] = "3"
+# Odullu reklam: CANLI varsayilani (kapali). Yerel .env bunu true verir; acik davranisi
+# sinayan testler `talep_acik` fixture'iyla (test_odul.py) kendileri acar.
+os.environ["ODUL_ISTEMCI_TALEBI"] = "false"
 os.environ.setdefault("QR_SIGNING_SECRET", "test-qr-imza-sirri")
 
 # --- 2) Artık proje modülleri güvenle import edilebilir --------------------
@@ -131,7 +134,9 @@ SERVICES = {
     "message": (
         "message_test_db",
         # message_reports ve conversation_reads ONCE: FK'leri messages/conversations'a bakiyor
-        ["message_reports", "conversation_reads", "messages", "conversations",
+        # Faz 12: karar tabloları en önde (karar_oylar → karar_adaylar → kararlar FK zinciri)
+        ["karar_oylar", "karar_adaylar", "karar_uyeler", "kararlar",
+         "message_reports", "conversation_reads", "messages", "conversations",
          "business_blocks", "ignored_requesters", "friendships", "friend_requests"],
     ),
 }

@@ -18,6 +18,8 @@ from shared.config import BaseConfig
 
 class CekilisWorkerConfig(BaseConfig):
     business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
+    # Faz 12 — grup kararı zamanlayıcısı message servisinin iç ucunu çağırır.
+    message_service_url = os.getenv("MESSAGE_SERVICE_URL", "http://localhost:8007")
     # 30 sn: katılım penceresi tipik olarak saatler sürüyor (cekilis.md §6.2), bu
     # yüzden 30 sn'lik bir gecikme kazananın deneyimini etkilemez; daha sık taramak
     # yalnızca gereksiz Redis/HTTP trafiği demek olurdu.

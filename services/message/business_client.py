@@ -61,3 +61,44 @@ async def mesajlasma_ayari(business_id: UUID) -> dict:
     veri = r.json()
     await cache.set_json(anahtar, veri, ttl=settings.business_setting_ttl)
     return veri
+
+
+# Faz 12 — grup kararı adaylarının özeti. Doluluk rozeti dakikalar içinde değiştiği için
+# önbellek kısa; oylama sırasında her üye karar ekranını tazeledikçe business'a gitmesin diye var.
+_OZET_TTL = 30
+
+
+async def karar_ozeti(business_ids: list[UUID]) -> dict[str, dict]:
+    """business_id(str) → {business_name, profile_photo, district, display_star, doluluk,
+    rezervasyon_aktif, ...}. Bulunamayan id sözlükte yer almaz (silinmiş işletme).
+
+    Business düşükse BusinessErisilemiyor fırlar: oluşturma/aday ekleme 503'e çevirir,
+    okuma ise özetsiz devam eder (karar ekranı kimlikle yine açılır)."""
+    ids = list(dict.fromkeys(str(b) for b in business_ids))
+    if not ids:
+        return {}
+    sonuc: dict[str, dict] = {}
+    eksik = []
+    for b in ids:
+        v = await cache.get_json(f"message:karar-ozet:{b}")
+        if v is not None:
+            sonuc[b] = v
+        else:
+            eksik.append(b)
+    if not eksik:
+        return sonuc
+
+    url = f"{settings.business_service_url}/business-api/internal/karar/ozet"
+    try:
+        async with httpx.AsyncClient(timeout=4) as c:
+            r = await c.get(url, params={"ids": ",".join(eksik)}, headers=internal_headers())
+    except Exception as e:
+        logger.warning("Karar ozeti alinamadi: %s", e)
+        raise BusinessErisilemiyor(str(e)) from e
+    if r.status_code != 200:
+        logger.warning("Karar ozeti beklenmeyen yanit: %s", r.status_code)
+        raise BusinessErisilemiyor(f"HTTP {r.status_code}")
+    for satir in r.json():
+        sonuc[satir["business_id"]] = satir
+        await cache.set_json(f"message:karar-ozet:{satir['business_id']}", satir, ttl=_OZET_TTL)
+    return sonuc

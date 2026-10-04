@@ -28,6 +28,7 @@ from services.message import business_client, user_client
 from services.message.db import get_pool
 from services.message.repository import chat_repo as cr
 from services.message.repository import friends_repo as fr
+from services.message.repository import karar_repo as kr
 from services.message.routers import ws as gercek_zamanli
 from services.message.schemas import (
     BlockCreate,
@@ -328,7 +329,10 @@ async def internal_hesap_sil(sub_id: UUID) -> None:
     pool = get_pool()
     silinen = await fr.kullaniciyi_temizle(pool, sub_id)
     anonim = await cr.kullaniciyi_anonimlestir(pool, sub_id)
-    logger.info("KVKK temizligi: sub=%s arkadaslik=%d mesaj_anonim=%d", sub_id, silinen, anonim)
+    # Faz 12: karar üyelikleri ve oyları silinir, kurduğu açık kararlar iptal olur.
+    karar = await kr.kullaniciyi_temizle(pool, sub_id)
+    logger.info("KVKK temizligi: sub=%s arkadaslik=%d mesaj_anonim=%d karar_uyelik=%d",
+                sub_id, silinen, anonim, karar)
 
 
 # ---------------------------------------------------------------------------

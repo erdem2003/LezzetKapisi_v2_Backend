@@ -63,12 +63,37 @@ def kuru_mod() -> bool:
     return not (settings.fcm_credentials_file and settings.fcm_project_id)
 
 
-MESAJ_KANALI_TURLERI = {"push.new_message", "push.friend_request", "push.friend_accepted"}
+MESAJ_KANALI_TURLERI = {"push.new_message", "push.friend_request", "push.friend_accepted",
+                        "push.karar_davet", "push.karar_sonuc"}
+REZERVASYON_TURLERI = {"push.rez_yeni", "push.rez_iptal", "push.rez_karar", "push.rez_hatirlatma"}
+FIRSAT_TURLERI = {"push.cekilis_yeni", "push.cekilis_kazandin", "push.cekilis_sonuc",
+                  "push.cekilis_iptal", "push.campaign"}
+
+# Bildirim görünümü (mobil LezzetMessagingService ile aynı dil): marka rengi + tek renkli ikon.
+MARKA_RENGI = "#FF4B3A"
+BILDIRIM_IKONU = "ic_bildirim"      # res/drawable/ic_bildirim
 
 
 def android_kanali(veri: dict | None) -> str:
-    """Bildirimin düşeceği Android kanalı (mobildeki BildirimKanallari ile aynı adlar)."""
-    return "mesajlar" if (veri or {}).get("type") in MESAJ_KANALI_TURLERI else "genel"
+    """Bildirimin düşeceği Android kanalı (mobildeki BildirimKanallari ile aynı adlar).
+    Kullanıcı ayarlardan türe göre (örn. yalnız kampanyaları) kapatabilsin diye ayrı kanallar."""
+    tur = (veri or {}).get("type")
+    if tur in MESAJ_KANALI_TURLERI:
+        return "mesajlar"
+    if tur in REZERVASYON_TURLERI:
+        return "rezervasyon"
+    if tur in FIRSAT_TURLERI:
+        return "firsatlar"
+    return "genel"
+
+
+def android_bildirimi(veri: dict | None) -> dict:
+    """Uygulama arka plandayken bildirimi SİSTEM çizer; görünümünü bu alanlar belirler.
+    tag: aynı sohbetin/türün yeni bildirimi öncekinin YERİNE geçer (yığılmaz)."""
+    v = veri or {}
+    tag = v.get("conversation_id") or v.get("karar_id") or v.get("type") or "genel"
+    return {"channel_id": android_kanali(v), "color": MARKA_RENGI, "icon": BILDIRIM_IKONU,
+            "tag": str(tag)}
 
 
 def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None) -> list[str]:
@@ -104,8 +129,7 @@ def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None)
                 # Android kanalına (ses/önem) düşeceğini bu alan söyler. Mesaj ve arkadaşlık
                 # "mesajlar" (yüksek önem), geri kalanı "genel". Kanallar mobilde açılışta
                 # oluşturulur (LezzetApp → BildirimKanallari).
-                "android": {"priority": "high",
-                            "notification": {"channel_id": android_kanali(veri)}},
+                "android": {"priority": "high", "notification": android_bildirimi(veri)},
             }
         }
         resp = requests.post(url, headers=yetki, json=govde, timeout=HTTP_TIMEOUT)

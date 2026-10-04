@@ -296,5 +296,19 @@ def test_mesaj_bildirimi_mesajlar_kanalina_duser():
 
     assert sender.android_kanali({"type": "push.new_message"}) == "mesajlar"
     assert sender.android_kanali({"type": "push.friend_request"}) == "mesajlar"
-    assert sender.android_kanali({"type": "push.campaign"}) == "genel"
+    # Türe göre ayrı kanallar: kullanıcı ayarlardan örn. yalnız kampanyaları kapatabilsin.
+    assert sender.android_kanali({"type": "push.campaign"}) == "firsatlar"
+    assert sender.android_kanali({"type": "push.cekilis_kazandin"}) == "firsatlar"
+    assert sender.android_kanali({"type": "push.rez_karar"}) == "rezervasyon"
+    assert sender.android_kanali({"type": "push.admin_duyuru"}) == "genel"
     assert sender.android_kanali(None) == "genel"
+
+
+def test_android_bildirimi_marka_ve_sohbet_etiketi():
+    """Arka planda sistemin çizdiği bildirim de marka rengi/ikonuyla gelir; aynı sohbetin
+    bildirimleri tek satırda toplanır (tag = conversation_id)."""
+    from workers.push_worker import sender
+
+    b = sender.android_bildirimi({"type": "push.new_message", "conversation_id": "c1"})
+    assert b == {"channel_id": "mesajlar", "color": "#FF4B3A", "icon": "ic_bildirim", "tag": "c1"}
+    assert sender.android_bildirimi({"type": "push.campaign"})["tag"] == "push.campaign"

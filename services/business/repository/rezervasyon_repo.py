@@ -106,6 +106,14 @@ async def ayar_getir(db: DB, bid: UUID) -> dict:
     return dict(r) if r else dict(VARSAYILAN_AYAR)
 
 
+async def aktif_olanlar(db: DB, ids: list[UUID]) -> set[str]:
+    """Faz 12 — verilen işletmelerden rezervasyonu açık olanlar (liste filtresi, tek sorgu)."""
+    if not ids:
+        return set()
+    rows = await db.fetch("SELECT business_id FROM rezervasyon_ayar WHERE aktif AND business_id = ANY($1::uuid[])", ids)
+    return {str(r["business_id"]) for r in rows}
+
+
 async def ayar_kaydet(db: DB, bid: UUID, degisen: dict) -> dict:
     yeni = {**await ayar_getir(db, bid), **degisen}
     kolonlar = list(VARSAYILAN_AYAR)

@@ -36,7 +36,7 @@ import time
 import httpx
 import redis.asyncio as redis
 
-from shared.event_bus import CEKILIS_ZAMANLAYICI_KEY, REZ_ZAMANLAYICI_KEY
+from shared.event_bus import CEKILIS_ZAMANLAYICI_KEY, KARAR_ZAMANLAYICI_KEY, REZ_ZAMANLAYICI_KEY
 from shared.internal_token import internal_headers
 from shared.logging_setup import setup_logging
 from workers.cekilis_worker.config import settings
@@ -52,6 +52,7 @@ BATCH = 50          # bir turda en fazla bu kadar süresi geçmiş çekiliş iş
 MAX_DENEME = 5
 DENEME_KEY = "cekilis:deneme"   # hash: cekilis_id -> başarısız 5xx sayısı
 REZ_DENEME_KEY = "rezervasyon:deneme"   # hash: üye -> başarısız 5xx sayısı
+KARAR_DENEME_KEY = "karar:deneme"        # hash: karar_id -> başarısız 5xx sayısı
 
 
 async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
@@ -88,27 +89,41 @@ async def tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
                             deneme, MAX_DENEME, cekilis_id)
 
 
-async def rez_tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
-    """Faz 11 — rezervasyon zamanlayıcısı (hatırlatma + süresi dolan istek). Çekilişle aynı
-    kural: < 500 → ZSET'ten düşür (uygulanamayan üye de no-op sayılır), 5xx → sınırlı tekrar."""
-    due = await r.zrangebyscore(REZ_ZAMANLAYICI_KEY, min=0, max=time.time(), start=0, num=BATCH)
+async def _zset_tick(r: "redis.Redis", client: httpx.AsyncClient, anahtar: str, deneme_key: str,
+                    url: str, parametre: str, etiket: str) -> None:
+    """Zamanı gelen ZSET üyeleri için iç ucu çağırır. Çekilişle aynı kural: < 500 → ZSET'ten
+    düşür (uygulanamayan üye de no-op sayılır), 5xx → MAX_DENEME'ye kadar tekrar."""
+    due = await r.zrangebyscore(anahtar, min=0, max=time.time(), start=0, num=BATCH)
     for uye in due:
-        url = f"{settings.business_service_url}/business-api/internal/rezervasyon/zamanlayici"
         try:
-            resp = await client.post(url, params={"uye": uye}, headers=internal_headers(), timeout=HTTP_TIMEOUT)
+            resp = await client.post(url, params={parametre: uye}, headers=internal_headers(), timeout=HTTP_TIMEOUT)
         except Exception as e:
-            log.warning("rezervasyon zamanlayici ag hatasi, tekrar denenecek: %s: %s", uye, e)
+            log.warning("%s zamanlayici ag hatasi, tekrar denenecek: %s: %s", etiket, uye, e)
             continue
         if resp.status_code < 500:
-            await r.zrem(REZ_ZAMANLAYICI_KEY, uye)
-            await r.hdel(REZ_DENEME_KEY, uye)
+            await r.zrem(anahtar, uye)
+            await r.hdel(deneme_key, uye)
         else:
-            deneme = await r.hincrby(REZ_DENEME_KEY, uye, 1)
+            deneme = await r.hincrby(deneme_key, uye, 1)
             if deneme >= MAX_DENEME:
-                await r.zrem(REZ_ZAMANLAYICI_KEY, uye)
-                await r.hdel(REZ_DENEME_KEY, uye)
-                log.error("rezervasyon zamanlayici %d denemede islenemedi: %s (HTTP %s)",
-                          deneme, uye, resp.status_code)
+                await r.zrem(anahtar, uye)
+                await r.hdel(deneme_key, uye)
+                log.error("%s zamanlayici %d denemede islenemedi: %s (HTTP %s)",
+                          etiket, deneme, uye, resp.status_code)
+
+
+async def rez_tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
+    """Faz 11 — rezervasyon zamanlayıcısı (hatırlatma + süresi dolan istek)."""
+    await _zset_tick(r, client, REZ_ZAMANLAYICI_KEY, REZ_DENEME_KEY,
+                     f"{settings.business_service_url}/business-api/internal/rezervasyon/zamanlayici",
+                     "uye", "rezervasyon")
+
+
+async def karar_tick(r: "redis.Redis", client: httpx.AsyncClient) -> None:
+    """Faz 12 — süresi dolan grup kararları. Karar message servisinde: iç uç oradadır."""
+    await _zset_tick(r, client, KARAR_ZAMANLAYICI_KEY, KARAR_DENEME_KEY,
+                     f"{settings.message_service_url}/message-api/internal/karar/zamanlayici",
+                     "karar_id", "karar")
 
 
 async def main() -> None:
@@ -127,6 +142,10 @@ async def main() -> None:
                 await rez_tick(r, client)
             except Exception:
                 log.exception("rezervasyon tick basarisiz")
+            try:
+                await karar_tick(r, client)
+            except Exception:
+                log.exception("karar tick basarisiz")
             await asyncio.sleep(settings.poll_interval_s)
 
 

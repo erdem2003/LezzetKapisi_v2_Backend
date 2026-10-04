@@ -114,3 +114,25 @@ class BlockOut(BaseModel):
 
 class MessageReportCreate(BaseModel):
     reason: str = Field(min_length=3, max_length=300)
+
+
+# ---------------------------------------------------------------------------
+# Faz 12 — "Nerede yesek?" grup kararı
+# ---------------------------------------------------------------------------
+class KararCreate(BaseModel):
+    """Karar kur. Sınırlar (üye 2–8, aday 2–6, süre) repo'da tek yerde denetlenir;
+    burada yalnızca kaba boyut sınırı var (dev bir listeyle istek şişirilmesin)."""
+    baslik: str = Field(default="Nerede yesek?", min_length=1, max_length=60)
+    zaman: datetime | None = None
+    sure_dk: int = Field(default=120, ge=30, le=1440)
+    uye_idler: list[UUID] = Field(min_length=1, max_length=10)
+    business_idler: list[UUID] = Field(min_length=1, max_length=10)
+
+
+class KararAdayCreate(BaseModel):
+    business_id: UUID
+
+
+class KararOyUpdate(BaseModel):
+    """Kişinin "olur" dediği adayların TAMAMI (çoklu onay). Boş liste = hiçbiri olmaz."""
+    business_idler: list[UUID] = Field(default_factory=list, max_length=10)

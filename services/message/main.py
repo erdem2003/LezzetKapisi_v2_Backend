@@ -33,6 +33,7 @@ from services.message.realtime import pubsub
 from services.message.routers.admin_internal import router as admin_internal_router
 from services.message.routers.conversations import router as conversations_router
 from services.message.routers.friends import router as friends_router
+from services.message.routers.kararlar import router as kararlar_router
 from services.message.routers.ws import router as ws_router, teslim_et
 
 
@@ -87,6 +88,7 @@ async def ready():
 # /message-api/* uçları
 app.include_router(friends_router)
 app.include_router(conversations_router)
+app.include_router(kararlar_router)      # Faz 12 — grup kararı
 app.include_router(ws_router)
 # Faz 9: admin paneli iç uçları (yalnız auth çağırır)
 app.include_router(admin_internal_router)

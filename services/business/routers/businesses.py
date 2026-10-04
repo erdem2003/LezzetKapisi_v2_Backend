@@ -18,7 +18,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from shared import cache, event_bus, qr_sign
+from shared import cache, event_bus, odul, qr_sign
 from shared.idempotency import Idem, idempotent
 from shared.internal_auth import require_internal_token
 from shared.kvkk import ANONIM_KULLANICI
@@ -30,6 +30,7 @@ from services.business.db import get_pool
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from services.business import message_client
 from services.business.repository import doluluk_repo
+from services.business.repository import rezervasyon_repo
 from services.business.repository import businesses_repo as br
 from services.business.repository import social_repo as sr
 from services.business.repository import campaigns_repo as c_repo
@@ -69,6 +70,7 @@ from services.business.schemas import (
     StarRequest,
     StatisticsOut,
     SummaryOut,
+    YorumAnaliziOut,
 )
 
 # --- #4 — hesap bazlı hız sınırları (NGINX'in IP limitinin ÜSTÜNE ikinci katman) ---
@@ -280,6 +282,7 @@ async def nearby(
     sakin: bool = Query(False, description="Faz 10 — yalnız şu an sakin olanlar (doluluk < %50, kuyruk yok, veri taze)"),
     manzara: str | None = Query(None, pattern="^(deniz|orman|dag|gol|sehir|bahce)$",
                                 description="Faz 10 — yalnız bu manzaraya sahip kat/bölümü olanlar"),
+    rezervasyon: bool = Query(False, description="Faz 12 — yalnız rezervasyon alanlar (grup kararı 'Öner')"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).
@@ -287,7 +290,7 @@ async def nearby(
     Faz 10: her satıra doluluk rozeti; `sakin` filtresi rozet üzerinden uygulanır (doluluk
     verisi girmeyen işletme "sakin" sayılmaz — bilinmeyeni sakin göstermek yanıltırdı)."""
     pool = get_pool()
-    genis = sakin or manzara is not None           # süzülecekse önce daha çok aday al
+    genis = sakin or manzara is not None or rezervasyon   # süzülecekse önce daha çok aday al
     rows = await br.list_nearby(pool, lat, lng, radius_m, 100 if genis else limit,
                                 open_now=open_now, price_level=price_level)
     liste = await _attach_stats(pool, [dict(r) for r in rows])   # mesafe_m korunur, stats bindirilir
@@ -304,6 +307,9 @@ async def nearby(
         liste = [r for r in liste if r.get("doluluk") and r["doluluk"].get("oran") is not None
                  and not r["doluluk"]["eski_mi"] and r["doluluk"]["oran"] < 0.5
                  and r["doluluk"]["kuyruk"] == 0]
+    if rezervasyon:
+        acik = await rezervasyon_repo.aktif_olanlar(pool, [r["business_id"] for r in liste])
+        liste = [r for r in liste if str(r["business_id"]) in acik]
     return liste[:limit]
 
 
@@ -1475,6 +1481,53 @@ async def business_statistics(
 
 
 # ---------------------------------------------------------------------------
+# Ödüllü reklam — müşteri tarafı yorum analizi (kilit Cache Redis'te, shared/odul.py)
+# ---------------------------------------------------------------------------
+_ANALIZ_HAFTA = 8
+
+
+@router.get("/businesses/{business_id}/yorum-analizi", response_model=YorumAnaliziOut)
+async def yorum_analizi(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    """Bir işletmenin yorum etiketleri + 8 haftalık etiket trendi — kısa bir reklamla açılır.
+
+    Kilit `odul:analiz:{sub}:{business_id}` anahtarında; user servisi yazar (SSV/talep),
+    burası OKUR. User'a HTTP ile "açık mı" diye sorulmaz: aynı Cache Redis zaten ortak
+    (#15 özetinin chatbot→business deseni) ve her ekran açılışına bir servis atlaması
+    eklemenin karşılığı yok.
+
+    Sahip kontrolü YOK (müşteri ucu). Hesap #12 istatistik ucuyla AYNI fonksiyonlardan
+    (`stats_for`, `label_trend`) gelir: iki ekran aynı işletme için farklı sayı göstermesin.
+
+    Sıra: önce işletme var mı (404), sonra kilit (403). Tersi olsaydı olmayan bir işletme
+    için "reklam izle" denir, izlenen reklamın sonunda 404 çıkardı."""
+    pool = get_pool()
+    stats = await br.stats_for(pool, [business_id])
+    s = stats.get(str(business_id))
+    if s is None:
+        raise HTTPException(status_code=404, detail="İşletme bulunamadı.")
+
+    try:
+        bitis = await odul.analiz_bitisi(user.user_id, str(business_id))
+    except odul.OdulSistemiYok:
+        raise HTTPException(status_code=503, detail="Ödül sistemi şu an kullanılamıyor, biraz sonra tekrar dene.")
+    if bitis is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Bu analizi görmek için kısa bir reklam izle.",
+            headers={"X-Odul-Gerekli": "yorum_analizi"},
+        )
+
+    trend = await br.label_trend(pool, business_id, _ANALIZ_HAFTA)
+    return YorumAnaliziOut(
+        business_id=business_id,
+        labels=list(s["labels"]),
+        label_trend=[LabelTrendPoint(**dict(r)) for r in trend],
+        hafta=_ANALIZ_HAFTA,
+        acik_bitis=bitis,
+    )
+
+
+# ---------------------------------------------------------------------------
 # #15 — Yorum özeti (LLM). İSTEK YOLUNDA LLM ÇAĞRISI YOK: yalnızca cache okunur.
 # ---------------------------------------------------------------------------
 def _summary_key(business_id: str) -> str:
@@ -1517,6 +1570,32 @@ async def internal_business_ids_nearby(
     """İÇ UÇ — yarıçap içindeki işletme id'leri, EN YAKIN önce."""
     ids = await br.ids_nearby(get_pool(), lat, lng, radius_m, limit)
     return [str(i) for i in ids]
+
+
+# ---------------------------------------------------------------------------
+# internal — Faz 12: grup kararı adaylarının özeti (message servisi çağırır; kararlar
+# message_db'de, işletme bilgisi burada → cross-DB join YOK, toplu tek istek)
+# ---------------------------------------------------------------------------
+@router.get("/internal/karar/ozet", dependencies=[Depends(require_internal_token)])
+async def internal_karar_ozet(ids: str = Query(min_length=1, max_length=2000)) -> list[dict]:
+    """İÇ UÇ — ad, foto, ilçe, fiyat, görünen puan (#48), doluluk rozeti, rezervasyon açık mı.
+    Bulunamayan id sessizce düşer (silinmiş işletme)."""
+    try:
+        idler = list(dict.fromkeys(UUID(x.strip()) for x in ids.split(",") if x.strip()))[:50]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Geçersiz işletme kimliği.")
+    pool = get_pool()
+    liste = await _attach_stats(pool, [dict(r) for r in await br.by_ids(pool, idler)])
+    rozet = await doluluk_repo.rozetler(pool, idler)
+    rez = await rezervasyon_repo.aktif_olanlar(pool, idler)
+    alanlar = ("business_name", "profile_photo", "district", "city", "price_level",
+               "latitude", "longitude", "display_star", "display_star_count", "display_star_source")
+    return [
+        {"business_id": str(r["business_id"]), **{k: r.get(k) for k in alanlar},
+         "doluluk": rozet.get(str(r["business_id"])),
+         "rezervasyon_aktif": str(r["business_id"]) in rez}
+        for r in liste
+    ]
 
 
 # ---------------------------------------------------------------------------

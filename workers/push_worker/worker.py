@@ -38,6 +38,8 @@ from shared.event_bus import (
     EVENT_PUSH_REZ_KARAR,
     EVENT_PUSH_REZ_HATIRLATMA,
     EVENT_PUSH_REZ_IPTAL,
+    EVENT_PUSH_KARAR_DAVET,
+    EVENT_PUSH_KARAR_SONUC,
     STREAM_PUSH,
     EVENT_PUSH_NEW_MESSAGE,
     EVENT_PUSH_FRIEND_REQUEST,
@@ -122,6 +124,9 @@ SABLONLAR = {
     EVENT_PUSH_REZ_KARAR: ("Rezervasyonun güncellendi", "Rezervasyonunun durumu değişti."),
     EVENT_PUSH_REZ_HATIRLATMA: ("Rezervasyonun yaklaşıyor", "Masan birazdan hazır."),
     EVENT_PUSH_REZ_IPTAL: ("Rezervasyon iptal edildi", "Bir müşteri rezervasyonunu iptal etti."),
+    # Faz 12 — yedek metinler; message her zaman karar başlığıyla title/body yollar.
+    EVENT_PUSH_KARAR_DAVET: ("Nerede yesek?", "Bir arkadaşın seni oylamaya çağırdı."),
+    EVENT_PUSH_KARAR_SONUC: ("Karar çıktı", "Nerede yiyeceğiniz belli oldu."),
 }
 
 

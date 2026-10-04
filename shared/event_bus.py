@@ -47,6 +47,9 @@ CEKILIS_ZAMANLAYICI_KEY = "cekilis:zamanlayici"
 # Faz 11 — rezervasyon zamanlayıcısı: aynı worker (cekilis-worker) bu ZSET'i de okur.
 # Üye "hatirlatma:<rez_id>" ya da "sure:<rez_id>", skor = çalışacağı an (epoch).
 REZ_ZAMANLAYICI_KEY = "rezervasyon:zamanlayici"
+# Faz 12 — grup kararı zamanlayıcısı: yine cekilis-worker okur, message servisinin iç ucunu
+# çağırır. Üye = karar_id, skor = oylamanın bitişi (epoch).
+KARAR_ZAMANLAYICI_KEY = "karar:zamanlayici"
 
 # --- Mail iş türleri (job type) ---
 # İKİ tür de kuyruğa girer; ikisini de Mail Worker gönderir. Auth servisi SMTP'ye
@@ -107,6 +110,9 @@ EVENT_PUSH_REZ_YENI = "push.rez_yeni"                   # işletmeye: yeni istek
 EVENT_PUSH_REZ_KARAR = "push.rez_karar"                 # kullanıcıya: onaylandı/reddedildi/süresi doldu
 EVENT_PUSH_REZ_HATIRLATMA = "push.rez_hatirlatma"       # kullanıcıya: 2 saat kaldı
 EVENT_PUSH_REZ_IPTAL = "push.rez_iptal"                 # işletmeye: kullanıcı iptal etti
+# Faz 12 — grup kararı ("Nerede yesek?"). Yine STREAM_PUSH; message servisi yayınlar.
+EVENT_PUSH_KARAR_DAVET = "push.karar_davet"             # davetliye: arkadaşın seni karara çağırdı
+EVENT_PUSH_KARAR_SONUC = "push.karar_sonuc"             # tüm üyelere: kazanan belli oldu
 # Faz 8 (#63-#64) — mesajlaşma. AYRI stream YOK, aynı gerekçe: STREAM_PUSH + push-worker yeter.
 # Yeni mesaj bildirimi YALNIZCA alıcı o sohbette değilken yayınlanır (message servisi karar verir):
 # ekranda duran kullanıcıya bildirim göndermek gürültüdür.
