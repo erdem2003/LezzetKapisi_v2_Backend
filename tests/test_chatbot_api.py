@@ -262,3 +262,169 @@ async def test_tool_turu_sinirinda_durur():
              "tool_turu": MAX_TOOL_TURU}
 
     assert should_continue_edge(durum) == "end"
+
+
+# ---------------------------------------------------------------------------
+# send_prompt/stream — SSE
+# ---------------------------------------------------------------------------
+def _sse_ayristir(metin: str) -> list[tuple[str, dict]]:
+    """`event: x\ndata: {...}\n\n` çerçevelerini (olay, veri) listesine çevirir."""
+    import json
+
+    olaylar = []
+    for cerceve in metin.strip().split("\n\n"):
+        satirlar = dict(s.split(": ", 1) for s in cerceve.splitlines())
+        olaylar.append((satirlar["event"], json.loads(satirlar["data"])))
+    return olaylar
+
+
+async def test_stream_tokensiz_401(chatbot_client):
+    resp = await chatbot_client.post("/chatbot/send_prompt/stream", json={"prompt": "x"})
+    assert resp.status_code == 401
+
+
+async def test_stream_olay_sirasi_ve_bicimi(chatbot_client, auth_header, monkeypatch):
+    from services.chatbot import graph as agent
+
+    async def sahte_akis(soru, konum=None):
+        yield "durum", {"asama": "arac", "tool": "get_cheapest_foods"}
+        yield "token", {"t": "iki "}
+        yield "token", {"t": "yemek"}
+        yield "sonuc", {"type": "food_list", "text": "iki yemek",
+                        "data": [{"food_name": "Adana"}], "used_tools": ["get_cheapest_foods"]}
+
+    monkeypatch.setattr(agent, "sor_akis", sahte_akis)
+
+    resp = await chatbot_client.post(
+        "/chatbot/send_prompt/stream", json={"prompt": "ucuz"}, headers=auth_header(SUB)
+    )
+
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    assert resp.headers["x-accel-buffering"] == "no"      # nginx tamponlamasın
+    olaylar = _sse_ayristir(resp.text)
+    assert [o for o, _ in olaylar] == ["durum", "token", "token", "sonuc", "bitti"]
+    assert "".join(v["t"] for o, v in olaylar if o == "token") == "iki yemek"
+    sonuc = olaylar[3][1]
+    assert sonuc["type"] == "food_list" and sonuc["data"] == [{"food_name": "Adana"}]
+
+
+async def test_stream_akis_patlarsa_hata_olayi(chatbot_client, auth_header, monkeypatch):
+    """Başlık gitmiş olur (200); hata istemciye olay olarak, yığın izi sızmadan ulaşmalı."""
+    from services.chatbot import graph as agent
+
+    async def patla(soru, konum=None):
+        yield "token", {"t": "ya"}
+        raise ValueError("openai koptu")
+
+    monkeypatch.setattr(agent, "sor_akis", patla)
+
+    resp = await chatbot_client.post(
+        "/chatbot/send_prompt/stream", json={"prompt": "x"}, headers=auth_header(SUB)
+    )
+
+    olaylar = _sse_ayristir(resp.text)
+    assert [o for o, _ in olaylar] == ["token", "hata", "bitti"]
+    assert olaylar[1][1]["detail"] == "Asistan yanıt üretemedi."
+    assert "openai" not in resp.text
+
+
+async def test_stream_kimligi_tool_baglamina_koyar(chatbot_client, auth_header, monkeypatch):
+    """#14 — akış yanıt aşamasında çalışsa da tool'lar soranın kimliğini görmeli."""
+    from services.chatbot import graph as agent
+    from services.chatbot import kimlik
+
+    async def kim_soruyor(soru, konum=None):
+        yield "sonuc", {"type": "text", "text": kimlik.kim()}
+
+    monkeypatch.setattr(agent, "sor_akis", kim_soruyor)
+
+    resp = await chatbot_client.post(
+        "/chatbot/send_prompt/stream", json={"prompt": "x"}, headers=auth_header(SUB)
+    )
+
+    assert _sse_ayristir(resp.text)[0][1]["text"] == SUB
+
+
+async def test_sor_akis_graphtan_token_sifirla_ve_sonuc_uretir(monkeypatch):
+    """Gerçek graph, sahte LLM: model önce metin + tool çağrısı üretir, sonra
+    response_generator cevabı yazar. İstemci ilk metni silmeli (sifirla); tool sonrası
+    modelin yazdığı ve response_generator'ın ezeceği metin hiç akmamalı."""
+    from langchain_core.language_models import BaseChatModel
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langchain_core.messages import AIMessage, AIMessageChunk
+    from langchain_core.outputs import ChatGenerationChunk
+    from langchain_core.tools import tool
+
+    from services.chatbot import graph as agent
+    from services.chatbot.tools import TOOLS_BY_NAME
+
+    class AracIsteyenModel(BaseChatModel):
+        tur: int = 0
+
+        @property
+        def _llm_type(self):
+            return "sahte"
+
+        def _generate(self, *a, **k):
+            raise NotImplementedError
+
+        async def _astream(self, messages, stop=None, run_manager=None, **kw):
+            self.tur += 1
+            if self.tur == 1:
+                for p in ["Bakı", "yorum"]:
+                    yield ChatGenerationChunk(message=AIMessageChunk(content=p))
+                yield ChatGenerationChunk(message=AIMessageChunk(content="", tool_call_chunks=[{
+                    "name": "get_cheapest_foods", "args": '{"k": 1}', "id": "c1", "index": 0}]))
+            else:
+                # Tool sonrası model de metin yazar; response_generator bunu ezeceği için AKMAMALI.
+                yield ChatGenerationChunk(message=AIMessageChunk(content="ezilecek metin"))
+
+    @tool
+    async def get_cheapest_foods(k: int) -> dict:
+        """sahte"""
+        return {"type": "food_list", "data": [{"food_name": "Adana"}]}
+
+    model = AracIsteyenModel()
+    monkeypatch.setattr(agent, "llm_with_tools", lambda: model)
+    monkeypatch.setattr(agent, "llm", lambda: GenericFakeChatModel(
+        messages=iter([AIMessage(content="bir yemek var")])))
+    monkeypatch.setattr(agent, "vectorstore", lambda: None)
+    monkeypatch.setitem(TOOLS_BY_NAME, "get_cheapest_foods", get_cheapest_foods)
+
+    olaylar = [o async for o in agent.sor_akis("en ucuz")]
+    adlar = [o for o, _ in olaylar]
+
+    assert adlar[:2] == ["token", "token"]
+    assert "sifirla" in adlar and "durum" in adlar
+    sonrasi = olaylar[adlar.index("sifirla") + 1:]
+    assert "".join(v["t"] for o, v in sonrasi if o == "token") == "bir yemek var"
+    assert not any(o == "token" and "ezilecek" in v["t"] for o, v in olaylar)
+    assert ("durum", {"asama": "yaziyor", "tool": None}) in olaylar
+    assert olaylar[-1] == ("sonuc", {"type": "food_list", "data": [{"food_name": "Adana"}],
+                                     "text": "bir yemek var",
+                                     "used_tools": ["get_cheapest_foods"]})
+
+
+async def test_stream_sessizken_nabiz_yollar(chatbot_client, auth_header, monkeypatch):
+    """Tool turunda uzun sessizlik: istemcinin okuma zaman aşımı dolmasın diye SSE yorumu gider."""
+    import asyncio
+
+    from services.chatbot import graph as agent
+    from services.chatbot.routers import chatbot as uc
+
+    async def yavas(soru, konum=None):
+        await asyncio.sleep(0.2)
+        yield "sonuc", {"type": "text", "text": "tamam"}
+
+    monkeypatch.setattr(agent, "sor_akis", yavas)
+    monkeypatch.setattr(uc, "NABIZ_S", 0.05)
+
+    resp = await chatbot_client.post(
+        "/chatbot/send_prompt/stream", json={"prompt": "x"}, headers=auth_header(SUB)
+    )
+
+    assert ": nabiz" in resp.text
+    cerceveler = [c for c in resp.text.split("\n\n") if c and not c.startswith(":")]
+    govde = "\n\n".join(cerceveler)
+    assert [o for o, _ in _sse_ayristir(govde)] == ["sonuc", "bitti"]

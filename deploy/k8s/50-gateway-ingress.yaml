@@ -60,6 +60,8 @@ metadata:
     # Yüklemeler (5 MB foto + multipart payı) ve chatbot'un uzun yanıtları için.
     nginx.ingress.kubernetes.io/proxy-body-size: "12m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    # Chatbot SSE akışı (/chatbot/send_prompt/stream) tamponlanmasın; token'lar anında aksın.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
 spec:
   ingressClassName: nginx
   # TLS: cert-manager ile Let's Encrypt sertifikası.

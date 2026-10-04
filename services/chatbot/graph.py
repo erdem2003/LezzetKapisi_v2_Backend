@@ -103,7 +103,10 @@ def llm() -> ChatOpenAI:
     if _llm is None:
         if not settings.openai_api_key:
             raise RuntimeError("OPENAI_API_KEY tanımlı değil; chatbot çalışamaz.")
-        _llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key)
+        # Aralıklı OpenAI/ağ hataları (bağlantı kopması, 429, 5xx) kullanıcıya "cevap veremiyorum"
+        # diye düşüyordu: 4 yeniden deneme (üstel bekleme kütüphanede) + istek başına 45 sn tavan.
+        _llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key,
+                          max_retries=4, timeout=45)
     return _llm
 
 
@@ -381,3 +384,82 @@ async def sor(soru: str, konum: "dict | None" = None) -> FinalResponse:
     cevap = sonuc.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."}
     cevap["used_tools"] = sonuc.get("used_tools", [])
     return cevap
+
+
+# Metin üreten düğümler: kullanıcıya akan token'lar YALNIZCA bunlardan gelir.
+# rag_check/tools düğümleri model çağırmaz; "model" düğümü tool isterken içerik boş gelir.
+_METIN_DUGUMLERI = {"model", "response_generator"}
+
+
+async def sor_akis(soru: str, konum: "dict | None" = None):
+    """`sor`'un akışlı (SSE) karşılığı: aynı graph, olaylar geldikçe yield edilir.
+
+    Olaylar (router bunları SSE `event:` adına çevirir):
+      ("durum",  {"asama": "arac", "tool": ad})  → tool çalışmaya başladı
+      ("sifirla", {})                            → o ana kadar akan metni sil
+      ("token",  {"t": parca})                   → cevap metninin bir parçası
+      ("sonuc",  FinalResponse)                  → son yapısal cevap (kartlar + tam metin)
+
+    ⚠️ "sifirla" neden var: model nadiren tool çağrısıyla BİRLİKTE metin de yazıyor
+    ("Bakıyorum…"). O metin istemciye akmış olur, ama asıl cevap tool sonrasında
+    response_generator'dan gelir. İstemci iki metni art arda yapıştırmasın diye
+    tool turu başlarken ekranı temizletiyoruz. Tam metin zaten "sonuc"ta tekrar gelir;
+    istemci akış yarıda kalsa bile son hâli ondan kurar.
+
+    ⚠️ Tool VERİ döndürdüyse "model" düğümünün son turdaki metni AKITILMAZ: o metni
+    response_generator yeniden yazıp ezecek (bkz. generate_response_node). Akıtılsa
+    kullanıcı iki farklı cevabı art arda okurdu. O arada istemciye "yaziyor" durumu gider.
+    """
+    from langchain_core.messages import HumanMessage
+
+    girdi = {
+        "messages": [HumanMessage(content=soru)],
+        "final_response": None,
+        "used_tools": [],
+        "rag_context": None,
+        "user_location": konum,
+        "tool_turu": 0,
+    }
+    son_durum: dict = {}
+    metin_dugumu: "str | None" = None   # en son hangi düğümün metni aktı
+    veri_var = False                    # tool kart verisi döndürdü → cevabı response_generator yazar
+
+    async for olay in graph.astream_events(girdi, version="v2"):
+        tur = olay["event"]
+        dugum = (olay.get("metadata") or {}).get("langgraph_node")
+
+        if tur == "on_chat_model_stream" and dugum in _METIN_DUGUMLERI:
+            if dugum == "model" and veri_var:
+                continue
+            parca = getattr(olay["data"].get("chunk"), "content", "")
+            if isinstance(parca, str) and parca:
+                # Başka bir düğümün metni akmışsa önce onu sildir (iki metin yapışmasın).
+                if metin_dugumu is not None and metin_dugumu != dugum:
+                    yield "sifirla", {}
+                metin_dugumu = dugum
+                yield "token", {"t": parca}
+
+        elif tur == "on_tool_start":
+            yield "durum", {"asama": "arac", "tool": olay.get("name")}
+
+        elif tur == "on_chain_start" and olay.get("name") == "tools" and dugum == "tools":
+            if metin_dugumu is not None:
+                metin_dugumu = None
+                yield "sifirla", {}
+
+        elif tur == "on_chain_end" and olay.get("name") == "tools" and dugum == "tools":
+            cikti = olay["data"].get("output")
+            if isinstance(cikti, dict) and (cikti.get("final_response") or {}).get("data"):
+                if not veri_var:
+                    yield "durum", {"asama": "yaziyor", "tool": None}
+                veri_var = True
+
+        elif tur == "on_chain_end" and olay.get("name") == "LangGraph":
+            # Kök graph'ın bitişi: çıktı tüm state'tir.
+            cikti = olay["data"].get("output")
+            if isinstance(cikti, dict):
+                son_durum = cikti
+
+    cevap = son_durum.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."}
+    cevap["used_tools"] = son_durum.get("used_tools", [])
+    yield "sonuc", cevap

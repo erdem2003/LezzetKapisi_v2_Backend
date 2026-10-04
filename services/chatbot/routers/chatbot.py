@@ -2,6 +2,7 @@
 /chatbot/* uçları.
 
   POST /chatbot/send_prompt  → soru (+ opsiyonel konum) → yapısal cevap
+  POST /chatbot/send_prompt/stream → aynısı, SSE ile token token akış
   POST /chatbot/transcribe   → ses dosyası → metin (Whisper, STT)
   POST /chatbot/speak        → metin → ses (TTS, #62 — transcribe'ın tersi)
 
@@ -9,6 +10,8 @@
 gönderdiği bir kimliğe GÜVENİLMEZ (bkz. schemas.py notu).
 """
 
+import asyncio
+import json
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -78,6 +81,90 @@ async def send_prompt(
     )
 
 
+# SSE nabzı: tool turunda ve LLM düşünürken dakikaya yakın hiç bayt akmayabiliyor.
+# İstemcinin okuma zaman aşımı (mobil OkHttp 70 sn) ve aradaki vekiller boştaki bağlantıyı
+# kesmesin diye bu aralıkla SSE YORUM satırı (": nabiz") yollanır — istemci yok sayar.
+NABIZ_S = 15.0
+
+
+def _sse(olay: str, veri: dict) -> str:
+    """Tek SSE çerçevesi. JSON tek satır olduğu için çok satırlı `data:` gerekmez."""
+    return f"event: {olay}\ndata: {json.dumps(veri, ensure_ascii=False)}\n\n"
+
+
+@router.post("/send_prompt/stream")
+async def send_prompt_stream(
+    body: PromptRequest,
+    user: CurrentUser = Depends(SOHBET_LIMITI),   # aynı hesap kotası: akış da bir soru
+) -> StreamingResponse:
+    """`send_prompt`'un Server-Sent Events hâli: cevap token token akar.
+
+    Olay sırası: durum* → token* (araya sifirla girebilir) → sonuc → bitti.
+    Hata olursa `hata` olayı gelir ve akış kapanır — HTTP durumu 200 kalır, çünkü
+    başlıklar ilk bayttan önce gönderildi; istemci hatayı olaydan okur.
+
+    Neden SSE, WebSocket değil: akış tek yönlü (sunucu → istemci), istek zaten
+    tek bir POST. SSE düz HTTP; gateway'de proxy_buffering kapatmak dışında
+    ek altyapı istemiyor, JWT/limit katmanı olduğu gibi çalışıyor.
+    """
+    konum = None
+    if body.latitude is not None and body.longitude is not None:
+        konum = {"latitude": body.latitude, "longitude": body.longitude}
+
+    kuyruk: asyncio.Queue = asyncio.Queue()
+    BITTI = object()
+
+    async def uret():
+        # Graph TEK bir görevde koşar, olayları kuyruğa bırakır. Kimlik bu görevin
+        # İÇİNDE konuluyor: tool'lar contextvar'ı buradan görür (#14 — kimlik yalnızca JWT'den).
+        kimlik.ayarla(user.user_id)
+        try:
+            async for olay, veri in agent.sor_akis(body.prompt, konum):
+                if olay == "sonuc":
+                    veri = PromptResponse(
+                        type=veri.get("type", "text"),
+                        text=veri.get("text"),
+                        data=veri.get("data") or [],
+                        used_tools=veri.get("used_tools") or [],
+                    ).model_dump()
+                await kuyruk.put(_sse(olay, veri))
+        except RuntimeError as e:
+            log.error("Chatbot yapilandirma hatasi: %s", e)
+            await kuyruk.put(_sse("hata", {"detail": "Asistan şu an kullanılamıyor."}))
+        except Exception:
+            log.exception("Chatbot akisi basarisiz (stream): sub=%s", user.user_id)
+            await kuyruk.put(_sse("hata", {"detail": "Asistan yanıt üretemedi."}))
+        finally:
+            await kuyruk.put(BITTI)
+
+    async def akis():
+        gorev = asyncio.create_task(uret())
+        try:
+            while True:
+                try:
+                    parca = await asyncio.wait_for(kuyruk.get(), timeout=NABIZ_S)
+                except asyncio.TimeoutError:
+                    yield ": nabiz\n\n"
+                    continue
+                if parca is BITTI:
+                    break
+                yield parca
+            yield _sse("bitti", {})
+        finally:
+            # İstemci koptuysa (uygulama kapandı, sohbet silindi) graph'ı da durdur:
+            # yarım kalan OpenAI çağrıları boşuna ücretlenmesin.
+            gorev.cancel()
+
+    return StreamingResponse(
+        akis(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",     # nginx: bu yanıtı tamponlama, parça parça ilet
+        },
+    )
+
+
 @router.post("/transcribe", response_model=TranscribeResponse)
 async def transcribe(
     file: UploadFile = File(...),
@@ -110,10 +197,13 @@ async def transcribe(
     try:
         from openai import AsyncOpenAI
 
-        istemci = AsyncOpenAI(api_key=settings.openai_api_key)
+        istemci = AsyncOpenAI(api_key=settings.openai_api_key, max_retries=4, timeout=45)
         sonuc = await istemci.audio.transcriptions.create(
             model=settings.transcribe_model,
             file=(file.filename or "ses.m4a", icerik),
+            # Dil sabit: uygulama Türkçe. Belirtilmezse Whisper sessiz/gürültülü kayıtta
+            # rastgele dil "duyuyor" (testte sessizlik → Gürcüce metin döndü).
+            language="tr",
         )
     except Exception as e:
         log.exception("Ses metne cevrilemedi: sub=%s", user.user_id)
@@ -141,7 +231,7 @@ async def speak(
     try:
         from openai import AsyncOpenAI
 
-        istemci = AsyncOpenAI(api_key=settings.openai_api_key)
+        istemci = AsyncOpenAI(api_key=settings.openai_api_key, max_retries=4, timeout=45)
         yanit = await istemci.audio.speech.create(
             model=settings.tts_model,
             voice=settings.tts_voice,
