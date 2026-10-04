@@ -138,3 +138,7 @@ fcm-*.json
 # #45 — Veritabani yedekleri. Repoya GIRMEZ: gercek kullanici verisi icerir
 # (e-posta, yorum, konum) ve boyutu hizla buyur.
 backups/
+
+# Obsidian (hafiza/ vault olarak açılıyor) — çalışma alanı ve eklenti durumu kişiseldir.
+# Notların kendisi (.md, .canvas) commit'lenir; yalnızca uygulama ayarı dışarıda kalır.
+.obsidian/

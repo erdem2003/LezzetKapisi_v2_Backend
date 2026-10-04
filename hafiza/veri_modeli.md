@@ -116,13 +116,17 @@ CHECK: `(role = 'employee') = (isletme_id IS NOT NULL)` · indeks `isletme_id`.
 ```sql
 -- Güncel hali (2026-07-29 uygulandı). user_id ÜRETİLMEZ = credentials.id (Auth) = JWT sub.
 -- BİLİNÇLİ sapmalar (eski User.kt'ye göre): email çıkarıldı (tek kaynak auth_db.credentials),
--- city çıkarıldı (user hareketli → "yakınımdaki" cihaz GPS'inden). username_lower eklendi.
+-- city ilk sürümde çıkarılmıştı (user hareketli → "yakınımdaki" cihaz GPS'inden); 2026-09-28'de
+-- kullanıcı kararıyla OPSİYONEL geri geldi (20260928140000_users_city.sql): profil tamamlamada seçilen
+-- il, plaka "06" (businesses.city ile aynı biçim). "Yakınımdaki" hâlâ GPS'ten; bu alan onun yerine geçmez.
+-- username_lower eklendi.
 CREATE TABLE users (
     user_id        UUID PRIMARY KEY,        -- = credentials.id = JWT sub; GENERATE ETMEZ
     username       TEXT NOT NULL,           -- görünen ad
     username_lower TEXT NOT NULL,           -- benzersizlik + arama (büyük/küçük harf duyarsız)
     gender         TEXT,                    -- opsiyonel
     profile_photo  TEXT,                     -- Media (GCS) URL
+    city           TEXT,                     -- il plakası "06" (opsiyonel); FK YOK — cities business_db'de
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -846,6 +850,17 @@ CREATE TABLE message_reports (             -- admin moderasyon kuyruğu
 > DEFAULT true` — işletme mesajlaşmayı kapatabilsin diye. Ayar profilin parçasıdır,
 > bu yüzden business_db'de; engel (`business_blocks`) ise mesaj akışının kuralıdır,
 > bu yüzden message_db'de.
+
+#### Faz 12 — grup kararı (`20260926160000_kararlar.sql`)
+
+| Tablo | Anahtar sütunlar | Not |
+|-------|------------------|-----|
+| `kararlar` | karar_id PK, kuran_id, baslik 1–60, zaman NULL, bitis_at, durum acik·kapandi·iptal, kazanan_business_id NULL, kapandi_at | kuran başına 3 açık karar (repo kuralı) |
+| `karar_uyeler` | (karar_id, user_id) PK, oy_verdi_at NULL | kuran dahil 2–8; hiç onay vermese de oy vermiş sayılır |
+| `karar_adaylar` | (karar_id, business_id) PK, ekleyen_id | 2–6; business_id cross-DB FK değil |
+| `karar_oylar` | (karar_id, business_id, user_id) PK | FK → karar_adaylar; kayıt = "olur" (çoklu onay) |
+
+`messages.kind` CHECK'ine `karar_card` eklendi (`ref_id` = karar_id; yalnız sunucu yazar). Ayrıntı: `faz12.md`.
 
 ### ortak referans (read-only, Redis'te kalıcı cache)
 ```sql

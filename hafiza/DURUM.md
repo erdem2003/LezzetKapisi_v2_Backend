@@ -3,14 +3,14 @@
 > "Şu an neredeyiz, hangi karar neden verildi" dosyası.
 > Sıradaki işler ve madde ayrıntıları burada değil: `RAKIP_ANALIZI.md` (pano) ve `faz0–4.md`.
 >
-> **Son güncelleme:** 2026-09-25
+> **Son güncelleme:** 2026-10-04
 
 ---
 
 ## 1. Şu an neredeyiz (snapshot)
 
 **Backend:** **8 servis + gateway + 6 worker**, **146 route** (22'si internal → 124'ü dışa açık),
-**293 test yeşil**, **35 migration**. Yazılmamış servis kalmadı.
+**530 test yeşil** (2026-10-04 tam paket), **35 migration**. Yazılmamış servis kalmadı.
 
 > Sayılar 2026-08-23'te KODDAN yeniden sayıldı. Önceki değerler (4 worker / 89 uç / 135 test)
 > aylar önce doğruydu ve güncellenmemişti; README de 246 test / 3 worker / 16 migration diyordu.
@@ -128,7 +128,7 @@ bulgu düzeltildi (her biri testli; yeni: `tests/test_auth_guvenlik.py`, `tests/
 | **C4 — Refresh rotation** | Her yenilemede refresh token değişir; harcanmış token tekrar gelirse tüm oturumlar kapanır. `/auth/logout-all`. refresh JWT'sine **`jti`** eklendi (yoksa rotasyon kendi yeni token'ını iptal ederdi). `logout` **siler**, rotasyon **işaretler**. |
 | **D1 — Tekrarları ortaklaştır** | `shared/db.py` → `Database` sınıfı; dört servisin `db.py`'si 61 → **14 satır**. 55 çağrı yeri hiç değişmedi. `services/business/deps.py` silindi. Net **-297/+37 satır**. |
 | **F1 — Dockerfile** | 7 servis + 3 worker, multi-stage + non-root `appuser`. Build bağlamı proje **kökü**. AI imajlarında torch **CPU indeksinden**, HF taban modeli build sırasında indirilip `HF_HUB_OFFLINE=1`. **Konteyner 3 gizli hata yakaladı** (Anaconda host'ta maskeliyormuş): auth'ta `redis`, menu'de `httpx` eksik; worker'lar fastapi çekiyordu → `shared/internal_token.py` ayrıldı. |
-| **CHATBOT** | LangGraph + RAG + **33 tool** · salt okunur `chatbot_ro` (INSERT/UPDATE/DELETE yetkisi Postgres seviyesinde yok, canlı doğrulandı). Akış: `rag_check → model ⇄ tools → response_generator`. v1'in 49 tool'unun tamamının yeteneği 30 tool'da karşılandı; #14 ile 3 kişiselleştirme tool'u eklenip 33'e çıktı. v2'ye özel: `get_nearby_businesses` (PostGIS), `get_businesses_by_district`, `get_business_labels`, `get_businesses_by_category`. `/chatbot/send_prompt` + `/chatbot/transcribe` (Whisper). **+37 test.** |
+| **CHATBOT** | LangGraph + RAG + **33 tool** · salt okunur `chatbot_ro` (INSERT/UPDATE/DELETE yetkisi Postgres seviyesinde yok, canlı doğrulandı). Akış: `rag_check → model ⇄ tools → response_generator`. v1'in 49 tool'unun tamamının yeteneği 30 tool'da karşılandı; #14 ile 3 kişiselleştirme tool'u eklenip 33'e çıktı. v2'ye özel: `get_nearby_businesses` (PostGIS), `get_businesses_by_district`, `get_business_labels`, `get_businesses_by_category`. `/chatbot/send_prompt` (+ `/stream` SSE, §2.3b) + `/chatbot/transcribe` (Whisper). **+37 test.** |
 
 | **F2 — Compose doğrulaması** (2026-08-22) | **16 konteyner healthy.** Tek kapı 200 · servis portları 8001–8005 host'a kapalı · dışarıdan internal 404 · tokensiz 401 · `/geo/cities` 81 il · hız sınırı 6 istek sonra 503 · LAN IP'den 200. Gerçek bellek **~1,9 GB** (Docker VM 5,5 GB). |
 | **F3 — Çalıştırma profilleri** (2026-08-22) | Ağır servisler `profiles:` ile ayrıldı: `ai` (nlp + nlp-worker + food-classification) ve `chatbot`. `docker compose up -d` yalnız çekirdeği kaldırır (~410 MB). Her servise `mem_limit` (tavan, rezervasyon değil). |
@@ -307,6 +307,62 @@ hem `menu_db`, `\du` ile temiz olduğu görüldü) — geri dönüş yok, ihlal 
 veritabanı seviyesinde de imkânsız hale getirildi. 331 test (tam paket) bir kez tam yeşil
 koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) ayrıca yeşil.
 
+### 2.3b Chatbot cevabı SSE ile akıyor (2026-09-30)
+
+**Karar:** `POST /chatbot/send_prompt/stream` — aynı LangGraph akışı `astream_events(v2)` ile
+koşuyor, olaylar `event: durum|token|sifirla|sonuc|hata|bitti` olarak yollanıyor. Eski
+`send_prompt` KALDI: mobil YALNIZ akış ucu 404/405 dönerse (eski sunucu) ona düşüyor. Zaman
+aşımında düşmüyor — sunucu soruyu almış olabilir, ikinci istek kotadan ve OpenAI'den iki kez yer
+(denetim bulgusu). Zaman aşımını önlemek için sunucu 15 sn sessizlikte `: nabiz` SSE yorumu yolluyor
+(tool turunda dakikaya yakın bayt akmayabiliyor; mobil OkHttp okuma sınırı 70 sn). Graph ayrı bir
+görevde koşuyor; istemci koparsa görev iptal ediliyor, yarım OpenAI çağrısı ücretlenmeye devam etmiyor.
+Tool kart verisi döndürdüyse modelin son metni AKITILMIYOR (response_generator ezecek).
+
+**Neden SSE, WebSocket değil:** akış tek yönlü ve istek zaten tek POST. SSE düz HTTP —
+JWT, hesap bazlı rate limit (aynı `SOHBET_LIMITI`) ve gateway olduğu gibi çalışıyor; tek ek
+ayar tamponlamayı kapatmak (nginx `proxy_buffering off` + uçtan `X-Accel-Buffering: no` +
+ingress annotation). Tamponlama açık kalırsa token'lar cevap bitince TOPLU gelir — hata vermez,
+sessizce akışı öldürür; canlıda ilk bakılacak yer bu.
+
+**İnce noktalar (kod okuyarak anlaşılmıyor):**
+- `sifirla` olayı: model bazen tool çağrısıyla BİRLİKTE ara metin yazıyor ("Bakıyorum…"); o metin
+  akmış olur ama asıl cevap `response_generator`'dan gelir. İstemci iki metni yapıştırmasın diye
+  tool turu başlarken ekran temizletiliyor. Tam metin `sonuc`ta tekrar geliyor — istemci son hâli oradan kurar.
+- Kimlik (`kimlik.ayarla`) üretecin İÇİNDE konuyor: gövde yanıt aşamasında çalışıyor, contextvar'ın
+  tool'lara ulaştığı bağlam orası (#14). Testle korunuyor.
+- Hata başlıktan SONRA olursa HTTP 200 kalır; hata `hata` olayıyla gelir, yığın izi sızmaz.
+
+**Mobil tarafı (aynı gün):** negatif eylemlere ortak `OnayModal` (çıkış, sil, iptal, kaldır, reddet,
+sohbeti temizle); Profil ▸ **Ayarlar** ekranı (şifre değiştir — mevcut `auth/sifre-degistir` ucu,
+backend değişmedi; çıkış ve hesap silme buraya taşındı); chatbot sesi mini oynatıcı — duraklat,
+kaldığı ms'den devam, baştan; üretilen ses önbellekte tutulur, dönüşte TTS yeniden ÇAĞRILMAZ (ücret).
+
+### 2.3c Ödüllü reklam (AdMob) hakları (2026-09-30)
+
+**Karar:** Ödül hakları kalıcı DB'de değil **Cache Redis**'te (`shared/odul.py`), hız sınırı
+sayaçlarıyla aynı yerde — haklar da saatlik/günlük ve geçici; `shared/ratelimit` limit aşılınca
+`odul:bonus:{scope}:{sub}` kredisini atomik düşüp isteği geçiriyor. Uçlar user-service'te
+(`/user-api/odul/durum|talep|ssv`), yorum analizi kilidi business-service'te
+(`/business-api/businesses/{id}/yorum-analizi`, açık değilse 403 + `X-Odul-Gerekli`).
+Türler: chatbot +10, tts +10, gunluk_kasa (+5/+5), yorum_analizi (24 saat).
+**Günlük tavan YOK** (kullanıcı kararı 2026-09-30: "istediği kadar reklam izleyebilsin"; ilk
+tasarımdaki günde 5 / kasa günde 1 kaldırıldı). Dayanak: canlıda her kredi Google'ın imzalı SSV'siyle
+doğrulanmış, gelir getiren bir gösterimin karşılığı. Mekanizma duruyor — `GUNLUK_SINIR`'e sayı
+yazmak tavanı geri getirir. Kalan korumalar: aynı gösterim iki kez ödül vermez (transaction_id),
+bonus 24 saatte biter, dev talep ucu dakikada 10.
+
+**Ödülü kim verir:** canlıda YALNIZ Google'ın imzalı SSV çağrısı (ECDSA, gstatic verifier-keys,
+transaction_id ile idempotent). `talep` ucu istemcinin sözüne güvenir; bu yüzden yalnız
+`ODUL_ISTEMCI_TALEBI=true` iken açık — compose/yerel varsayılanı true, **Render/k8s'te false
+kalmalı**. Neden gerekli: test reklam birimleri SSV çağrısı yollamıyor, yerelde başka yol yok.
+Bilinen ödün: Cache Redis `allkeys-lru` — bellek baskısında bir ödül kredisi silinebilir; etkisi
+küçük (en kötü kullanıcı bir reklam daha izler), kalıcı DB'ye taşımak her Chef sorusunda
+servisler arası çağrı demekti.
+
+**Yorum analizi kilidi neden trend:** temel etiket dökümü işletme detayında zaten herkese açık
+ve önbellekli yanıtın içinde; onu kilitlemek hem var olan özelliği geri almak hem sunucuda
+uygulanamaz olurdu. Kilit yeni ve daha derin veriye (8 haftalık etiket trendi) kondu.
+
 ### 2.4 Ortam notları (tekrar tekrar karşımıza çıkıyor)
 
 - **Port çakışması:** `kavramla` adlı diğer proje **5433** ve **6379** portlarını kullanıyor.
@@ -343,8 +399,14 @@ koştu; chatbot alt kümesi (42 test) + business/menu ilgili testler (17+21+10) 
 
 ## 3. Açık kalan kararlar
 
-- **Faz 12 grup kararı ekranları** — karar kur · karar odası · sohbet kartı için 3'er Figma
-  alternatifi hazır, KULLANICI SEÇİMİ BEKLENİYOR. Figma `xy3LkScXtPdiy2ChxXIbcA` y=14500
+- **Sosyal akış (feed) ekranı** — 3 Figma alternatifi hazır (A Sofra günlüğü / B Hikâye + zengin kart /
+  C Tam ekran tabak), her biri boş durumuyla; KULLANICI SEÇİMİ BEKLENİYOR. Figma: Lk_V2 "akış" sayfası,
+  pano 484:2 · Seçim sonrası: backend (takip edilenlerin akış ucu) + mobil-compose.
+- ~~**Uygulama ikonu** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** A "anahtar deliği kaşık" seçildi
+  (Figma 325:2). Mobil `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` vektöre çevrildi;
+  minSdk 30 → yalnız adaptive ikon kullanılır, `mipmap-*dpi` webp'leri artık devre dışı.
+- ~~**Faz 12 grup kararı ekranları**~~ **KAPANDI (2026-10-04):** karar kur **1B**, karar odası **2B**,
+  sohbet kartı **3B**. Backend + mobil bitti, telefonda uçtan uca doğrulandı (bkz. `faz12.md`). Figma `xy3LkScXtPdiy2ChxXIbcA` y=14500
   (x=61200 / 62600 / 64450; ortak sonuç x=63890), boş durumlar y=15450. Masaüstü:
   `grup-karari-secenekler.html`. Kararlar: bağımsız karar odası · elle + Öner · çoklu onay.
 - ~~**Faz 11 rezervasyon ekranları** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** dört ekranda da
