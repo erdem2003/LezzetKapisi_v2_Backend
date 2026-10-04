@@ -29,13 +29,21 @@ KULLANIM (uçta tek satır):
                  dependencies=[Depends(rate_limit("comment", limit=5, window_s=300))])
 
 Anahtar biçimi: `rl:{scope}:{sub}` (Cache Redis, TTL = pencere).
+
+ÖDÜL BONUSU (AdMob rewarded — shared/odul.py):
+  Sınır aşıldığında, scope ödül destekliyorsa (`odul.BONUS_KAPSAMLARI`: chatbot, tts)
+  `odul:bonus:{scope}:{sub}` bakiyesinden ATOMİK olarak bir kredi düşülür ve istek geçer
+  (`X-Odul-Bonus: <kalan>`). Bakiye yoksa 429'a `X-Odul-Mumkun: 1` eklenir — mobil
+  "reklam izle" kartını bu başlıkla gösterir; 429'un detail metni DEĞİŞMEZ (eski
+  istemciler aynı mesajı görmeye devam eder).
+  Bonus YALNIZ sınır aşıldığında harcanır: taban kota bitmeden kredi yakılmaz.
 """
 
 import logging
 
 from fastapi import Depends, HTTPException, Response
 
-from shared import cache
+from shared import cache, odul
 from shared.auth_dep import CurrentUser, get_current_user
 
 log = logging.getLogger("ratelimit")
@@ -94,10 +102,19 @@ def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(kalan)
         if not izin:
+            odullu = scope in odul.BONUS_KAPSAMLARI
+            if odullu:
+                bonus_kalan = await odul.bonus_tuket(scope, user.user_id)
+                if bonus_kalan is not None:
+                    response.headers["X-Odul-Bonus"] = str(bonus_kalan)
+                    return user
+            basliklar = {"Retry-After": str(window_s)}
+            if odullu:
+                basliklar["X-Odul-Mumkun"] = "1"
             raise HTTPException(
                 status_code=429,
                 detail="Çok fazla istek gönderdin, lütfen biraz bekle.",
-                headers={"Retry-After": str(window_s)},
+                headers=basliklar,
             )
         return user
 

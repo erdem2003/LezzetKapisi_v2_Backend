@@ -23,6 +23,11 @@ class UserConfig(BaseConfig):
     # tutarsizlik kaynagi demekti; bir profil ekrani icin agir.
     business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
     menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
+    # Odullu reklam: istemcinin odulu KENDISININ talep etmesine izin (POST /odul/talep).
+    # VARSAYILAN KAPALI: canlida odul YALNIZ Google'in imzali SSV callback'iyle verilir;
+    # aksi halde reklam izlemeden istek atan herkes kredi basardi. Test reklam
+    # birimlerinde SSV cagrisi gelmedigi icin yerelde (docker-compose) acilir.
+    odul_istemci_talebi = os.getenv("ODUL_ISTEMCI_TALEBI", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 # Servis içinde: from services.user.config import settings

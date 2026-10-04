@@ -75,6 +75,9 @@ x-adresler: &adresler
   CHECKIN_MENU_QUOTA: "${CHECKIN_MENU_QUOTA:-5}"
   CHECKIN_MAX_ACCURACY_M: "${CHECKIN_MAX_ACCURACY_M:-100}"
   TRUST_MIN_VERIFIED: "${TRUST_MIN_VERIFIED:-3}"
+  # Odullu reklam: yerel yiginda istemci talebi ACIK (test reklam birimlerinde SSV
+  # callback'i gelmez). Canlida (k8s/render) tanimlanmaz -> varsayilan false.
+  ODUL_ISTEMCI_TALEBI: "${ODUL_ISTEMCI_TALEBI:-true}"
   MENU_SERVICE_URL: http://menu:8000
   MESSAGE_SERVICE_URL: http://message:8000
   MEDIA_SERVICE_URL: http://media:8000
@@ -203,6 +206,7 @@ services:
     environment: {<<: *adresler}
     depends_on:
       postgres: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}   # hiz siniri + odul defteri
       redis-queue: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
 

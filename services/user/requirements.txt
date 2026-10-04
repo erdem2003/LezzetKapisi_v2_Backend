@@ -6,3 +6,4 @@ fastapi==0.115.5           # web framework (main.py, routers)
 uvicorn[standard]==0.32.1  # ASGI sunucu (uygulamayı çalıştırır)
 redis==5.2.1               # queue Redis (shared/event_bus — hoş geldin maili yayını)
 httpx==0.28.1              # #34 — business/menu internal uclarindan istatistik toplama
+cryptography==45.0.7       # odullu reklam: AdMob SSV imzasi (ECDSA P-256) dogrulama (shared/odul.py)

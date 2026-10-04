@@ -9,7 +9,9 @@ username_lower iç alandır (repo türetir; benzersizlik + arama) — dışarı 
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
 
 
 # ---- İstekler --------------------------------------------------------------
@@ -167,3 +169,52 @@ class ReorderIn(BaseModel):
     """Yeniden siralama. Siralama koleksiyonun anlaminin parcasi."""
 
     items: list[CollectionItemIn]
+
+
+# ---- Ödüllü reklam (AdMob rewarded) ----------------------------------------
+# Sözleşme mobil ile SABİT: alan adları shared/odul.durum()'un döndüğü sözlükle birebir.
+
+class OdulKrediDurum(BaseModel):
+    bonus: int                  # şu an harcanabilir bonus kredi (24 saatte biter)
+    gunluk_kalan: int | None    # bugün kaç reklam daha ödül verir — None: sınırsız
+
+
+class OdulAnalizDurum(BaseModel):
+    gunluk_kalan: int | None
+
+
+class OdulKasaDurum(BaseModel):
+    acilabilir: bool
+
+
+class OdulDurumOut(BaseModel):
+    """GET /user-api/odul/durum — mobilin "reklam izle" kartlarını çizdiği tek gövde."""
+    chatbot: OdulKrediDurum
+    tts: OdulKrediDurum
+    yorum_analizi: OdulAnalizDurum
+    gunluk_kasa: OdulKasaDurum
+    # Sunucu istemci talebini kabul ediyor mu? true ise mobil SSV'yi beklemeden
+    # /odul/talep çağırır; false ise ödül yalnız Google'ın callback'iyle gelir.
+    istemci_talebi: bool
+
+
+class OdulTalepRequest(BaseModel):
+    """POST /user-api/odul/talep. Kimlik gövdede YOK — ödül token'daki sub'a yazılır."""
+    tur: Literal["chatbot", "tts", "gunluk_kasa", "yorum_analizi"]
+    hedef_id: UUID | None = None
+    # İstemcinin reklam gösterimi başına ürettiği anahtar: aynı gösterim iki kez
+    # ödül vermesin (idempotentlik). Uzunluk sınırı Redis anahtarını sınırlı tutar.
+    reklam_islem_id: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def _hedef_zorunlu(self):
+        # 422: hedefsiz bir analiz kilidi hangi işletmeyi açacağını bilemez.
+        if self.tur == "yorum_analizi" and self.hedef_id is None:
+            raise ValueError("yorum_analizi için hedef_id zorunlu.")
+        return self
+
+
+class OdulTalepOut(BaseModel):
+    tur: str
+    verildi: bool               # false → aynı reklam_islem_id daha önce işlenmiş
+    durum: OdulDurumOut

@@ -26,6 +26,7 @@ from shared import cache, event_bus
 from services.user import db
 from services.user.config import settings
 from services.user.routers.admin_internal import router as admin_internal_router
+from services.user.routers.odul import router as odul_router
 from services.user.routers.users import router as users_router
 
 
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI):
     await event_bus.init_queue(settings.redis_queue_url)   # hoş geldin maili yayını (best-effort)
     # #4 — hesap bazlı hız sınırı sayaçları Cache Redis'te tutulur (shared/ratelimit.py).
     # Bağlantı kurulmazsa sınır FAIL-OPEN çalışır (istek geçer) — kalkan, kimlik değil.
+    # Ödüllü reklam hakları da AYNI Cache Redis'te (shared/odul.py); orada Redis yoksa 503.
     await cache.init_cache(settings.redis_cache_url)
     # Ucretsiz bulut planinda worker tipi yok (bkz. shared/embedded_workers).
     gomulu_workerlari_baslat(os.getenv("GOMULU_WORKERLAR"))
@@ -81,3 +83,5 @@ async def ready():
 app.include_router(users_router)
 # Faz 9: admin paneli iç uçları (yalnız auth çağırır)
 app.include_router(admin_internal_router)
+# Ödüllü reklam: /user-api/odul/* (hak defteri Cache Redis'te — shared/odul.py)
+app.include_router(odul_router)
