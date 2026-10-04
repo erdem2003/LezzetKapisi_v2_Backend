@@ -268,6 +268,17 @@ class StatisticsOut(BaseModel):
     label_trend: list[LabelTrendPoint]
 
 
+class YorumAnaliziOut(BaseModel):
+    """Ödüllü reklamla açılan MÜŞTERİ tarafı yorum analizi. İşletme panelinin (#12)
+    etiket kısmının alt kümesi: labels + haftalık etiket trendi. Sahip kontrolü YOK —
+    bu veri herkese açık yorumlardan türetilir; reklam kilidi ticari bir kapı, gizlilik değil."""
+    business_id: UUID
+    labels: list[int]
+    label_trend: list[LabelTrendPoint]
+    hafta: int
+    acik_bitis: datetime            # kilidin kapanacağı an (İstanbul saati, +03:00)
+
+
 class SummaryOut(BaseModel):
     """#15 — yorumların LLM özeti. İstek yolunda LLM ÇAĞRISI YOKTUR: özet cache'ten gelir,
     yorum sınıflandırıldıktan sonra arka planda tazelenir.
@@ -469,6 +480,13 @@ class CekilisOut(BaseModel):
     # round taahhüt edilmiş olsa bile draw anında drand'a erişilemezse False kalır.
     drand_round: int | None = None
     drand_kullanildi: bool = False
+    # İsteği yapan kullanıcı bu çekilişe katıldı mı — yalnız detay ucunda dolar. Mobil
+    # buna bakıp "Katıl" düğmesi yerine "Zaten katıldın" gösterir (önceden ekrana her
+    # girişte düğme aktif geliyor, basınca 409 "zaten katıldın" dönüyordu).
+    katildim: bool = False
+    # Kaç kişi katıldı — akış, yakınımdaki, işletme ve detay uçlarında dolar (oluşturma
+    # yanıtında 0). Yalnız SAYI; katılanların kimliği bu yanıtta yok.
+    katilimci_sayisi: int = 0
     # --- İptal / erken çekiliş kaydı ------------------------------------------
     # iptal_sebebi yalnızca İŞLETME iptal ettiyse dolu; sistem yolundan iptalde
     # (zamanlayıcı yazılamadı / kimse katılmadı) NULL kalır — ayrım kasıtlı.

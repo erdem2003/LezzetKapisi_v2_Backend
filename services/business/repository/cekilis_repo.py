@@ -18,6 +18,11 @@ _COLS = ("cekilis_id, business_id, menu_id, odul_adi, odul_foto, odul_adet, duru
          "katilim_yaricap_m, created_at, drand_round, drand_kullanildi, "
          "iptal_sebebi, iptal_edildi_at, erken_cekildi")
 
+# Katılımcı sayısı — PK (cekilis_id, user_id) sayesinde yalnız index taranır. Kartta/hikâyede
+# "48 kişi katıldı" olarak gösterilir; kim katıldığı DEĞİL yalnız sayı döner.
+_KATILIMCI = ("(SELECT count(*) FROM cekilis_katilimlar k "
+              "WHERE k.cekilis_id = c.cekilis_id)::int AS katilimci_sayisi")
+
 _KUPON_COLS = ("kupon_id, cekilis_id, user_id, durum, gecerli_bitis, kullanildi_at, "
                "kullanim_mesafe_m, created_at")
 
@@ -76,7 +81,7 @@ async def feed(db: DB, limit: int, offset: int) -> list[asyncpg.Record]:
         f"""
         SELECT c.{', c.'.join(_COLS.split(', '))},
                b.business_name, b.profile_photo, b.latitude AS business_lat,
-               b.longitude AS business_lng
+               b.longitude AS business_lng, {_KATILIMCI}
           FROM cekilisler c JOIN businesses b USING (business_id)
          WHERE c.durum = 'katilima_acik' AND c.katilim_bitis > now()
          ORDER BY c.created_at DESC
@@ -95,7 +100,8 @@ async def nearby(db: DB, lat: float, lng: float, radius_m: int, limit: int) -> l
         f"""
         SELECT c.{', c.'.join(_COLS.split(', '))},
                b.business_name, b.profile_photo,
-               ST_Distance(b.location, ST_MakePoint($2, $1)::geography) AS mesafe_m
+               ST_Distance(b.location, ST_MakePoint($2, $1)::geography) AS mesafe_m,
+               {_KATILIMCI}
           FROM cekilisler c JOIN businesses b USING (business_id)
          WHERE c.durum = 'katilima_acik' AND c.katilim_bitis > now()
            AND b.location IS NOT NULL
@@ -111,7 +117,7 @@ async def active_for_business(db: DB, business_id: UUID) -> list[asyncpg.Record]
     """Bir işletmenin ŞU AN katılıma açık çekilişleri — işletme sayfasında gösterilir."""
     return await db.fetch(
         f"""
-        SELECT {_COLS} FROM cekilisler
+        SELECT {_COLS}, {_KATILIMCI} FROM cekilisler c
          WHERE business_id = $1 AND durum = 'katilima_acik' AND katilim_bitis > now()
          ORDER BY created_at DESC
         """,
@@ -123,7 +129,7 @@ async def list_own(db: DB, business_id: UUID, limit: int, offset: int) -> list[a
     """İşletmenin TÜM çekilişleri (süresi dolmuş/çekilmiş dâhil) — kendi panelinde görsün."""
     return await db.fetch(
         f"""
-        SELECT {_COLS} FROM cekilisler
+        SELECT {_COLS}, {_KATILIMCI} FROM cekilisler c
          WHERE business_id = $1
          ORDER BY created_at DESC
          LIMIT $2 OFFSET $3
@@ -140,7 +146,7 @@ async def get(db: DB, cekilis_id: UUID) -> asyncpg.Record | None:
         f"""
         SELECT c.{', c.'.join(_COLS.split(', '))},
                b.business_name, b.profile_photo, b.latitude AS business_lat,
-               b.longitude AS business_lng
+               b.longitude AS business_lng, {_KATILIMCI}
           FROM cekilisler c JOIN businesses b USING (business_id)
          WHERE c.cekilis_id = $1
         """,
@@ -172,6 +178,27 @@ async def join(db: DB, cekilis_id: UUID, user_id: UUID, mesafe_m: float) -> bool
         cekilis_id, user_id, mesafe_m,
     )
     return row is not None
+
+
+async def katildiklari(db: DB, cekilis_ids: list[UUID], user_id: UUID) -> set[str]:
+    """Verilen çekilişlerden kullanıcının katıldıkları (liste kartlarında "Katıldın" için,
+    kart başına sorgu yerine tek sorgu)."""
+    if not cekilis_ids:
+        return set()
+    rows = await db.fetch(
+        "SELECT cekilis_id::text AS id FROM cekilis_katilimlar "
+        "WHERE user_id = $2 AND cekilis_id = ANY($1::uuid[])",
+        cekilis_ids, user_id,
+    )
+    return {r["id"] for r in rows}
+
+
+async def katildi_mi(db: DB, cekilis_id: UUID, user_id: UUID) -> bool:
+    """Kullanıcı bu çekilişe katılmış mı (detay ekranının düğme durumu için)."""
+    return await db.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM cekilis_katilimlar WHERE cekilis_id = $1 AND user_id = $2)",
+        cekilis_id, user_id,
+    )
 
 
 async def acik_mi(db: DB, cekilis_id: UUID) -> bool:

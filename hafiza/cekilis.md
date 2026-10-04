@@ -478,6 +478,22 @@ kimin baktığını hiç kaydetmiyor. Kazananlar ise çekilişin **ilan edilen**
 
 7 yeni test, **308 test yeşil**. `assembleDebug` 0 hata + BUILD SUCCESSFUL.
 
+### Dilim G — katılımcı sayısı akışta (2026-10-02)
+
+Mobil Keşfet'in "Fırsatlar" bölümü (hikâye halkaları + canlı geri sayım kartı) "48 kişi
+katıldı" gösteriyor. Sayı yalnız `katildiklarim`/sonuç yanıtlarında vardı; açık çekilişleri
+listeleyen uçlarda yoktu. `CekilisOut`'a `katilimci_sayisi` eklendi; `feed`, `nearby`,
+`active_for_business`, `list_own` ve `get` aynı alt sorguyu (`_KATILIMCI`) taşıyor.
+
+- **Maliyet:** `cekilis_katilimlar` PK'sı `(cekilis_id, user_id)` → sayım yalnız index
+  taraması, migration gerekmedi.
+- **Gizlilik:** yalnız SAYI döner; katılanların kimliği bu uçlarda yok (mobil avatar çizmez).
+- **Oluşturma yanıtı** `RETURNING _COLS` olduğu için 0 döner (alan varsayılanı).
+
+3 yeni test (`test_cekilis_katilimci_sayisi.py`): yeni çekilişte 0; iki katılımda dört uç da 2
+(tekrar katılım sayıyı artırmaz); işletmenin kendi listesinde de görünür. Çekiliş test
+dosyalarının tamamı yeşil (61).
+
 ### Dilim D notu — erken çekiliş kanıtı nasıl korundu
 
 Naif çözüm ("`/cek` ucunu hemen çağır") **kanıt katmanını sessizce düşürürdü.**

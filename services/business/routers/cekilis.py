@@ -191,6 +191,12 @@ async def create_cekilis(
 # ---------------------------------------------------------------------------
 # Akış uçları — campaigns/feed deseninin kardeşi (cekilis.md §9)
 # ---------------------------------------------------------------------------
+async def _katilim_isaretle(pool, rows, user: CurrentUser) -> list[dict]:
+    """Liste kartlarına `katildim` ekler (tek sorgu) — kart "Katıl" yerine "Katıldın" göstersin."""
+    katildi = await cr.katildiklari(pool, [r["cekilis_id"] for r in rows], UUID(user.user_id))
+    return [{**dict(r), "katildim": str(r["cekilis_id"]) in katildi} for r in rows]
+
+
 @router.get("/cekilisler/feed", response_model=list[CekilisOut])
 async def cekilis_feed(
     limit: int = Query(20, ge=1, le=50),
@@ -198,8 +204,8 @@ async def cekilis_feed(
     user: CurrentUser = Depends(get_current_user),
 ):
     """Ana akış: katılıma açık ve süresi dolmamış tüm çekilişler, en yeni önce."""
-    rows = await cr.feed(get_pool(), limit, offset)
-    return [dict(r) for r in rows]
+    pool = get_pool()
+    return await _katilim_isaretle(pool, await cr.feed(pool, limit, offset), user)
 
 
 @router.get("/cekilisler/yakinimdaki", response_model=list[CekilisNearbyOut])
@@ -211,15 +217,15 @@ async def cekilis_yakinimdaki(
     user: CurrentUser = Depends(get_current_user),
 ):
     """Yakınımdaki çekilişler — PostGIS mesafesi, `list_nearby` deseninin aynısı."""
-    rows = await cr.nearby(get_pool(), lat, lng, radius_m, limit)
-    return [dict(r) for r in rows]
+    pool = get_pool()
+    return await _katilim_isaretle(pool, await cr.nearby(pool, lat, lng, radius_m, limit), user)
 
 
 @router.get("/businesses/{business_id}/cekilisler", response_model=list[CekilisOut])
 async def business_cekilisler(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
     """İşletme sayfasındaki ŞU AN katılıma açık çekilişler."""
-    rows = await cr.active_for_business(get_pool(), business_id)
-    return [dict(r) for r in rows]
+    pool = get_pool()
+    return await _katilim_isaretle(pool, await cr.active_for_business(pool, business_id), user)
 
 
 @router.get("/cekilisler/mine", response_model=list[CekilisOut])
@@ -266,11 +272,13 @@ async def katildiklarim(
 # zaten farklı segment sayısıyla ayrışıyor.
 @router.get("/cekilisler/{cekilis_id}", response_model=CekilisOut)
 async def get_cekilis(cekilis_id: UUID, user: CurrentUser = Depends(get_current_user)):
-    """Tek çekiliş detayı — Detay+Katılım ekranı açılışında çağrılır."""
-    row = await cr.get(get_pool(), cekilis_id)
+    """Tek çekiliş detayı — Detay+Katılım ekranı açılışında çağrılır. `katildim`: isteği
+    yapanın katılım durumu (ekrana tekrar girildiğinde "Katıl" düğmesi yerine durum gösterilir)."""
+    pool = get_pool()
+    row = await cr.get(pool, cekilis_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Çekiliş bulunamadı.")
-    return dict(row)
+    return {**dict(row), "katildim": await cr.katildi_mi(pool, cekilis_id, UUID(user.user_id))}
 
 
 # ---------------------------------------------------------------------------
