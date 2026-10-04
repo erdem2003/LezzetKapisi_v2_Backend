@@ -10,7 +10,7 @@
 ## 1. Şu an neredeyiz (snapshot)
 
 **Backend:** **8 servis + gateway + 6 worker**, **146 route** (22'si internal → 124'ü dışa açık),
-**530 test yeşil** (2026-10-04 tam paket), **35 migration**. Yazılmamış servis kalmadı.
+**536 test yeşil** (2026-10-04 tam paket), **35 migration**. Yazılmamış servis kalmadı.
 
 > Sayılar 2026-08-23'te KODDAN yeniden sayıldı. Önceki değerler (4 worker / 89 uç / 135 test)
 > aylar önce doğruydu ve güncellenmemişti; README de 246 test / 3 worker / 16 migration diyordu.
@@ -363,6 +363,27 @@ servisler arası çağrı demekti.
 ve önbellekli yanıtın içinde; onu kilitlemek hem var olan özelliği geri almak hem sunucuda
 uygulanamaz olurdu. Kilit yeni ve daha derin veriye (8 haftalık etiket trendi) kondu.
 
+### 2.3d Sosyal akış — "takip" = arkadaşlık (2026-10-04)
+
+**Karar:** Ana Sayfa'da "Keşfet | Akış" geçişi; akış `GET /business-api/social/akis` (business
+servisi). Yeni tablo YOK: kartlar `business_comments` + yazarın `business_stars` satırı (LEFT JOIN);
+arkadaş id'leri message servisinden (`message_client.arkadas_idleri`), adlar mobilde user
+servisinden — cross-DB JOIN yok. Figma'daki "Takip et" = **arkadaşlık isteği**; ayrı bir takip
+grafiği bilinçli olarak kurulmadı (#9 kapsam dışı kararı geçerli: tek yönlü takip yeni tablo +
+gizlilik ayarı + soğuk başlangıç demekti). Boş durumda öneri = son 90 günün en çok görünür yorum
+yazanları (`/social/oneriler`; ortak arkadaş/rehber sinyali yok).
+
+**İnce noktalar:**
+- Sayfalama `created_at < once` imleciyle; OFFSET akışa yeni yorum düşünce aynı kartı iki kez gösterirdi.
+- Etiket ADI döner (indeks değil); `classified=false` yorumda boş liste. Mobil "belirsiz"i çizmez.
+- Figma kartındaki F/P alanı YOK: F/P menü öğesi puanı, işletme yorumunda karşılığı yok.
+- "Yakınımda" filtresi 10 km (PostGIS `ST_DWithin`); konum izni yoksa akış yerine izin kutusu.
+- Telefon testinde bulunup düzeltilen (mobil): süzgeç boş dönünce "arkadaşların yorum yazmadı" yazıyordu →
+  "Bu filtreye uyan kart yok · Tümünü göster"; profili olmayan kişiler "?" kartıyla öneriliyordu → adı
+  çözülemeyen öneri çizilmez.
+- **Düzeltilen hata:** `friend-activity` moderasyonla kaldırılmış (`status='removed'`) yorumları da
+  döndürüyordu; artık yalnız görünürler. Testli (`tests/test_sosyal_akis.py`, 6 test).
+
 ### 2.4 Ortam notları (tekrar tekrar karşımıza çıkıyor)
 
 - **Port çakışması:** `kavramla` adlı diğer proje **5433** ve **6379** portlarını kullanıyor.
@@ -399,9 +420,8 @@ uygulanamaz olurdu. Kilit yeni ve daha derin veriye (8 haftalık etiket trendi) 
 
 ## 3. Açık kalan kararlar
 
-- **Sosyal akış (feed) ekranı** — 3 Figma alternatifi hazır (A Sofra günlüğü / B Hikâye + zengin kart /
-  C Tam ekran tabak), her biri boş durumuyla; KULLANICI SEÇİMİ BEKLENİYOR. Figma: Lk_V2 "akış" sayfası,
-  pano 484:2 · Seçim sonrası: backend (takip edilenlerin akış ucu) + mobil-compose.
+- ~~**Sosyal akış (feed) ekranı**~~ **SEÇİLDİ (2026-10-04): B "Hikâye + zengin kart"** (Figma 484:2).
+  Backend + mobil bitti, telefonda doğrulandı (2026-10-04). Ayrıntı ve kararlar §2.3d.
 - ~~**Uygulama ikonu** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** A "anahtar deliği kaşık" seçildi
   (Figma 325:2). Mobil `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` vektöre çevrildi;
   minSdk 30 → yalnız adaptive ikon kullanılır, `mipmap-*dpi` webp'leri artık devre dışı.

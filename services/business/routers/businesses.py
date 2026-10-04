@@ -1382,6 +1382,68 @@ async def friend_activity(
     ]
 
 
+@router.get("/social/akis")
+async def sosyal_akis(
+    kapsam: str = Query("tumu", pattern="^(tumu|arkadaslar)$", description="tumu: sen + arkadaşlar"),
+    dogrulanmis: bool = Query(False, description="yalnız konumla doğrulanmış yorumlar"),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lng: float | None = Query(None, ge=-180, le=180),
+    yazar: UUID | None = Query(None, description="tek kişinin kartları (halkaya dokununca)"),
+    once: datetime | None = Query(None, description="imleç: bir önceki sayfanın `sonraki` değeri"),
+    limit: int = Query(20, ge=1, le=50),
+    user: CurrentUser = Depends(require_role("user")),
+) -> dict:
+    """Sosyal akış (Figma akış-B · seçim 2026-10-04): arkadaşların (ve kendinin) yorum kartları.
+
+    "Takip" = arkadaşlık; ayrı takip grafiği bilinçli olarak yok (#9). Arkadaş listesi message
+    servisinden id olarak gelir, kartlar business_db'den — cross-DB JOIN yok. Yazar ADLARI
+    burada yok: mobil `/user-api/internal/users/batch` ile çözer (friend-activity ile aynı).
+    `yazar` arkadaş değilse boş liste döner (başkasının akışı bu uçtan okunamaz)."""
+    ben = UUID(user.user_id)
+    arkadaslar = await message_client.arkadas_idleri(ben)
+    yazarlar = list(arkadaslar) if kapsam == "arkadaslar" else [ben, *arkadaslar]
+    if yazar is not None:
+        yazarlar = [yazar] if yazar in yazarlar else []
+    konum = (lat, lng) if lat is not None and lng is not None else None
+    rows = await sr.akis(get_pool(), yazarlar, dogrulanmis=dogrulanmis, konum=konum,
+                         once=once, limit=limit)
+    ogeler = [
+        {
+            "comment_id": str(r["comment_id"]), "user_id": str(r["sender_id"]),
+            "ben_miyim": r["sender_id"] == ben,
+            "business_id": str(r["business_id"]), "business_name": r["business_name"],
+            "district": r["district"], "city": r["city"], "business_photo": r["profile_photo"],
+            "photo_urls": list(r["photo_urls"] or []),
+            "verified_at_location": r["verified_at_location"],
+            "star_value": r["star_value"],
+            # Etiket ADI döner (indeks değil): sıralama br.LABEL_ADLARI'nda sabit, mobil ad→metin çevirir.
+            "labels": [br.LABEL_ADLARI[i] for i in (r["labels"] or []) if 0 <= i < len(br.LABEL_ADLARI)]
+                      if r["classified"] else [],
+            "comment": r["comment"], "created_at": r["created_at"].isoformat(),
+        }
+        for r in rows
+    ]
+    return {
+        "ogeler": ogeler,
+        "sonraki": ogeler[-1]["created_at"] if len(ogeler) == limit else None,
+        "arkadas_sayisi": len(arkadaslar),
+    }
+
+
+@router.get("/social/oneriler")
+async def sosyal_oneriler(
+    limit: int = Query(6, ge=1, le=20),
+    user: CurrentUser = Depends(require_role("user")),
+) -> list[dict]:
+    """Akış boşken "Takip etmeye başla" kartları: son 90 günün en çok yorum yazanları
+    (kendin, arkadaşların ve silinmiş hesapların anonim kimliği hariç). Ad mobilde çözülür;
+    "Takip et" düğmesi var olan arkadaşlık isteği ucunu (/message-api/friends/requests) çağırır."""
+    ben = UUID(user.user_id)
+    haric = [ben, ANONIM_KULLANICI, *await message_client.arkadas_idleri(ben)]
+    rows = await sr.oneri_kisiler(get_pool(), haric, limit)
+    return [{"user_id": str(r["sender_id"]), "yorum_sayisi": r["yorum_sayisi"]} for r in rows]
+
+
 # ---------------------------------------------------------------------------
 # internal — mesajlaşma ayarı (SERVİSLER-ARASI; gateway dışarı açmaz)
 # ---------------------------------------------------------------------------
