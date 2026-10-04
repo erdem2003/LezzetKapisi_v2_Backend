@@ -304,11 +304,15 @@ def test_mesaj_bildirimi_mesajlar_kanalina_duser():
     assert sender.android_kanali(None) == "genel"
 
 
-def test_android_bildirimi_marka_ve_sohbet_etiketi():
-    """Arka planda sistemin çizdiği bildirim de marka rengi/ikonuyla gelir; aynı sohbetin
-    bildirimleri tek satırda toplanır (tag = conversation_id)."""
+def test_fcm_govdesi_yalniz_veri_mesaji():
+    """Markalı bildirim (tasarım C) her durumda uygulamada çizilsin diye gövde data-only:
+    `notification` bloğu olursa arka planda sistem çizer ve özel düzen hiç görünmez."""
     from workers.push_worker import sender
 
-    b = sender.android_bildirimi({"type": "push.new_message", "conversation_id": "c1"})
-    assert b == {"channel_id": "mesajlar", "color": "#FF4B3A", "icon": "ic_bildirim", "tag": "c1"}
-    assert sender.android_bildirimi({"type": "push.campaign"})["tag"] == "push.campaign"
+    g = sender.fcm_govdesi("jeton", "Kazandın!", "2 Patates Kızartması",
+                           {"type": "push.cekilis_kazandin", "cekilis_id": 7})
+    m = g["message"]
+    assert "notification" not in m
+    assert m["android"] == {"priority": "high"}           # arka planda da hemen teslim
+    assert m["data"] == {"type": "push.cekilis_kazandin", "cekilis_id": "7",
+                         "title": "Kazandın!", "body": "2 Patates Kızartması", "kanal": "firsatlar"}

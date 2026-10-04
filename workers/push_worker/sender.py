@@ -69,9 +69,6 @@ REZERVASYON_TURLERI = {"push.rez_yeni", "push.rez_iptal", "push.rez_karar", "pus
 FIRSAT_TURLERI = {"push.cekilis_yeni", "push.cekilis_kazandin", "push.cekilis_sonuc",
                   "push.cekilis_iptal", "push.campaign"}
 
-# Bildirim görünümü (mobil LezzetMessagingService ile aynı dil): marka rengi + tek renkli ikon.
-MARKA_RENGI = "#FF4B3A"
-BILDIRIM_IKONU = "ic_bildirim"      # res/drawable/ic_bildirim
 
 
 def android_kanali(veri: dict | None) -> str:
@@ -87,13 +84,21 @@ def android_kanali(veri: dict | None) -> str:
     return "genel"
 
 
-def android_bildirimi(veri: dict | None) -> dict:
-    """Uygulama arka plandayken bildirimi SİSTEM çizer; görünümünü bu alanlar belirler.
-    tag: aynı sohbetin/türün yeni bildirimi öncekinin YERİNE geçer (yığılmaz)."""
-    v = veri or {}
-    tag = v.get("conversation_id") or v.get("karar_id") or v.get("type") or "genel"
-    return {"channel_id": android_kanali(v), "color": MARKA_RENGI, "icon": BILDIRIM_IKONU,
-            "tag": str(tag)}
+def fcm_govdesi(token: str, baslik: str, metin: str, veri: dict | None = None) -> dict:
+    """FCM v1 gövdesi — YALNIZ VERİ (data-only) mesajı.
+
+    Neden `notification` bloğu YOK (2026-10-04, markalı bildirim tasarımı C): o blok varken
+    uygulama arka plandayken/kapalıyken bildirimi SİSTEM çizer ve mobilin özel düzeni
+    (Tadım'lı kart) hiç devreye girmez. Data-only + priority=high ile `onMessageReceived`
+    her durumda çalışır, çizimi uygulama yapar. Başlık/metin bu yüzden `data` içinde gider;
+    kanal ve "aynı sohbetin bildirimi öncekinin yerine geçsin" kuralı mobilde uygulanır.
+    Bilinen bedel: kullanıcı uygulamayı "zorla durdur" yaparsa mesaj teslim edilmez
+    (FCM o durumda notification mesajını da teslim etmez)."""
+    data = {k: str(v) for k, v in (veri or {}).items()}
+    data["title"] = baslik
+    data["body"] = metin
+    data["kanal"] = android_kanali(veri)
+    return {"message": {"token": token, "data": data, "android": {"priority": "high"}}}
 
 
 def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None) -> list[str]:
@@ -119,19 +124,7 @@ def gonder(tokens: list[str], baslik: str, metin: str, veri: dict | None = None)
     olu: list[str] = []
 
     for token in tokens:
-        govde = {
-            "message": {
-                "token": token,
-                "notification": {"title": baslik, "body": metin},
-                # data: mobil bildirime dokununca hangi ekranı açacağını buradan bilir
-                "data": {k: str(v) for k, v in (veri or {}).items()},
-                # channel_id: uygulama ARKA PLANDAYKEN bildirimi sistem çizer; hangi
-                # Android kanalına (ses/önem) düşeceğini bu alan söyler. Mesaj ve arkadaşlık
-                # "mesajlar" (yüksek önem), geri kalanı "genel". Kanallar mobilde açılışta
-                # oluşturulur (LezzetApp → BildirimKanallari).
-                "android": {"priority": "high", "notification": android_bildirimi(veri)},
-            }
-        }
+        govde = fcm_govdesi(token, baslik, metin, veri)
         resp = requests.post(url, headers=yetki, json=govde, timeout=HTTP_TIMEOUT)
 
         if resp.status_code == 200:

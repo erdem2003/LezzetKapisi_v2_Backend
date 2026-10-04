@@ -384,6 +384,27 @@ yazanları (`/social/oneriler`; ortak arkadaş/rehber sinyali yok).
 - **Düzeltilen hata:** `friend-activity` moderasyonla kaldırılmış (`status='removed'`) yorumları da
   döndürüyordu; artık yalnız görünürler. Testli (`tests/test_sosyal_akis.py`, 6 test).
 
+### 2.3e Bildirimler — data-only FCM + markalı özel kart (2026-10-04)
+
+**Karar:** Bildirimler `DecoratedCustomViewStyle` ile çiziliyor: sistem başlığı Android'in, gövde
+bizim (`res/layout/bildirim_kart*.xml`): türe göre renkli blok + Tadım pozu (kazanınca Kutlama,
+kararda Düşünüyor, rezervasyonda Hazırlıyor/Bekliyor, iptalde Eyvah), kategori etiketi, hap düğme.
+Bunun her durumda görünmesi için **backend YALNIZ VERİ mesajı yollar** (`sender.fcm_govdesi`:
+`notification` bloğu yok, `android.priority=high`, başlık/metin/kanal `data` içinde). `notification`
+bloğu varken uygulama arka plandayken sistem kendi düz görünümünü çiziyordu ve özel kart HİÇ
+görünmüyordu (ilk telefon denemesinde değil, kod okunurken yakalandı).
+
+**İnce noktalar:**
+- Bilinen bedel: kullanıcı uygulamayı "zorla durdur" yaparsa mesaj gelmez — FCM o durumda
+  notification mesajını da teslim etmez, yeni bir kayıp değil.
+- Sol üstteki küçük ikon RENKLİ OLAMAZ (Android yalnız alfa kullanır, rengi `setColor` verir).
+  Kullanıcı renkli uygulama ikonunu istedi; kısıt anlatıldı, seçim: kartta pozlar kalsın, küçük
+  ikon uygulama ikonunun (Tadım yakın çekim) tek renkli yüz silüeti olsun (`ic_bildirim.xml`).
+- Maskot PNG'leri ~1200 px; bildirim için 192 px kopyalar (`bildirim_tadim_*.png`) — SystemUI her
+  bildirimde tam boy bitmap açmasın.
+- Düğmeler bildirimin hedef ekranını açar; bildirimden doğrudan API çağrısı yapılmaz.
+- Uygulama adı `LezzetKapisiv2` olarak kalmıştı (bildirim başlığında ve ana ekranda görünüyordu) → "Lezzet Kapısı".
+
 ### 2.4 Ortam notları (tekrar tekrar karşımıza çıkıyor)
 
 - **Port çakışması:** `kavramla` adlı diğer proje **5433** ve **6379** portlarını kullanıyor.
@@ -420,6 +441,8 @@ yazanları (`/social/oneriler`; ortak arkadaş/rehber sinyali yok).
 
 ## 3. Açık kalan kararlar
 
+- ~~**Push bildirim tasarımı**~~ **SEÇİLDİ (2026-10-04): C "Markalı Tadım'lı kart"** (Figma Lk_V2 › bildirimler 536:2).
+  Uygulandı ve telefonda arka planda doğrulandı; kararlar §2.3e.
 - ~~**Sosyal akış (feed) ekranı**~~ **SEÇİLDİ (2026-10-04): B "Hikâye + zengin kart"** (Figma 484:2).
   Backend + mobil bitti, telefonda doğrulandı (2026-10-04). Ayrıntı ve kararlar §2.3d.
 - ~~**Uygulama ikonu** — seçim bekleniyor~~ **KAPANDI (2026-09-26):** A "anahtar deliği kaşık" seçildi
