@@ -928,6 +928,10 @@ _CURATED_COLS = (
     "b.phone, b.website, b.price_level, b.opening_hours, b.amenities"
 )
 MIN_RATED = 1
+BAYES_SANAL_OY = 5   # top_rated sıralamasında ortalamaya eklenen sanal oy sayısı
+# Sanal oyların değeri. Veriden (genel ortalama) alınmıyor: az işletmeli/yeni bir veritabanında
+# ortalama 5'e yakın çıkıp tek oylu işletmeyi yine öne geçirebiliyordu (test bunu yakaladı).
+BAYES_ONSEL = 3.5
 
 
 async def curated(db: DB, kind: str, city: str | None, limit: int) -> list[asyncpg.Record]:
@@ -942,7 +946,11 @@ async def curated(db: DB, kind: str, city: str | None, limit: int) -> list[async
             SELECT {_CURATED_COLS}
             FROM businesses b JOIN business_stats s USING (business_id)
             WHERE ($1::text IS NULL OR b.city = $1) AND s.count_star >= {MIN_RATED}
-            ORDER BY s.average_star DESC, s.count_star DESC
+            -- Bayes ortalaması: puan, genel ortalamaya BAYES_SANAL_OY kadar sanal oyla çekilir.
+            -- Düz ortalamada tek bir 5★ oy 17 oyla 4,3 alan işletmeyi geçiyordu (telefon testi).
+            ORDER BY (s.average_star * s.count_star + {BAYES_SANAL_OY} * {BAYES_ONSEL})
+                     / (s.count_star + {BAYES_SANAL_OY}) DESC,
+                     s.count_star DESC
             LIMIT $2
             """,
             city, limit,

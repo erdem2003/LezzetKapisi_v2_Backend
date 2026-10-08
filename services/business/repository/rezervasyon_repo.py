@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from shared.mesafe import saat_bulunma_eki
 import asyncpg
 
 from services.business.repository import doluluk_repo as dr
@@ -360,7 +361,8 @@ async def kullanici_iptal(pool: asyncpg.Pool, uid: UUID, rez_id: UUID,
         if r["durum"] not in ("bekliyor", "onayli"):
             raise RezHata(409, "Bu rezervasyon zaten kapanmış.")
         if r["durum"] == "onayli" and simdi > r["iptal_son"]:
-            raise RezHata(409, f"Ücretsiz iptal süresi {r['iptal_son'].astimezone(TR):%H:%M}'de doldu.")
+            saat = f"{r['iptal_son'].astimezone(TR):%H:%M}"
+            raise RezHata(409, f"Ücretsiz iptal süresi {saat}'{saat_bulunma_eki(saat)} doldu.")
         await conn.execute("UPDATE rezervasyonlar SET durum = 'iptal', karar_at = now() WHERE rez_id = $1",
                            rez_id)
         r["durum"] = "iptal"

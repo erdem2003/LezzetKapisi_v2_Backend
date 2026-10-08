@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import httpx
+from shared.mesafe import mesafe_yazi
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import drand, event_bus, qr_sign
@@ -313,7 +314,7 @@ async def katil_cekilis(
     if mesafe > row["katilim_yaricap_m"]:
         raise HTTPException(
             status_code=409,
-            detail=f"Çekilişin bölgesine çok uzaktasın (~{int(mesafe)} m).",
+            detail=f"Çekilişin bölgesine çok uzaktasın (~{mesafe_yazi(mesafe)}).",
         )
 
     katildi = await cr.join(pool, cekilis_id, UUID(user.user_id), mesafe)
@@ -707,7 +708,7 @@ async def kullan_kupon(
     if mesafe > settings.checkin_radius_m:
         raise HTTPException(
             status_code=409,
-            detail=f"İşletmeye çok uzaktasın (~{int(mesafe)} m). Yaklaşıp tekrar dene.",
+            detail=f"İşletmeye çok uzaktasın (~{mesafe_yazi(mesafe)}). Yaklaşıp tekrar dene.",
         )
 
     # 4)

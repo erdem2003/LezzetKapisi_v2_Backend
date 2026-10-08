@@ -16,6 +16,7 @@ import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
+from shared.mesafe import mesafe_yazi
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus, odul, qr_sign
@@ -967,7 +968,7 @@ async def create_check_in(
     if mesafe > settings.checkin_radius_m:
         raise HTTPException(
             status_code=409,
-            detail=f"İşletmeye çok uzaktasın (~{int(mesafe)} m). Yaklaşıp tekrar dene.",
+            detail=f"İşletmeye çok uzaktasın (~{mesafe_yazi(mesafe)}). Yaklaşıp tekrar dene.",
         )
 
     row = await br.create_check_in(
