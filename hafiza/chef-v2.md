@@ -1,0 +1,283 @@
+# Chef v2 — K2 sohbet tasarımı + yeni LangGraph yetenekleri
+
+> Durum: **kararlar kesinleşti (§15, 2026-10-09), kodlanmadı.** Ekranlar onaylanınca
+> `uctan-uca-ozellik` + `ai-katmani` akışıyla fazlara bölünür.
+> Prototip: `C:\Users\user\Desktop\lezzet-konsept\k2-chef\index.html` (49 sahne,
+> görüntüler `goruntuler\`). Figma: Lk_V2 page5, pano **584:262** (14 ekran, ana akış) ve **598:262** (28 ekran: işletme Chef'i, izinler, hata/kenar durumlar, geçmiş, sistem durumları, yanıt tipleri ve girişler). Görsel dil:
+> K2 "Tadım'la Konuş" (pano 569:2). 2026-10-08: kullanıcı yalnız Chef tasarımını beğendi;
+> page5'teki diğer keşif panoları silindi.
+
+## 1. Neden
+
+Bugünkü Chef doğru veriyi buluyor (37 salt-okuma aracı) ama:
+- her sohbet sıfırdan başlıyor (hafıza yok),
+- bulduğu şeyle **bir şey yaptıramıyor** (rezervasyon, grup kararı, çekiliş ayrı ekranlarda),
+- neden önerdiğini anlatmıyor,
+- fırsatları ve fotoğrafı bilmiyor.
+
+## 2. Yeni yetenekler ve ekran karşılıkları
+
+| # | Yetenek | Sahne | Graf değişikliği |
+|---|---|---|---|
+| 1 | **Sohbetten eylem (onaylı)** — masa ayır, grup oylaması başlat, çekilişe katıl | 07 taslak · 08 onay · 09 grup | yeni `eylem_taslagi` düğümü + **interrupt** |
+| 2 | **Hafıza** — sohbet geçmişi + "Tadım'ın bildikleri" | 02 karşılama · 12 Defter | **checkpointer** + `hafiza_oku/yaz` |
+| 3 | **Fırsat ve açıklama** — yakındaki kampanya/çekiliş, "neden önerdim" | 05 neden · 06 fırsatlar | 2 yeni salt-okuma tool + `gerekce` alanı |
+| 4 | **Fotoğrafla sor + akşam planı** | 10 foto · 11 plan | görüntü girişi (YOLO) + `plan_evening` tool |
+
+## 3. Mimari sınır (değişmez)
+
+- **Chatbot salt okunur kalır.** Eylem kartı yalnız bir **öneri (taslak)**dır; onaylanınca
+  işlemi **mobil uygulama** ilgili servisin mevcut ucuyla yapar (business-service
+  rezervasyon / grup kararı / çekiliş uçları). Chatbot başka servisin DB'sine yazmaz,
+  kullanıcı adına çağrı yapmaz → JWT ve yetki modeli değişmez.
+- Hafıza chatbot servisinin **kendi** deposunda tutulur (database-per-service).
+- Yeni tool'lar mevcut kayıt düzenine eklenir (`tools/__init__.py`, salt-okuma repository).
+
+## 4. Graf (öneri)
+
+```
+START → hafiza_oku → rag_check → model ⇄ tools
+                                   │
+                                   ├─(eylem niyeti)→ eylem_taslagi ──interrupt──► [istemci onayı]
+                                   │                        └─ onay/vazgeç ile devam → model
+                                   └─→ response_generator → hafiza_yaz → END
+```
+
+- **hafiza_oku:** `thread_id` (sohbet) + `user_id` ile checkpointer'dan önceki mesajları ve
+  kullanıcının "bildikler" kayıtlarını yükler; sistem mesajına kısa özet olarak eklenir
+  ("acı sever, bütçe ₺₺, Moda civarı").
+- **eylem_taslagi:** model `propose_reservation` / `propose_group_vote` /
+  `propose_raffle_join` araçlarını çağırınca çalışır. Bu araçlar **hiçbir şey yazmaz**;
+  yalnız alanları doğrulanmış bir taslak üretir (işletme, kişi, saat seçenekleri — dolu
+  saatler kapalı). Sonra `interrupt(taslak)` ile graf durur.
+- **İstemci:** taslak kartını gösterir; kullanıcı "Onayla" derse uygulama işlemi yapar ve
+  sonucu `Command(resume={"durum":"onaylandi","kod":"LK-4821"})` ile grafa geri verir;
+  "Vazgeç" → `{"durum":"vazgecildi"}`. Model sonucu sohbete yazar ("Masan ayrıldı").
+- **hafiza_yaz:** yanıt sonrası yeni kalıcı tercihleri çıkarır (kısa LLM çağrısı ya da
+  kural tabanlı), kullanıcı onayı gerektirmeyen "bildikler" listesine ekler; Defter'den
+  tek tek silinebilir.
+- `MAX_TOOL_TURU` korunur; interrupt tur sayacını sıfırlamaz.
+
+## 5. Yeni araçlar (salt okuma)
+
+| Araç | Döner | Kaynak |
+|---|---|---|
+| `get_active_offers_nearby(lat, lon, km=1)` | kampanya listesi | business-service iç uç (kampanyalar) |
+| `get_open_raffles(business_ids?)` | açık çekilişler, katılımcı sayısı | business-service iç uç (çekiliş) |
+| `explain_recommendation(item_ids)` | gerekçe maddeleri (profil eşleşmesi, denenmemiş, F/P, etiket sayaçları) | mevcut `get_my_taste_profile` + `get_business_labels` birleşimi |
+| `plan_evening(lat, lon, duraklar=["yemek","tatlı","çay"])` | sıralı duraklar, yürüme mesafesi, toplam fiyat | `get_nearby_businesses` + kategori araçları |
+| `propose_reservation(business_id, kisi, saat?)` | **taslak** (yazmaz) | rezervasyon müsaitlik iç ucu |
+| `propose_group_vote(business_ids, arkadas_ids, sure)` | **taslak** | grup kararı iç ucu (yalnız doğrulama) |
+| `propose_raffle_join(raffle_id)` | **taslak** | çekiliş iç ucu |
+
+Fotoğraf: `/send_prompt` isteğine isteğe bağlı `image` alanı; food-classification
+servisi (YOLO) çağrılır, en olası 3 sınıf modele "kullanıcının fotoğrafı: ızgara köfte
+%93" diye verilir; sonra mevcut kategori araçları çalışır.
+
+## 6. Yanıt sözleşmesi (mobil)
+
+`final_response.type` mevcut değerlere ek olarak:
+`recommendation_explained` · `offer_list` · `action_proposal` (+ `action_kind`,
+`interrupt_id`) · `action_result` · `vote_status` · `food_recognition` · `evening_plan`.
+Her yanıtta `used_tools` zaten var; prototipteki küçük araç etiketleri bunu gösterir
+(jüri ve hata ayıklama için; son kullanıcıda gizlenebilir).
+
+Yeni uçlar: `POST /chatbot/resume` (interrupt_id + karar) · `GET /chatbot/memory` ·
+`DELETE /chatbot/memory/{kayit}` · `DELETE /chatbot/memory` (tümünü unut) ·
+`GET /chatbot/threads` (Defter sohbet listesi).
+
+## 7. Açık kararlar
+
+1. Checkpointer deposu: chatbot servisinin kendi PostgreSQL'i mi (kalıcı, sorgulanabilir)
+   yoksa Redis mi (TTL'li, hızlı)? Öneri: PostgreSQL (`langgraph-checkpoint-postgres`),
+   çünkü Defter geçmişi kalıcı listeleniyor.
+2. "Bildikler" otomatik mi yazılsın, ilk seferde kullanıcıya mı sorulsun? Öneri: otomatik
+   + Defter'de görünür ve silinebilir (KVKK: açık metin ve "tüm hafızayı sil").
+3. Fraunces fontu Android'e eklenecek mi (K2 dili)? Eklenmezse Tadım'ın sözleri Plus
+   Jakarta Sans ExtraBold ile çizilir.
+
+## 8. Önerilen faz sırası (kodlama onayı sonrası)
+
+1. Hafıza (checkpointer + Defter uçları) — en düşük risk, en çok etki.
+2. Açıklama + fırsat araçları — salt okuma.
+3. Eylem taslakları + interrupt/resume — sözleşme değişikliği, mobil ile birlikte.
+4. Fotoğrafla sor + akşam planı.
+
+> Güncel sıra için §13'e bak (hız ve öneri motoru eklendikten sonra).
+
+---
+
+## 9. Öneri sistemi — "iyi bir öneri" nasıl kurulur (2026-10-08 eki)
+
+**İlke: sıralamayı LLM yapmaz, öneri motoru yapar; LLM konuşur ve açıklar.** LLM'e 37
+araçla "en iyisini seç" dedirtmek hem yavaş hem tutarsız. Doğru düzen üç katman:
+
+```
+ADAY ÜRETİMİ (worker, önceden) → YENİDEN SIRALAMA (istek anında, ms) → LLM (anlatım + gerekçe)
+```
+
+1. **Aday üretimi — Öneri Worker'ı (event-driven, cronjob yok).** `stream:star` ve
+   `stream:comment` olaylarında kullanıcının aday listesi yeniden hesaplanır ve Redis'e
+   yazılır: `oneri:kullanici:{id}` (sorted set, ~200 yemek/işletme). Puan karışımı:
+   - **İçerik tabanlı:** damak profili vektörü (kategori ağırlıkları, acı/ızgara/tatlı,
+     fiyat bandı) ile yemek/işletme vektörünün benzerliği.
+   - **İşbirlikçi:** "senin gibi puan verenler bunu da sevdi"; item-item eş-oluşum (aynı
+     kullanıcıların 4+ verdiği yemek çiftleri). Veri azken ağırlığı düşük.
+   - **Kalite:** yıldız (Bayes düzeltmeli; 2 oylu 5,0 öne fırlamasın), F/P, BERT etiket
+     sayaçları (övgü − şikâyet).
+   - **Keşif:** denenmemiş ve yeni açılan işletmelere küçük bonus.
+2. **Yeniden sıralama (istek anında, LLM'siz):** mesafe cezası, şu an açık mı, bütçe,
+   hassasiyet filtresi (Defter), saat/hava bağlamı, grup modunda üyelerin profil kesişimi.
+   **Çeşitlilik:** MMR; üç öneri aynı mutfaktan gelmez.
+3. **LLM:** seçilen 3 adayı sohbet diliyle sunar, gerekçeyi skor bileşenlerinden üretir
+   ("acı %82 · hiç denemedin · F/P 8,6"), uydurmaz.
+
+**Geri bildirim döngüsü (sahne 17–18):** "Daha çok böyle" / "Bana göre değil + neden"
+(uzak · pahalı · bu mutfak değil · zaten gittim) → `stream:chef-geri-bildirim` → worker
+profil ağırlığını günceller; aynı oturumda yeniden sıralama hemen uygular ("Öğrendim:
+1 km'den uzağı en sona koyuyorum"). Örtük sinyaller de olay olur: karta dokunma,
+detayda kalma, rezervasyon (en güçlü sinyal).
+
+**Soğuk başlangıç:** tanışmadaki 3 soru (acı, kimle, bütçe) + semtin en popüler / en
+yüksek F/P işletmeleri.
+
+**Ölçüm (`model-olcum`):** çevrimdışı Precision@3 / NDCG@5 (yalnız popülerlik tabanına
+karşı); çevrimiçi kart tıklama oranı, "Bana göre değil" oranı, sohbetten rezervasyona
+dönüşüm.
+
+## 10. Hız — bugünkü darboğazlar ve çözümler
+
+Bugünkü akış (`graph.py`) araç kullanan tipik bir soruda **sıralı** çalışır:
+embedding (rag_check) → LLM (37 araç şemasıyla) → araç(lar) → LLM (dur kararı) → LLM
+(response_generator). Yani **1 embedding + 3 LLM turu**. Etkisine göre:
+
+| # | Değişiklik | Kazanç (tahmini) |
+|---|---|---|
+| 1 | **response_generator'ı kaldır:** son model turunun metnini doğrudan akıt; yapısal veri zaten `final_response`'ta | 1 LLM turu (~1–2 sn) — en büyük tek kazanç |
+| 2 | **Prompt önbelleğini çalıştır:** konum ve RAG notları şu an sistem mesajının içine ekleniyor, önek her istekte değişiyor ve OpenAI'nin otomatik önek önbelleği (≥1024 token) tutmuyor. Sabit kısım (talimat + araç şemaları) başta, değişkenler ayrı mesajda sonda | ilk token gecikmesi ve maliyet ↓ |
+| 3 | **Niyet yönlendirici + araç alt kümesi:** kural/regex + küçük sınıflandırıcıyla niyet bul, modele 37 yerine ~6–8 araç bağla | giriş tokenı ↓, araç seçimi isabeti ↑ |
+| 4 | **RAG'i koşullu ve paralel yap:** yalnız "uygulama nasıl çalışır" niyetinde; gerekirse model çağrısıyla `asyncio.gather` | 1 embedding gidiş-dönüşü |
+| 5 | **Araç sonucu önbelleği** (cache rolündeki Redis): `arac:{ad}:{args-hash}:{geohash6}`, TTL 2–10 dk; damak profili TTL 1 sa | araç süresi ms'ye iner |
+| 6 | **Hazır öneri listesi (§9 worker):** "bana öner" Redis'ten okunur | araç turları ↓ |
+| 7 | **Hızlı yol:** bazı çipler (Fırsat var mı?, Yakınımda) LLM'siz: araç + şablon cümle | 0 LLM |
+| 8 | **Algılanan hız:** `astream_events` ile araç adımlarını UI'ya akıt (sahne 19), iskelet kart hemen, metin kelime kelime | bekleme hissi ↓↓ |
+| 9 | **Ses:** STT `gpt-4o-mini-transcribe` kalır; TTS cümle cümle akar, ilk cümle hazır olunca çalar | sesli yanıt ~1 sn erken başlar |
+
+Ölçüm: düğüm başına süre logu (rag / model / tools / response) + `yuk-testi` ile p50/p95.
+Hedef: ilk kelime < 1 sn, araçlı tam yanıt p95 < 3 sn.
+
+## 11. Hafıza — oturumda mı, kalıcı mı? İkisi, ayrı katmanlarda
+
+- **Kısa vade (oturum) → Redis checkpointer.** `thread_id` = sohbet, TTL 24 sa. Son 10–12
+  mesaj + gerisi için yürüyen özet (mesaj eşiği aşınca özet düğümü). Hızlı ve prompt'u
+  küçük tutar; "ikinci yer neydi?" gibi takip soruları buradan çözülür.
+- **Uzun vade (kullanıcı) → PostgreSQL, worker yazar.** "Bildikler" (acı sever, laktoz
+  hassasiyeti, genelde 2 kişi) istek yolunda yazılmaz: yanıttan sonra
+  `stream:chef-hafiza` olayı → Hafıza Worker'ı çıkarır ve chatbot servisinin kendi
+  tablosuna yazar (proje kuralı: iş mantığı event-driven worker'da). İstek başında tek
+  okuma, Redis'te önbellekli.
+- Defter ikisini gösterir: sohbetler (kısa vade özetleri arşivlenince) ve bildikler
+  (tek tek silinebilir; "tümünü unut" → KVKK).
+
+§7'deki 1. açık karar bununla güncellendi: **oturum Redis, kalıcı PostgreSQL.**
+
+## 12. Ek özellik fikirleri (öncelik sırasıyla)
+
+1. **Sesli okuma + eller serbest** (sahne 20, Defter anahtarı) — `/speak` ucu var; cümle akışı + karaoke vurgusu.
+2. **Bağlamsal açılış** (sahne 21) — hava + saat + konum; yağmurda kapalı mekân, gece açık yerler. Hava sonucu 30 dk önbellek.
+3. **Hassasiyet / diyet filtresi** — laktoz, gluten, vejetaryen, helal; yeniden sıralamada sert filtre, kartta rozet.
+4. **Grup damak birleştirme** — grup kararında üyelerin profil kesişiminden aday.
+5. **İşletme sayfasında "Tadım'a sor"** — o işletmenin menüsü bağlamında soru ("acısız ne var?").
+6. **Bütçe takibi** — "bu ay dışarıda ₺2.400" özeti; bütçe aşılınca daha hesaplı öneri.
+7. **Proaktif bildirim** — çekiliş sonucu, favori yerde yeni kampanya (yalnız izinle).
+8. **Sohbetten yorum yazdırma** — "Adana çok iyiydi, porsiyon küçüktü" → yıldız/F-P/yorum taslağı, onaylı (eylem kartı deseni).
+
+## 13. Güncel faz önerisi
+
+1. **Hız** (§10 madde 1, 2, 4, 5, 8) — mevcut davranışı değiştirmeden; önce/sonra p95 ölçümü.
+2. **Oturum hafızası** (Redis checkpointer + özet) — takip soruları.
+3. **Öneri worker'ı + geri bildirim** (§9) — `stream:chef-geri-bildirim`, Redis aday listesi.
+4. **Uzun vadeli hafıza + Defter** (§11).
+5. **Eylem taslakları + interrupt/resume** (mobil ile birlikte).
+6. **Ses akışı, bağlam, fotoğraf, akşam planı.**
+
+## 14. Ekran kapsamı (2026-10-09)
+
+Prototip 49 sahne; Figma iki pano. 2. panoda ilk kez çizilenler:
+- **İşletme Chef'i** (işletme alt menüsündeki Chef sekmesi): haftalık özet, puan düşüş analizi
+  (trend + BERT etiketleri), kampanya taslağı (onaylı yayın), rakip tablosu, menü performansı.
+  Yeni araç ihtiyacı: `get_rating_trend`, `get_review_samples` (salt okuma, işletmenin kendi
+  verisi; JWT'deki işletme kimliğiyle sınırlı).
+- İzinler/kimlik: konum yok, mikrofon izni, ses anlaşılmadı, misafir.
+- Eylem hataları: saat doldu (yeniden taslak), iptal/değiştir (tehlikeli eylem kesik kırmızı),
+  çekiliş sonucu (bildirimden), grup arkadaş yok / berabere, fotoğraf düşük güven.
+- Geçmiş ve hafıza: sohbet listesi + arama + kaydırıp sil, eski sohbete dönüş, tümünü sil
+  onayı, hafıza kapalı.
+- Sistem: uzun sürüyor, 429 otomatik yeniden deneme + önbellek, kapsam dışı soru, boş sonuç.
+- Yanıt tipleri / girişler: yemek karşılaştırma, ilçe seçimi, bildirimden açılış,
+  işletme sayfasından "Tadım'a sor", öneriyi paylaş.
+
+---
+
+## 15. KESİN KARARLAR (grilling, 2026-10-09) — kodlama bu bölüme göre yapılır
+
+Önceki bölümlerdeki öneriler bununla çelişirse **bu bölüm geçerlidir.**
+
+**Kapsam dalgaları**
+- **v1:** hız · oturum hafızası · kişisel öneri + "Bana göre değil" geri bildirimi · "Neden
+  bunlar?" açıklaması · sesli okuma iyileştirmesi (karaoke, cümle akışı; `/speak` zaten var) ·
+  durum ekranları (izin, uzun sürüyor, servis yoğun, kota doldu, kapsam dışı, boş).
+- **v2:** sohbetten onaylı eylemler (rezervasyon, grup, çekiliş) · kalıcı hafıza + Defter · fırsat aracı.
+- **v3:** işletme Chef'i (kimlik.py'ye rol + isletme_id) · fotoğrafla sor · akşam planı · bağlam · paylaş.
+
+**Hız (v1)**
+- Hedef (sunucu tarafı, gerçek OpenAI): ilk kelime p95 < 1,5 sn · araçlı tam yanıt p95 < 4 sn ·
+  sohbet başına maliyet başlangıca göre artmaz. 30 soruluk sabit setle önce/sonra.
+- Yapılacak: (a) response_generator kaldır · (b) konum/RAG sistem mesajından ayrılsın (önek
+  önbelleği) · (c) RAG koşullu + paralel · (d) araç sonucu önbelleği · (e) akış zaten var →
+  mobilde adım listesi + iskelet kart.
+- Ertelenen: niyet yönlendirici/araç alt kümesi (değerlendirme seti hazır olunca) · LLM'siz hızlı yol (v2).
+- Model: `gpt-4o-mini` kalır.
+- Temizlik: docker-compose'da chatbot `depends_on: postgres` kalıntısı kaldırılır.
+
+**Önbellek süreleri:** genel listeler 10 dk · yakınımdaki 2 dk (~150 m karesine yuvarlanmış
+konum) · kişisel 10 dk, kullanıcı puan/geri bildirim verince silinir · karşılaştırma ve tek
+işletme 5 dk. Kullanıcı kimliği yalnız kişisel araç anahtarında.
+
+**Oturum hafızası:** kendi basit depomuz (LangGraph Redis checkpointer Redis Stack ister).
+`chef:oturum:{kullanıcı}:{sohbet_id}` · redis-cache · 24 sa · son 12 mesaj + özet · `sohbet_id`
+sunucu üretir, `sonuc` olayında döner, mobil geri gönderir · özetleme yanıttan SONRA arka planda.
+
+**Kalıcı hafıza (v2) ve KVKK:** ilk tanışmada açık rıza; evet → kendiliğinden yazar, Defter'den
+silinir; hayır → yalnız oturum hafızası. Hassasiyet/alerji (özel nitelikli veri) yalnız
+kullanıcının elle girdiği alan; Tadım çıkarmaz.
+
+**Öneri motoru (v1):** menu servisindeki mevcut SQL genişletilir, worker yok. Skor bileşenleri:
+kategori uyumu, Bayes yıldız, F/P, BERT övgü−şikâyet, denenmemiş bonusu, varsa mesafe. Aynı
+kategoriden en çok 1 öneri. Yeni tablo `oneri_geri_bildirim` (menu servisi): "Bana göre değil"
+→ 30 gün önerilmez; "uzak"/"pahalı" → sıralama cezası. Ertelenen: aday worker'ı, işbirlikçi filtre.
+**Açıklama:** menu servisi skor bileşenlerini döner; LLM yalnız cümleye çevirir, yeni gerekçe
+uyduramaz (altın sette "uydurma yok" kontrolü).
+
+**Mobil sözleşme (v1, hepsi isteğe bağlı alan — eski sürüm bozulmaz):** `sonuc.sohbet_id` ·
+öneri öğelerinde `gerekce[]`, `skor` · `POST /chatbot/geri-bildirim` · hata kodları
+`kota_doldu`, `servis_yogun`, `kapsam_disi`. Mobil: adım listesi + iskelet, öneri kartında geri
+bildirim + "Neden?", karaoke, durum ekranları, Fraunces.
+
+**Kota:** 30 soru/saat kalır; son 3 soruda uyarı, dolunca kota ekranı + yenilenme zamanı.
+
+**Değerlendirme ve test (kodlamadan önce ilk iş):** 30 soruluk Türkçe altın set (beklenen araç,
+uydurma yok) · `scripts/chef_olcum.py` (ilk kelime, toplam süre, araçlar, token → `tests/olcum/`
+tarihli JSON) · düğüm süresi logu · pytest (graf, önbellek anahtarı, hafıza TTL, olay sırası).
+Eşik: araç isabeti başlangıcın altına düşmez, uydurma 0. Mevcut 73 chatbot testi yeşil kalır.
+
+**Tasarım:** yalnız Chef'te Fraunces (Tadım sözleri ve kart başlıkları) — profile istisna.
+
+**Doğrulanan olgular (keşif):** chatbot DB'ye bağlanmıyor, business/menu iç uçlarını internal
+token ile HTTP'den çağırıyor (sınır ihlali yok) · SSE olayları token/durum/sifirla/sonuc/hata/bitti
+· mobil birincil yolu stream, transcribe ve /speak kullanılıyor · JWT'de role ve isletme_id var
+ama chatbot kullanmıyor · puan verisi `menu_stars`, `price_performance`, `menu_items.category_ids`,
+`menu_comments.labels` · chatbot için 73 test var.
+
+**Sonraya kalan kararlar (v2/v3 başlarken):** eylem uçlarının mobil akışı, işletme Chef'inin
+veri yetkisi ayrıntısı, hava durumu servisi seçimi.
