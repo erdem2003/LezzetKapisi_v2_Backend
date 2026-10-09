@@ -62,6 +62,8 @@ async def test_rastgele_cagri_onbellege_girmez(monkeypatch):
 
     await onbellek.onbellekli("/x", {"sort": "random"}, cagir)
     await onbellek.onbellekli("/y", {"siralama": "rastgele"}, cagir)
+    # Öneri de girmez: "bana göre değil" bir sonraki soruda hemen yansımalı (§18).
+    await onbellek.onbellekli("/menu-api/internal/users/u1/recommendations", {"limit": 5}, cagir)
     assert yazilan == []
 
 
@@ -99,3 +101,4 @@ def test_yonlendirici_kumelerindeki_tum_adlar_gercek_arac():
 
     for ad, _, araclar in NIYETLER:
         assert araclar <= set(TOOLS_BY_NAME), f"{ad}: bilinmeyen araç {araclar - set(TOOLS_BY_NAME)}"
+

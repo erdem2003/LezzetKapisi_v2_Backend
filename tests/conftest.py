@@ -130,7 +130,7 @@ SERVICES = {
     ),
     "menu": (
         "menu_test_db",
-        ["menu_comment_votes", "menu_comment_reports", "price_history",
+        ["menu_comment_votes", "menu_comment_reports", "price_history", "oneri_geri_bildirim",
          "menu_comments", "menu_stars", "price_performance", "menu_stats", "menu_items"],
     ),
     "message": (

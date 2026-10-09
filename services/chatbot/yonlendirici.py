@@ -17,7 +17,7 @@ TEMEL = {"get_business_id_by_name", "search_businesses_by_name", "search_foods_b
          "get_category_id_by_name"}
 
 NIYETLER: list[tuple[str, re.Pattern, set]] = [
-    ("kisisel", re.compile(r"bana (özel|göre|uygun)|benim|damak|zevk|dene(di|me)|seveceğ|profil|tarzım|alışkanlı"),
+    ("kisisel", re.compile(r"bana (özel|göre|uygun)|benim|damak|zevk|dene(di|me)|seveceğ|profil|tarzım|alışkanlı|neden (bunlar|bunu|onu)|önerdi"),
      {"get_my_taste_profile", "get_my_tried_foods", "recommend_for_me", "get_best_price_performance_foods"}),
     ("rastgele", re.compile(r"rastgele|kararsız|şaşırt|sürpriz|fark etmez"),
      {"get_random_foods", "get_random_businesses"}),

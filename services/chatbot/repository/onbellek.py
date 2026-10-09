@@ -9,9 +9,12 @@ SÜRELER (karar):
   * genel listeler (en yüksek puanlı, kategori, ilçe, arama)  → 10 dk
   * yakınımdaki                                                → 2 dk (konum ~110 m'ye yuvarlanır)
   * karşılaştırma / id ile işletme-yemek                       → 5 dk
-  * kişisel (profil, denediklerim, öneri)                      → 60 sn
+  * kişisel (profil, denediklerim)                             → 60 sn
     Karar "10 dk + kullanıcı puan verince sil" idi; chatbot puan olayını dinlemediği için
-    silme yapılamıyor. Bayat kişisel öneri göstermemek için süre kısa tutuldu.
+    silme yapılamıyor. Bayat kişisel veri göstermemek için süre kısa tutuldu.
+  * öneri (/recommendations)                                   → ÖNBELLEĞE GİRMEZ
+    "Bana göre değil" denen yemek bir sonraki soruda gelmemeli (§18); geri bildirim menu
+    servisine yazıldığı için chatbot'un silebileceği bir anahtar yok.
 
 Önbellek best-effort: Redis yoksa ya da hata verirse doğrudan iç uca gidilir
 (shared/cache.get_json hata yutar, miss gibi davranır).
@@ -50,7 +53,7 @@ def rastgele_mi(params: dict) -> bool:
 
 async def onbellekli(yol: str, params: dict, cagir):
     """`cagir()` iç uca gider; sonuç süresine göre önbelleğe yazılır."""
-    if not settings.arac_onbellek or rastgele_mi(params):
+    if not settings.arac_onbellek or rastgele_mi(params) or yol.endswith("/recommendations"):
         return await cagir()
     k = anahtar(yol, params)
     hazir = await cache.get_json(k)

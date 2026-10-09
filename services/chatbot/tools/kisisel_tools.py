@@ -75,6 +75,10 @@ async def recommend_for_me(limit: int = 5) -> dict:
     Kullanici "bana ne onerirsin", "ne yesem", "benim icin bir seyler bul",
     "sevecegim bir yemek soyle" dediginde cagir.
 
+    Her onerinin `gerekce` listesi var (kategori uyumu, yildiz, F/P, yorum).
+    Kullanici "neden bunlar / neden bunu onerdin" derse SADECE bu maddeleri
+    kendi cumlenle anlat; gerekce UYDURMA.
+
     Not: kullanici hic puan vermemisse oneri uretilemez (soguk baslangic) — bu
     durumda bos doner ve modele sebebi soylenir."""
     uid = kimlik.kim()

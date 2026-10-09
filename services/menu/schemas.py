@@ -7,9 +7,10 @@ modellerde YOK — onlar menu_stats tablosunda; menu_items yalnızca SABİT veri
 """
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # #11 — Gecerli diyet etiketleri. Repository'deki GECERLI_DIYET_ETIKETLERI ve DB'deki
@@ -308,6 +309,26 @@ class InternalTriedFoodOut(BaseModel):
     verdigi_puan: float
 
 
+class OneriOut(MenuItemOut):
+    """#37 "Senin için" önerisi — menü öğesi + Chef v2 skor ve gerekçe (isteğe bağlı alanlar;
+    eski istemci yok sayar). Gerekçe skor bileşenlerinden üretilir, LLM uydurmaz."""
+    skor: float | None = None
+    gerekce: list[str] = []
+
+
+class OneriGeriBildirimIn(BaseModel):
+    """Chef v2 — "Daha çok böyle" (begen) / "Bana göre değil" (begenme + neden)."""
+    menu_id: UUID
+    tur: Literal["begen", "begenme"]
+    neden: Literal["uzak", "pahali", "mutfak", "gittim"] | None = None
+
+    @model_validator(mode="after")
+    def _neden_yalniz_begenmede(self):
+        if self.tur == "begen" and self.neden is not None:
+            raise ValueError("'Daha çok böyle' için neden verilmez.")
+        return self
+
+
 class InternalRecommendationOut(BaseModel):
     """İÇ UÇ — GET /menu-api/internal/users/{id}/recommendations listesindeki tek öğe.
     #37'nin ("Senin için") sunucu tarafındaki repository fonksiyonu (recommend_for_user)
@@ -318,3 +339,6 @@ class InternalRecommendationOut(BaseModel):
     food_price: float
     average_star: float = 0
     count_star: int = 0
+    # Chef v2 — öneri skoru ve gerekçe maddeleri (Chef "Neden bunlar?" bunları cümleye çevirir).
+    skor: float | None = None
+    gerekce: list[str] = []

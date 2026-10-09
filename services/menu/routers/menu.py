@@ -41,6 +41,8 @@ from services.menu.schemas import (
     FoodCategoryOut,
     InternalFoodOut,
     InternalRecommendationOut,
+    OneriGeriBildirimIn,
+    OneriOut,
     InternalTasteProfileOut,
     InternalTriedFoodOut,
     MenuItemCreate,
@@ -752,7 +754,51 @@ async def match_menu_lines(
     return sonuc
 
 
-@router.get("/menu/for-you", response_model=list[MenuItemOut])
+# Kategori kodları (food_categories.food_name, YOLO sınıfı) → kullanıcıya görünen ad.
+KATEGORI_ADI = {
+    "patates_kizartmasi": "Patates kızartması", "bulgur_pilavi": "Bulgur pilavı", "balik": "Balık",
+    "gozleme": "Gözleme", "hamburger": "Hamburger", "iskender": "İskender", "karniyarik": "Karnıyarık",
+    "kisir": "Kısır", "kofte": "Köfte", "kumpir": "Kumpir", "kunefe": "Künefe",
+    "kuru_fasulye": "Kuru fasulye", "lahmacun": "Lahmacun", "manti": "Mantı", "menemen": "Menemen",
+    "mihlama": "Mıhlama", "pide": "Pide", "pirinc_pilav": "Pirinç pilavı", "pizza": "Pizza",
+    "sekerpare": "Şekerpare", "tulumba_tatlisi": "Tulumba tatlısı", "yaprak_sarma": "Yaprak sarma",
+}
+
+
+def _kategori_adi(kod: str | None) -> str | None:
+    if not kod:
+        return None
+    return KATEGORI_ADI.get(kod) or kod.replace("_", " ").capitalize()
+
+
+def _sayi(x: float) -> str:
+    return f"{x:.1f}".replace(".", ",")
+
+
+def oneri_gerekcesi(r) -> list[str]:
+    """Skor bileşenlerinden kısa Türkçe gerekçe maddeleri (deterministik; LLM yazmaz)."""
+    g = []
+    ad = _kategori_adi(r["kategori_adi"])
+    if ad:
+        g.append(f"Sevdiğin kategoriden: {ad} (uyum %{round(min(1.0, r['kategori_uyumu']) * 100)})")
+    g.append("Bu yemeği henüz denemedin")
+    if r["o_oy"]:
+        g.append(f"{_sayi(r['o_yildiz'])} yıldız, {r['o_oy']} oy")
+    if r["o_fp_oy"]:
+        g.append(f"Fiyat/performans {_sayi(r['o_fp'])}")
+    if r["yorum_iyi"]:
+        g.append(f"{r['yorum_iyi']} olumlu yorum" + (f", {r['yorum_kotu']} şikâyet" if r["yorum_kotu"] else ""))
+    if r["yeni_isletme"]:
+        g.append("Bu işletmeyi henüz denemedin")
+    return g
+
+
+def _oneriler_json(rows) -> list[dict]:
+    """Öneri satırları → menü öğesi + skor + gerekçe (skor kolonları _to_json'da düşer)."""
+    return [{**_to_json(r), "skor": round(float(r["skor"]), 3), "gerekce": oneri_gerekcesi(r)} for r in rows]
+
+
+@router.get("/menu/for-you", response_model=list[OneriOut])
 async def recommendations(
     city: str | None = Query(default=None, max_length=2),
     limit: int = Query(10, ge=1, le=30),
@@ -780,7 +826,21 @@ async def recommendations(
             return []
 
     rows = await menu_repo.recommend_for_user(pool, UUID(user.user_id), limit, bids)
-    return await _attach_stats(pool, [_to_json(r) for r in rows])
+    return await _attach_stats(pool, _oneriler_json(rows))
+
+
+@router.post("/menu/for-you/feedback", status_code=204)
+async def oneri_geri_bildirim(body: OneriGeriBildirimIn, user: CurrentUser = Depends(get_current_user)):
+    """Chef v2 — öneriye geri bildirim ("Daha çok böyle" / "Bana göre değil" + neden).
+
+    Hem Chef'teki öneri kartı hem "Senin için" rafı bu ucu kullanır. Kullanıcı × yemek tek
+    kayıt, son karar geçerli (idempotent). Etkisi bir sonraki öneri isteğinde görülür:
+    recommend_for_user sıralamayı istek anında bu tabloya göre yapar (cache yok)."""
+    ok = await menu_repo.oneri_geri_bildirim_yaz(
+        get_pool(), UUID(user.user_id), body.menu_id, body.tur, body.neden,
+    )
+    if not ok:
+        raise HTTPException(status_code=404, detail="Bu yemek bulunamadı ya da artık menüde değil.")
 
 
 @router.get("/menu/by-diet", response_model=list[MenuItemOut])
@@ -1280,4 +1340,4 @@ async def internal_user_recommendations(user_id: UUID, limit: int = Query(5, ge=
     yemekler. Chatbot için AYRI bir sorgu üretilmedi — tek doğruluk kaynağı burası."""
     pool = get_pool()
     rows = await menu_repo.recommend_for_user(pool, user_id, limit, None)
-    return await _attach_stats(pool, [_to_json(r) for r in rows])
+    return await _attach_stats(pool, _oneriler_json(rows))

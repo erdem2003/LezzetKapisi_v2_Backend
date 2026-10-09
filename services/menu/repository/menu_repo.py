@@ -458,62 +458,136 @@ async def user_activity(db: DB, user_id: UUID) -> dict:
 async def recommend_for_user(
     db: DB, user_id: UUID, limit: int, business_ids: list[UUID] | None = None,
 ) -> list[asyncpg.Record]:
-    """#37 — Kullaniciya yemek onerisi (ICERIK TABANLI).
+    """#37 — Kullaniciya yemek onerisi (ICERIK TABANLI, skor bilesenli) — Chef v2 v1.
 
-    MANTIK: kullanicinin YUKSEK puan verdigi kategorileri bul → ayni kategorilerde
-    YUKSEK puanli ama HENUZ DENEMEDIGI yemekleri getir.
+    MANTIK: kullanicinin YUKSEK puan verdigi (>= 4) kategorilerde, HENUZ DENEMEDIGI
+    yemekler; her aday asagidaki agirliklarla puanlanir (hafiza/chef-v2.md §15, §18):
+
+        skor = 0.40 kategori_uyumu   (begenilen kategori agirligi / en buyuk agirlik,
+                                      "daha cok boyle" +, "bu mutfak degil" -)
+             + 0.30 bayes_yildiz/5   ((ort*oy + 5*3.5)/(oy+5): 2 oylu 5,0 one firlamasin)
+             + 0.15 fp/10            (F/P oyu yoksa notr 0.5)
+             + 0.15 yorum_orani      ((iyi+1)/(iyi+kotu+2), menu_statistic=[kotu,iyi,belirsiz])
+             + 0.05 yeni_isletme     (kullanicinin hic puanlamadigi isletme)
+             - cezalar               ("uzak" denen isletme 0.25, "pahali" esiginin ustu 0.25)
+
+    Geri bildirim (oneri_geri_bildirim): "bana gore degil" denen yemek 30 gun, "gittim"
+    denen KALICI olarak onerilmez. CESITLILIK: ayni kategoriden en fazla 1 oneri.
+    Bilesenler satirla doner; gerekce metni router'da (oneri_gerekcesi) uretilir —
+    LLM gerekce UYDURMAZ, bu sayilari cumleye cevirir.
 
     NEDEN ISBIRLIKCI FILTRELEME (matris carpanlara ayirma, "sana benzeyen
     kullanicilar sunu begendi") YAPILMADI — bilincli, ve juriye anlatilacak gerekce:
       1. SOGUK BASLANGIC: yeni kullanicinin komsusu yok, yeni yemegin oyu yok.
          Bitirme projesinde gercek kullanici kitlesi olmadigi icin model OGRENECEK
          VERI BULAMAZ — calistigi bile gosterilemez.
-      2. Bu SQL bugun calisiyor ve ACIKLANABILIR: "Kebap'a 5 verdin, iste bu
-         Kebap'lar." Kullanici oneriyi ANLIYOR; matris carpanlarinin ciktisi
-         aciklanamaz ("neden bu?" sorusunun cevabi yok).
+      2. Bu SQL bugun calisiyor ve ACIKLANABILIR: her onerinin skor bilesenleri var.
       3. Maliyet/fayda: model egitimi + servis + yeniden egitim dongusu, bu asamada
-         acikanabilirlikten daha az sey kazandirirdi.
-
-    ESIK (>= 4): kullanicinin BEGENDIGI kategoriler. Tum oylari saysaydik, 1 puan
-    verdigi kategoriden de oneri gelirdi — "sevmedigin seyden daha fazla" en kotu
-    oneri turudur.
-
-    HENUZ DENEMEDIGI: zaten oy verdigi/yorumladigi yemek onerilmez. Bilinen bir seyi
-    onermek oneri degil tekrardir."""
+         aciklanabilirlikten daha az sey kazandirirdi."""
     return await db.fetch(
         f"""
         WITH begenilen AS (
-            -- Kullanicinin 4+ verdigi yemeklerin kategorileri, ne siklikta begendigi
-            SELECT kid AS kategori, count(*) AS agirlik
+            SELECT kid AS kategori, count(*)::float AS agirlik
               FROM menu_stars s
               JOIN menu_items m USING (menu_id)
               CROSS JOIN LATERAL unnest(m.category_ids) AS kid
              WHERE s.sender_id = $1 AND s.star_value >= 4
              GROUP BY kid
         ),
+        gb AS (   -- son 30 gunun geri bildirimi + kalici "gittim"
+            SELECT g.menu_id, g.tur, g.neden, m.business_id, m.food_price, m.category_ids
+              FROM oneri_geri_bildirim g JOIN menu_items m USING (menu_id)
+             WHERE g.user_id = $1
+               AND (g.created_at > now() - interval '30 days' OR g.neden = 'gittim')
+        ),
+        kat_ek AS (
+            SELECT kid AS ek_kategori, sum(CASE WHEN tur = 'begen' THEN 1.0
+                                 WHEN neden = 'mutfak' THEN -1.5 ELSE 0 END) AS ek
+              FROM gb CROSS JOIN LATERAL unnest(gb.category_ids) AS kid
+             GROUP BY kid
+        ),
         denenen AS (
             SELECT menu_id FROM menu_stars    WHERE sender_id = $1
-            UNION
-            SELECT menu_id FROM menu_comments WHERE sender_id = $1
+            UNION SELECT menu_id FROM menu_comments WHERE sender_id = $1
+            UNION SELECT menu_id FROM gb WHERE tur = 'begenme'
+        ),
+        denenen_isletme AS (
+            SELECT DISTINCT m.business_id
+              FROM menu_stars s JOIN menu_items m USING (menu_id)
+             WHERE s.sender_id = $1
+        ),
+        maks AS (SELECT greatest(max(agirlik), 1) AS m FROM begenilen),
+        aday AS (   -- her yemek icin EN UYUMLU kategorisi (DISTINCT ON)
+            SELECT DISTINCT ON (m.menu_id)
+                   m.menu_id, kid AS kategori, c.food_name AS kategori_adi,
+                   least(1.0, greatest(0.0, b.agirlik / maks.m + coalesce(ke.ek, 0) * 0.2)) AS kategori_uyumu
+              FROM menu_items m
+              JOIN menu_stats st USING (menu_id)
+              CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+              JOIN begenilen b ON b.kategori = kid
+              JOIN food_categories c ON c.food_id = kid
+              LEFT JOIN kat_ek ke ON ke.ek_kategori = kid
+              CROSS JOIN maks
+             WHERE m.active
+               AND m.menu_id NOT IN (SELECT menu_id FROM denenen)
+               AND st.count_star > 0
+               AND ($3::uuid[] IS NULL OR m.business_id = ANY($3::uuid[]))
+             ORDER BY m.menu_id, kategori_uyumu DESC
+        ),
+        puanli AS (
+            SELECT a.*,
+                   (st.average_star * st.count_star + 5 * 3.5) / (st.count_star + 5) AS bayes_yildiz,
+                   st.menu_statistic[2] AS yorum_iyi, st.menu_statistic[1] AS yorum_kotu,
+                   (m.business_id NOT IN (SELECT business_id FROM denenen_isletme)) AS yeni_isletme,
+                     0.40 * a.kategori_uyumu
+                   + 0.30 * ((st.average_star * st.count_star + 5 * 3.5) / (st.count_star + 5)) / 5
+                   + 0.15 * (CASE WHEN st.count_price_performance > 0
+                                  THEN st.average_price_performance / 10 ELSE 0.5 END)
+                   + 0.15 * ((st.menu_statistic[2] + 1)::float
+                             / (st.menu_statistic[2] + st.menu_statistic[1] + 2))
+                   + 0.05 * (CASE WHEN m.business_id NOT IN (SELECT business_id FROM denenen_isletme)
+                                  THEN 1 ELSE 0 END)
+                   - (CASE WHEN m.business_id IN (SELECT business_id FROM gb WHERE neden = 'uzak')
+                           THEN 0.25 ELSE 0 END)
+                   - (CASE WHEN m.food_price >= 0.95 * (SELECT min(food_price) FROM gb WHERE neden = 'pahali')
+                           THEN 0.25 ELSE 0 END) AS skor
+              FROM aday a
+              JOIN menu_items m USING (menu_id)
+              JOIN menu_stats st USING (menu_id)
+        ),
+        cesitli AS (   -- ayni kategoriden en fazla 1 oneri
+            SELECT p.*, row_number() OVER (PARTITION BY p.kategori ORDER BY p.skor DESC) AS sira
+              FROM puanli p
         )
-        SELECT {_M_COLS}
-          FROM menu_items m
-          JOIN menu_stats st USING (menu_id)
-          CROSS JOIN LATERAL unnest(m.category_ids) AS kid
-          JOIN begenilen b ON b.kategori = kid
-         WHERE m.active
-           AND m.menu_id NOT IN (SELECT menu_id FROM denenen)
-           AND st.count_star > 0
-           AND ($3::uuid[] IS NULL OR m.business_id = ANY($3::uuid[]))
-         GROUP BY {_M_COLS}
-         -- Siralama: kategori agirligi x yemegin ortalamasi. Yalniz ortalamaya
-         -- gore siralasaydik oneri KISISEL olmaktan cikip "en yuksek puanlilar"
-         -- listesine donerdi.
-         ORDER BY max(b.agirlik) * max(st.average_star) DESC, max(st.count_star) DESC
+        SELECT {_M_COLS}, c.skor, c.kategori_adi, c.kategori_uyumu, c.bayes_yildiz,
+               c.yorum_iyi, c.yorum_kotu, c.yeni_isletme,
+               st.average_star AS o_yildiz, st.count_star AS o_oy,
+               st.average_price_performance AS o_fp, st.count_price_performance AS o_fp_oy
+          FROM cesitli c JOIN menu_items m USING (menu_id) JOIN menu_stats st USING (menu_id)
+         WHERE c.sira = 1
+         ORDER BY c.skor DESC
          LIMIT $2
         """,
         user_id, limit, business_ids,
     )
+
+
+async def oneri_geri_bildirim_yaz(
+    db: DB, user_id: UUID, menu_id: UUID, tur: str, neden: str | None,
+) -> bool:
+    """Chef v2 — "Daha cok boyle / Bana gore degil" geri bildirimi (kullanici x yemek tek
+    satir, SON karar gecerli → idempotent upsert). Aktif bir yemek degilse False (404)."""
+    row = await db.fetchrow(
+        """
+        INSERT INTO oneri_geri_bildirim (user_id, menu_id, tur, neden)
+        SELECT $1, menu_id, $3, $4 FROM menu_items WHERE menu_id = $2 AND active
+        ON CONFLICT (user_id, menu_id)
+        DO UPDATE SET tur = EXCLUDED.tur, neden = EXCLUDED.neden, created_at = now()
+        RETURNING menu_id
+        """,
+        user_id, menu_id, tur, neden,
+    )
+    return row is not None
 
 
 async def match_names(db: DB, business_id: UUID, adaylar: list[str]) -> list[asyncpg.Record]:
@@ -986,6 +1060,7 @@ async def delete_menu_data(pool: asyncpg.Pool, sub_id: UUID, anonim_id: UUID) ->
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("DELETE FROM menu_stars WHERE sender_id = $1", sub_id)
+            await conn.execute("DELETE FROM oneri_geri_bildirim WHERE user_id = $1", sub_id)   # KVKK
             await conn.execute("DELETE FROM price_performance WHERE sender_id = $1", sub_id)
             await conn.execute("DELETE FROM menu_comment_votes WHERE voter_id = $1", sub_id)
             await conn.execute("DELETE FROM menu_comment_reports WHERE reporter_id = $1", sub_id)

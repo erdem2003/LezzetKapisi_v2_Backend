@@ -262,7 +262,7 @@ kategoriden en çok 1 öneri. Yeni tablo `oneri_geri_bildirim` (menu servisi): "
 uyduramaz (altın sette "uydurma yok" kontrolü).
 
 **Mobil sözleşme (v1, hepsi isteğe bağlı alan — eski sürüm bozulmaz):** `sonuc.sohbet_id` ·
-öneri öğelerinde `gerekce[]`, `skor` · `POST /chatbot/geri-bildirim` · hata kodları
+öneri öğelerinde `gerekce[]`, `skor` · ~~`POST /chatbot/geri-bildirim`~~ → **`POST /menu-api/menu/for-you/feedback`** (§18) · hata kodları
 `kota_doldu`, `servis_yogun`, `kapsam_disi`. Mobil: adım listesi + iskelet, öneri kartında geri
 bildirim + "Neden?", karaoke, durum ekranları, Fraunces.
 
@@ -396,3 +396,38 @@ araması; uydurma ad → boş). Talimatta "işletme adı geçen sorularda get_bu
 LLM tur süresi iki koşuda aynı (1,70 / 1,67 sn) → kazanç gerçek, OpenAI dalgalanması değil.
 I02 (yorum etiketleri) hâlâ önce kimlik arıyor; sonuç doğru, bir tur fazla. p95 hedefe çok yakın
 (0,04 sn pay): OpenAI'nin yavaş bir saatinde aşılabilir.
+
+## 18. Öneri motoru v1 (2026-10-09) — kodlandı
+
+**Karar değişikliği:** geri bildirim ucu Chef'te değil **menu servisinde**:
+`POST /menu-api/menu/for-you/feedback` (kullanıcı JWT'si, 204). Neden: tablo menu_db'de ve öneri
+sorgusuyla birlikte okunuyor; Chef'e koysaydık ya menu_db'ye yazan bir chatbot ya da fazladan bir
+iç uç gerekirdi. Chef'teki öneri kartı da "Senin için" rafı da aynı ucu çağırır.
+
+- **Tablo** `oneri_geri_bildirim` (menu_db, `20261009120000`): kullanıcı × yemek tek satır, son
+  karar geçerli (upsert). `begen` | `begenme` + neden `uzak`/`pahali`/`mutfak`/`gittim`.
+  Hesap silmede (KVKK) satırlar silinir.
+- **Skor** (`menu_repo.recommend_for_user`, istek anında, worker/önbellek yok):
+  `0,40 kategori uyumu + 0,30 Bayes yıldız/5 + 0,15 F/P/10 + 0,15 (iyi+1)/(iyi+kötü+2) +
+  0,05 yeni işletme − 0,25 "uzak" işletme − 0,25 "pahalı" eşiği üstü`.
+  "Daha çok böyle" kategoriye +, "bu mutfak değil" −. "Bana göre değil" 30 gün, "gittim" kalıcı
+  dışlar. Aynı kategoriden en çok 1 öneri. Mesafe bileşeni yok (konum business_db'de).
+- **Gerekçe** (`routers/menu.py:oneri_gerekcesi`): skor bileşenlerinden deterministik maddeler
+  ("Sevdiğin kategoriden: İskender (uyum %80)", "4,6 yıldız, 38 oy", "Fiyat/performans 8,4",
+  "12 olumlu yorum", "Bu işletmeyi henüz denemedin"). `/menu/for-you` ve iç uç `skor` +
+  `gerekce[]` döner (isteğe bağlı alanlar; eski mobil bozulmaz).
+- **Chef:** `/recommendations` araç önbelleğine girmez (geri bildirim hemen yansısın);
+  `recommend_for_me` açıklaması ve talimat: "neden bunlar" sorusunda yalnız `gerekce` maddeleri.
+  Yönlendiricide `kisisel` niyetine "neden bunlar/bunu", "önerdi" eklendi.
+- **Not:** `menu_statistic` sırası koda göre **[kötü, iyi, belirsiz]**;
+  `20260728120700_create_menu_stats.sql` yorumundaki "[olumlu, fiyat_problemi, belirsiz]" eski.
+- **Testler:** `tests/test_oneri_motoru.py` (11) + önbellek istisnası (`test_chef_hiz.py`).
+- **Ertelenen:** aday worker'ı, işbirlikçi filtre, mesafe bileşeni, mobil kart düğmeleri (ayrı repo).
+
+
+**Ölçüm** (`tests/olcum/20261009-1152-oneri.json`): isabet %100 (34/34), P03/P04
+`recommend_for_me` ile gerekçe maddelerinden cevap verdi. Araçlı p50 4,4 sn ama **p95 10,6 sn
+(hedef 7 aşıldı)**. Sebep öneri kodu değil: 8 soruda model "en fazla 2 cümle, madde yok"
+kuralını çiğneyip uzun liste yazdı (G03 435 çıkış token, önceki koşuda 121); aynı sorun önceki
+koşularda 5–6 soruda vardı. Ayrıca OpenAI bu saatte yavaştı (rag_check p50 233 → 328 ms).
+Sıradaki iş: çıkış uzunluğu sınırı (max_tokens / kural pekiştirme) ve tekrar ölçüm.
