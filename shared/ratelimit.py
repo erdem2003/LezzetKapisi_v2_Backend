@@ -76,6 +76,33 @@ async def hit(scope: str, sub: str, limit: int, window_s: int) -> "tuple[bool, i
     return sayac <= limit, max(limit - sayac, 0)
 
 
+async def kota_durumu(scope: str, sub: str, limit: int, window_s: int) -> "dict | None":
+    """Sayacı ARTIRMADAN kalan hak ve pencerenin bitmesine kalan süre (Chef kota uyarısı).
+    Redis yoksa None (fail-open: kota bilgisi yok, uyarı gösterilmez)."""
+    client = cache.get_cache()
+    if client is None:
+        return None
+    try:
+        key = _key(scope, sub)
+        sayac = int(await client.get(key) or 0)
+        ttl = await client.ttl(key)
+    except Exception as e:
+        log.warning("kota durumu okunamadi: %s", e)
+        return None
+    return {"limit": limit, "kalan": max(limit - sayac, 0),
+            "yenilenme_s": ttl if ttl and ttl > 0 else window_s}
+
+
+async def _kalan_sure(scope: str, sub: str, window_s: int) -> int:
+    """429'daki Retry-After: pencerenin GERÇEK kalan süresi (önceden hep tam pencere yazılıyordu)."""
+    client = cache.get_cache()
+    try:
+        ttl = await client.ttl(_key(scope, sub)) if client is not None else -1
+    except Exception:
+        ttl = -1
+    return ttl if ttl and ttl > 0 else window_s
+
+
 def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
     """Bir uca hesap bazlı hız sınırı takan FastAPI dependency üretir.
 
@@ -108,7 +135,9 @@ def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
                 if bonus_kalan is not None:
                     response.headers["X-Odul-Bonus"] = str(bonus_kalan)
                     return user
-            basliklar = {"Retry-After": str(window_s)}
+            # X-Hata-Kodu: mobil kota ekranını gateway'in 429'undan ayırt etsin (Chef v2 §19).
+            basliklar = {"Retry-After": str(await _kalan_sure(scope, user.user_id, window_s)),
+                         "X-Hata-Kodu": "kota_doldu"}
             if odullu:
                 basliklar["X-Odul-Mumkun"] = "1"
             raise HTTPException(

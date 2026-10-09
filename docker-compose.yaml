@@ -302,10 +302,10 @@ services:
       CHROMA_DIR: /app/chroma
     volumes:
       - ./services/chatbot/chroma:/app/chroma
+    # Chef hiçbir veritabanına bağlanmaz (F4): business/menu iç uçlarını HTTP ile çağırır.
+    # postgres/migrate bağımlılığı o yüzden kaldırıldı (hafiza/chef-v2.md §15 temizlik).
     depends_on:
-      postgres: {condition: service_healthy}
       redis-cache: {condition: service_healthy}
-      migrate: {condition: service_completed_successfully}
 
   # === Worker'lar ===========================================================
   # HTTP sunmazlar; kuyruktan iş çekerler. Her biri YALNIZCA kendi stream'ini okur.

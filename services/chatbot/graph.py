@@ -190,6 +190,10 @@ TAKİP SORULARI: "bunların", "ikincisi", "oradaki", "o işletmenin" gibi öncek
 varsa geçmişteki "İşletme kimlikleri" notundaki id'leri business_ids olarak ver; aracı aynı
 işletmelerle SINIRLA, başka işletmelere kayma. Bu kimlikleri kullanıcıya yazma.
 
+KAPSAM: soru yemek, işletme, menü, puanlama ya da Lezzet Kapısı uygulamasıyla ilgili DEĞİLSE
+(hava durumu, ödev, siyaset, kod yazma…) araç çağırma; cevabının EN BAŞINA [KAPSAM_DISI] yaz,
+ardından tek kısa cümleyle nazikçe yemeğe dön. Selamlaşma ve teşekkür kapsam içidir.
+
 ÖNERİ GEREKÇESİ: "neden bunlar / neden bunu önerdin" sorusunda recommend_for_me sonucundaki
 `gerekce` maddelerini kendi cümlenle anlat; listede olmayan gerekçe UYDURMA.
 
@@ -385,9 +389,27 @@ async def call_tool_node(state: AgentState) -> dict:
     }
 
 
+# Kapsam dışı işareti: model cevabın başına yazar, istemciye hiç gitmez (akışta da süzülür).
+KAPSAM_ISARETI = "[KAPSAM_DISI]"
+# Boş sonuç ekranı yalnız liste dönen araçlarda anlamlı (profil gibi tekil cevaplar hariç).
+_LISTE_TIPLERI = {"category_list", "food_list", "business_list", "city_list"}
+
+
+def _isareti_ayikla(metin: str) -> "tuple[str, bool]":
+    m = (metin or "").lstrip()
+    if m.startswith(KAPSAM_ISARETI):
+        return m[len(KAPSAM_ISARETI):].lstrip(), True
+    return metin, False
+
+
 def _son_cevap(durum: dict) -> FinalResponse:
     """Graph çıktısından son cevap. Metin yoksa (ör. tool turu sınırı doldu) yedek cümle."""
     cevap = dict(durum.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."})
+    cevap["text"], kapsam_disi = _isareti_ayikla(cevap.get("text") or "")
+    if kapsam_disi:
+        cevap["durum"] = "kapsam_disi"
+    elif durum.get("used_tools") and cevap.get("type") in _LISTE_TIPLERI and not cevap.get("data"):
+        cevap["durum"] = "bos"
     if not (cevap.get("text") or "").strip():
         cevap["text"] = ("Bulduklarım aşağıda." if cevap.get("data")
                          else "Bu konuda elimde bilgi yok.")
@@ -470,6 +492,9 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
     }
     son_durum: dict = {}
     metin_dugumu: "str | None" = None   # en son hangi düğümün metni aktı
+    # Kapsam işareti süzgeci: metnin başı işaretin öneki olduğu sürece tutulur, sonra
+    # işaret atılıp gerisi akar. Her yeni metin akışında (sifirla sonrası) baştan başlar.
+    tampon, isaret_cozuldu = "", False
     veri_var = False                    # tool kart verisi döndürdü → "yaziyor" bir kez gönderilir
 
     # Ölçüm (settings.olcum): düğüm başına toplam süre ve LLM çağrılarının token sayısı.
@@ -505,7 +530,16 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
                 # Başka bir düğümün metni akmışsa önce onu sildir (iki metin yapışmasın).
                 if metin_dugumu is not None and metin_dugumu != dugum:
                     yield "sifirla", {}
+                    tampon, isaret_cozuldu = "", False
                 metin_dugumu = dugum
+                if not isaret_cozuldu:
+                    tampon += parca
+                    if KAPSAM_ISARETI.startswith(tampon.lstrip()):
+                        continue                      # işaretin başı olabilir: bekle
+                    parca, _ = _isareti_ayikla(tampon)
+                    tampon, isaret_cozuldu = "", True
+                    if not parca:
+                        continue
                 yield "token", {"t": parca}
 
         elif tur == "on_tool_start":
@@ -515,6 +549,7 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
             if metin_dugumu is not None:
                 metin_dugumu = None
                 yield "sifirla", {}
+            tampon, isaret_cozuldu = "", False
 
         elif tur == "on_chain_end" and olay.get("name") == "tools" and dugum == "tools":
             cikti = olay["data"].get("output")

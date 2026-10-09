@@ -446,3 +446,27 @@ aracından sonra durdurdu; "önce gereken aracı çağır" eklenince düzeldi.
 | Ortalama çıkış token | 171 | 76 | — |
 | 150+ token yanıt | 8 soru | 1 (R02, RAG açıklaması) | — |
 | İsabet | %100 | %100 | ≥ %90 ✅ |
+
+## 19. Durum ekranları, kota ve sesli okuma — backend (2026-10-09)
+
+Hepsi **isteğe bağlı alan**; eski mobil sürüm yok sayar.
+
+- **`PromptResponse.durum`** (`send_prompt` ve SSE `sonuc`): `kapsam_disi` | `bos` | null.
+  `type` enum'una eklenmedi (eski istemci bilinmeyen type'ta kart çizemezdi).
+  - `kapsam_disi`: talimattaki KAPSAM kuralı; model cevabın başına `[KAPSAM_DISI]` yazar,
+    `graph._son_cevap` işareti atar. Akışta `sor_akis` metnin başını işaretin öneki olduğu sürece
+    tutar, işaret istemciye hiç sızmaz (parçalı gelse de).
+  - `bos`: araç çalıştı, liste tipi sonuç boş.
+- **`PromptResponse.kota`**: `{limit, kalan, yenilenme_s}` (`shared/ratelimit.kota_durumu`, sayacı
+  artırmadan okur). Mobil: kalan ≤ 3 uyarı, 0 kota ekranı. 429'da `X-Hata-Kodu: kota_doldu` ve
+  `Retry-After` artık pencerenin **gerçek** kalan süresi (önce hep 3600 yazıyordu).
+- **Hata kodları** (`routers/chatbot._hata_siniflandir`): OpenAI RateLimit/Timeout/Connection/5xx →
+  `servis_yogun` (send_prompt: 503 + `X-Hata-Kodu` + `Retry-After: 20`; SSE `hata`: `kod`,
+  `tekrar_s`). Yapılandırma → `yapilandirma` (503), diğerleri → `genel` (502). Eski `detail`
+  metinleri korunur; yalnız `servis_yogun` yeni mesaj taşır.
+- **`/chatbot/speak`**: ses OpenAI'den **parça parça akar** (ilk ses daha erken), gövdeye `hiz`
+  (0,5–2,0; tasarımdaki 1,25×). Karaoke vurgusu mobilde cümle sınırından hesaplanır; yanıtlar
+  artık ≤ 2 cümle (§18.1) olduğu için cümle başına ayrı TTS çağrısı gerekmedi (kota da yenmez).
+- **Temizlik:** docker-compose'da chatbot'un `postgres`/`migrate` bağımlılığı kaldırıldı.
+- **Testler:** `tests/test_chef_durum.py` (11).
+- **Mobil:** durum ekranları 27–30, 41–44 bu alanlarla çizilir (mobil repo, ayrı iş).

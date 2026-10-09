@@ -41,6 +41,19 @@ class PromptResponse(BaseModel):
     used_tools: list[str] = []
     # Sonraki soruda geri gönderilecek sohbet kimliği (isteğe bağlı alan; eski istemci yok sayar).
     sohbet_id: Optional[str] = None
+    # Chef v2 durum ekranları (hafiza/chef-v2.md §19). `type` enum'una eklenmedi: eski istemci
+    # bilinmeyen bir type'ta kart çizemezdi; ayrı alan olunca yok sayar.
+    #   kapsam_disi → soru yemek/uygulama dışında; nazik ret + konuya dönüş ekranı
+    #   bos         → araç çalıştı ama sonuç yok; "neden boş + alternatif çipler" ekranı
+    durum: Optional[Literal["kapsam_disi", "bos"]] = None
+    # Saatlik soru kotası: son 3 soruda uyarı, dolunca kota ekranı (yenilenme_s ile).
+    kota: Optional["KotaOut"] = None
+
+
+class KotaOut(BaseModel):
+    limit: int
+    kalan: int
+    yenilenme_s: int
 
 
 class TranscribeResponse(BaseModel):
@@ -52,3 +65,8 @@ class SpeakRequest(BaseModel):
     bu uzunluğun altında üretiliyor, sınır burada da tutarlı olsun diye tekrarlandı
     (maliyet/kötüye kullanım sınırı — keyfi uzun bir metin okutma isteği değil)."""
     text: str = Field(min_length=1, max_length=2000)
+    # Okuma hızı (OpenAI TTS `speed`). Tasarımdaki 1,25× düğmesi; aralık dinlenebilir sınırda tutuldu.
+    hiz: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+PromptResponse.model_rebuild()

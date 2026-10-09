@@ -19,7 +19,7 @@ from fastapi.responses import StreamingResponse
 
 from shared.auth_dep import CurrentUser, get_current_user
 from shared.internal_auth import require_internal_token
-from shared.ratelimit import rate_limit
+from shared.ratelimit import kota_durumu, rate_limit
 
 from services.chatbot import graph as agent
 from services.chatbot import summary as ozetleyici
@@ -33,7 +33,8 @@ from services.chatbot import oturum
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
 # faturayı şişirmesini engeller.
-SOHBET_LIMITI = rate_limit("chatbot", limit=30, window_s=3600)      # 30 soru / saat
+SOHBET_KOTA, SOHBET_PENCERE = 30, 3600
+SOHBET_LIMITI = rate_limit("chatbot", limit=SOHBET_KOTA, window_s=SOHBET_PENCERE)   # 30 soru / saat
 SES_LIMITI = rate_limit("transcribe", limit=20, window_s=3600)      # 20 ses kaydı / saat
 TTS_LIMITI = rate_limit("tts", limit=30, window_s=3600)             # 30 sesli yanıt / saat
 
@@ -66,22 +67,52 @@ async def send_prompt(
 
     try:
         cevap = await agent.sor(body.prompt, konum, gecmis=gecmis)
-    except RuntimeError as e:
-        # OPENAI_API_KEY yok gibi yapılandırma hataları — 503, çünkü kullanıcının
-        # isteğinde bir sorun yok, servis eksik yapılandırılmış.
-        log.error("Chatbot yapilandirma hatasi: %s", e)
-        raise HTTPException(status_code=503, detail="Asistan şu an kullanılamıyor.") from e
     except Exception as e:
-        log.exception("Chatbot akisi basarisiz: sub=%s", user.user_id)
-        raise HTTPException(status_code=502, detail="Asistan yanıt üretemedi.") from e
+        kod, durum, mesaj = _hata_siniflandir(e)
+        if kod == "yapilandirma":
+            log.error("Chatbot yapilandirma hatasi: %s", e)
+        else:
+            log.exception("Chatbot akisi basarisiz (%s): sub=%s", kod, user.user_id)
+        basliklar = {"X-Hata-Kodu": kod}
+        if kod == "servis_yogun":
+            basliklar["Retry-After"] = str(YOGUN_BEKLE_S)
+        raise HTTPException(status_code=durum, detail=mesaj, headers=basliklar) from e
 
     await oturum.kaydet(user.user_id, sohbet_id, body.prompt, cevap)
+    return await _yanit(cevap, sohbet_id, user.user_id)
+
+
+# OpenAI tarafı yoğun/erişilemez: kütüphane 4 kez denedi, yine olmadı. İstemci bu kadar
+# bekleyip kendisi bir kez daha dener ("Servis yoğun" ekranı, otomatik yeniden deneme).
+YOGUN_BEKLE_S = 20
+
+
+def _hata_siniflandir(e: Exception) -> "tuple[str, int, str]":
+    """Hata → (kod, HTTP durumu, kullanıcı mesajı). Kod mobilde hangi durum ekranının
+    çizileceğini seçer (hafiza/chef-v2.md §19); mesajlar eski istemci için aynı kaldı."""
+    if isinstance(e, RuntimeError):
+        # OPENAI_API_KEY yok gibi yapılandırma hataları — kullanıcının isteğinde sorun yok.
+        return "yapilandirma", 503, "Asistan şu an kullanılamıyor."
+    try:
+        import openai
+        yogun = (openai.RateLimitError, openai.APITimeoutError,
+                 openai.APIConnectionError, openai.InternalServerError)
+    except ImportError:          # pragma: no cover — openai langchain_openai ile gelir
+        yogun = ()
+    if yogun and isinstance(e, yogun):
+        return "servis_yogun", 503, "Asistan şu an çok yoğun, birazdan tekrar dene."
+    return "genel", 502, "Asistan yanıt üretemedi."
+
+
+async def _yanit(cevap: dict, sohbet_id: str, kullanici: str) -> PromptResponse:
     return PromptResponse(
         type=cevap.get("type", "text"),
         text=cevap.get("text"),
         data=cevap.get("data") or [],
         used_tools=cevap.get("used_tools") or [],
         sohbet_id=sohbet_id,
+        durum=cevap.get("durum"),
+        kota=await kota_durumu("chatbot", kullanici, SOHBET_KOTA, SOHBET_PENCERE),
     )
 
 
@@ -135,20 +166,18 @@ async def send_prompt_stream(
             async for olay, veri in agent.sor_akis(body.prompt, konum, gecmis=gecmis):
                 if olay == "sonuc":
                     await oturum.kaydet(user.user_id, sohbet_id, body.prompt, veri)
-                    veri = PromptResponse(
-                        type=veri.get("type", "text"),
-                        text=veri.get("text"),
-                        data=veri.get("data") or [],
-                        used_tools=veri.get("used_tools") or [],
-                        sohbet_id=sohbet_id,
-                    ).model_dump()
+                    veri = (await _yanit(veri, sohbet_id, user.user_id)).model_dump()
                 await kuyruk.put(_sse(olay, veri))
-        except RuntimeError as e:
-            log.error("Chatbot yapilandirma hatasi: %s", e)
-            await kuyruk.put(_sse("hata", {"detail": "Asistan şu an kullanılamıyor."}))
-        except Exception:
-            log.exception("Chatbot akisi basarisiz (stream): sub=%s", user.user_id)
-            await kuyruk.put(_sse("hata", {"detail": "Asistan yanıt üretemedi."}))
+        except Exception as e:
+            kod, _, mesaj = _hata_siniflandir(e)
+            if kod == "yapilandirma":
+                log.error("Chatbot yapilandirma hatasi: %s", e)
+            else:
+                log.exception("Chatbot akisi basarisiz (stream, %s): sub=%s", kod, user.user_id)
+            hata = {"detail": mesaj, "kod": kod}
+            if kod == "servis_yogun":
+                hata["tekrar_s"] = YOGUN_BEKLE_S
+            await kuyruk.put(_sse("hata", hata))
         finally:
             await kuyruk.put(BITTI)
 
@@ -243,21 +272,33 @@ async def speak(
     if not settings.openai_api_key:
         raise HTTPException(status_code=503, detail="Asistan şu an kullanılamıyor.")
 
+    # Chef v2 sesli okuma: ses PARÇA PARÇA akar (önceden tamamı üretilip tek seferde
+    # gönderiliyordu) → ilk ses daha erken çalar. Bağlantı açılırken hata olursa hâlâ 502;
+    # açıldıktan sonra kopan akışı istemci yarım ses olarak görür.
     try:
         from openai import AsyncOpenAI
 
         istemci = AsyncOpenAI(api_key=settings.openai_api_key, max_retries=4, timeout=45)
-        yanit = await istemci.audio.speech.create(
+        baglam = istemci.audio.speech.with_streaming_response.create(
             model=settings.tts_model,
             voice=settings.tts_voice,
             input=body.text,
             response_format="mp3",
+            speed=body.hiz,
         )
+        yanit = await baglam.__aenter__()
     except Exception as e:
         log.exception("Metin sese cevrilemedi: sub=%s", user.user_id)
         raise HTTPException(status_code=502, detail="Sesli yanıt üretilemedi.") from e
 
-    return StreamingResponse(iter([yanit.content]), media_type="audio/mpeg")
+    async def akit():
+        try:
+            async for parca in yanit.iter_bytes(8192):
+                yield parca
+        finally:
+            await baglam.__aexit__(None, None, None)
+
+    return StreamingResponse(akit(), media_type="audio/mpeg")
 
 
 # ---------------------------------------------------------------------------
