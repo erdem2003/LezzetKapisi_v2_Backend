@@ -218,3 +218,63 @@ class OdulTalepOut(BaseModel):
     tur: str
     verildi: bool               # false → aynı reklam_islem_id daha önce işlenmiş
     durum: OdulDurumOut
+
+
+# ---------------------------------------------------------------------------
+# Chef v2 kalıcı hafıza (chef-v2.md §23)
+# ---------------------------------------------------------------------------
+class ChefHafizaIn(BaseModel):
+    acik: bool
+
+
+class ChefBilgiIn(BaseModel):
+    """Kullanıcının Defter'e elle eklediği bilgi. Hassasiyet (alerji vb.) YALNIZ böyle girer."""
+    tur: Literal["tercih", "hassasiyet", "not"]
+    metin: str = Field(min_length=1, max_length=200)
+
+
+class ChefTadimBilgiIn(BaseModel):
+    """Chef'in sohbetten çıkardığı tercih (iç uç). Hassasiyet çıkaramaz (KVKK)."""
+    tur: Literal["tercih", "not"]
+    metin: str = Field(min_length=1, max_length=200)
+
+
+class ChefBilgiOut(BaseModel):
+    bilgi_id: UUID
+    tur: str
+    metin: str
+    kaynak: str
+    created_at: datetime
+
+
+class ChefDefterOut(BaseModel):
+    acik: bool
+    bilgiler: list[ChefBilgiOut]
+
+
+class ChefSohbetOut(BaseModel):
+    sohbet_id: str
+    baslik: str
+    ozet: str | None = None
+    created_at: datetime
+    son_mesaj_at: datetime
+    mesaj_sayisi: int = 0
+
+
+class ChefMesajOut(BaseModel):
+    rol: str
+    metin: str
+    kartlar: str | None = None
+    created_at: datetime
+
+
+class ChefTurIn(BaseModel):
+    soru: str = Field(min_length=1, max_length=2000)
+    cevap: str = Field(max_length=8000)
+    kartlar: str | None = Field(default=None, max_length=1000)
+
+
+class ButceModu(BaseModel):
+    """#33 Bütçe modu: açıkken Keşfet ve Chef üst fiyatı aşan yemekleri önermez."""
+    acik: bool
+    ust_fiyat: int = Field(default=150, ge=20, le=5000)

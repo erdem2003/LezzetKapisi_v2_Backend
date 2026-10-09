@@ -37,3 +37,29 @@ def ayarla(user_id: str | None) -> None:
 def kim() -> str | None:
     """Tool'lar çağırır. Model bu değeri ETKİLEYEMEZ."""
     return _soran.get()
+
+
+# İşletme Chef'i (Faz 13.6): rol de JWT'den gelir; işletme araçları yalnız "business" rolünde
+# bağlanır ve çalışır (yönlendirici + araç içi kontrol — iki katman).
+_rol: ContextVar[str | None] = ContextVar("chatbot_rol", default=None)
+
+
+def rol_ayarla(rol: str | None) -> None:
+    _rol.set(rol)
+
+
+def rol() -> str | None:
+    return _rol.get()
+
+
+# #33 Bütçe modu: açıksa üst fiyat (TL). Talimat tek başına yetmedi (telefon testi: ≤150 iken 260 TL
+# önerdi) — menu_repo.list_foods bunu ZORUNLU max_price olarak uygular.
+_butce: ContextVar[int | None] = ContextVar("chatbot_butce", default=None)
+
+
+def butce_ayarla(tl: int | None) -> None:
+    _butce.set(tl)
+
+
+def butce() -> int | None:
+    return _butce.get()

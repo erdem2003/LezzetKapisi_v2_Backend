@@ -10,6 +10,8 @@ v1'DEN FARK — `sender_id` KALDIRILDI:
 
 from typing import Any, Literal, Optional
 
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
@@ -24,6 +26,8 @@ class PromptRequest(BaseModel):
     # Chef v2 oturum hafızası: önceki yanıttaki `sohbet_id` geri gönderilirse aynı sohbet
     # sürer. Gönderilmezse (eski istemci) yeni sohbet başlar — davranış eskisiyle aynı.
     sohbet_id: Optional[str] = Field(default=None, max_length=64)
+    # Figma 48 "Tadım'a sor": işletme sayfasından açılan sohbet bu işletmeyle sınırlanır.
+    isletme_id: Optional[UUID] = None
 
 
 class PromptResponse(BaseModel):
@@ -35,6 +39,9 @@ class PromptResponse(BaseModel):
     type: Literal[
         "text", "category_list", "food_list", "business_list",
         "city_list", "comparison_food", "comparison_business", "error",
+        # Chef v2 eylem kartları (#88). Eski istemci bilinmeyen tipte kart çizmez, metni gösterir.
+        "rezervasyon_taslak", "rezervasyon_listesi", "cekilis_listesi", "firsat_listesi",
+        "aksam_plani", "isletme_ozet", "menu_performans", "kampanya_taslak", "karar_taslak",
     ]
     text: Optional[str] = None
     data: list[Any] = []
@@ -48,6 +55,15 @@ class PromptResponse(BaseModel):
     durum: Optional[Literal["kapsam_disi", "bos"]] = None
     # Saatlik soru kotası: son 3 soruda uyarı, dolunca kota ekranı (yenilenme_s ile).
     kota: Optional["KotaOut"] = None
+    # Chef v2 kalıcı hafıza (§23): mobil ilk tanışmada rıza sorar (soruldu=false), Defter'de gösterir.
+    hafiza: Optional["HafizaOut"] = None
+    # cekilis_listesi kartında kazanılan kuponlar (Figma 33).
+    kuponlar: Optional[list[Any]] = None
+
+
+class HafizaOut(BaseModel):
+    acik: bool
+    soruldu: bool
 
 
 class KotaOut(BaseModel):

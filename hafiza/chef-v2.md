@@ -508,3 +508,99 @@ Kalan küçük kusur: sekmeye dönüşte liste en alta kaymıyor.
 dışı, uzun sürüyor, kota uyarısı ve kota ekranı (ödül bonusuyla), "Tekrar dene", yakınımda, sesli
 okuma hız + karaoke. Doğrulanmayan: servis yoğun geri sayımı (yalnız Kaspersky anında tetiklenir),
 konum izni reddi kartı, ses anlaşılmadı kartı, Tadım animasyonları (yapılmadı, mevcut pozlar).
+
+## 21. Faz 13 — v2/v3 (2026-10-09 başladı)
+
+Kullanıcı: "production'a çıkarma hariç diğer bütün yapıları yap". Fazlar `RAKIP_ANALIZI.md` Faz 13.
+
+**Mimari kararlar (kullanıcı onayı):**
+- **Kalıcı hafıza user_db'de.** Defter (Tadım'ın bildikleri) ve sohbet geçmişi kullanıcıyla birlikte
+  okunur; Chef DB'ye bağlanmaz, user servisinin iç uçlarını çağırır. KVKK hesap silme zaten user
+  servisinden geçtiği için yeni bir silme ayağı gerekmez. Reddedilen: chatbot'a kendi DB'si.
+- **#55 izleme `--profile tracing` arkasında Jaeger.** RAM dar (16 GB makinede Docker 8 GB, AI
+  servisleriyle boş bellek 1 GB'a iniyor); profil kapalıyken servisler iz göndermez.
+
+**F13.1 — Tadım animasyonları (`ChefBilesenleri.ChefTadim`):** maskot her poz için tek parça
+görsel; Figma'daki kapak/topuz ayrı katman değil. Hareketler gövdeye, ışıklar bindirilen katmana
+uygulandı: Düşünüyor topuz parıltısı 0,8 Hz · Hazırlıyor −6 px/−3° 600 ms · Servis (kartlı her
+cevap) sol alt menteşeden −26 px/−9° 820 ms + ışık 1100 ms, yay (0,55/380) ile dönüş · Eyvah ±5 px
+420 ms · Dinliyor scaleY +%3,5 · Anlamadım +12° yay. Sistem animasyonları kapalıysa yalnız ışık.
+
+
+## 22. Chef eylemleri (#88, Faz 13.3) — 2026-10-09
+
+**Karar: Chef YAZMAZ, taslak önerir; onay ve yazma mobilde, kullanıcının JWT'siyle.**
+`propose_reservation` uygun-saat ucunu çağırıp `rezervasyon_taslak` kartı döner; "Onayla ve ayır"
+mevcut `POST /business-api/businesses/{id}/rezervasyon` ucuna gider, 409'da kart "saat az önce
+doldu" (Figma 31) hâline geçip alternatif saat çiplerini gösterir. İptal de kart → onay → mevcut
+`DELETE /rezervasyonlarim/{id}`. Gerekçe: Chef salt okunur kalır, model kullanıcı görmeden yazma
+tetikleyemez; LangGraph interrupt + checkpointer (Redis Stack ister) gerekmedi. Reddedilen:
+Chef'in iç uçla rezervasyon oluşturması (yetki kullanıcı adına modelde olurdu).
+
+- Araçlar (`tools/eylem_tools.py`, 33 → 37): `propose_reservation`, `get_my_reservations`,
+  `get_my_raffles`, `get_deals_nearby`. Yönlendiricide yalnız `rezervasyon`/`cekilis`/`firsat`
+  niyetinde bağlanır.
+- Business iç uçları (`routers/chef_ic.py`): kullanıcının rezervasyonları, çekiliş özeti
+  (katıldıkları + kuponlar), yakındaki fırsatlar (kampanya + çekiliş).
+- Yeni yanıt tipleri: `rezervasyon_taslak`, `rezervasyon_listesi`, `cekilis_listesi`, `firsat_listesi`.
+- Bağlama **BUGÜN** (UTC+3, tzdata gerekmez — Türkiye yıl boyu +3) eklendi: "yarın 20:00" çözülür.
+- Eylem kartları önbelleğe girmez (`onbellek._TAZE`): az önce dolan saat bayat gösterilmesin.
+- Testler: `tests/test_chef_eylem.py`.
+
+## 23. Chef kalıcı hafıza (Faz 13.4) — 2026-10-09
+
+**Karar (kullanıcı): user_db.** Tablolar `chef_hafiza` (rıza), `chef_defter`, `chef_sohbet`,
+`chef_mesaj` (`services/user/migrations/20261009150000_chef_hafiza.sql`).
+
+- **Açık rıza:** `acik=false` iken Chef'in hiçbir yazması işlemez (repository'de tek yerde
+  zorlanır). `soruldu` ayrı: hiç sorulmadıysa mobil ilk tanışmada sorar.
+- **Hassasiyet** (alerji vb.) yalnız kullanıcı elle girer; Tadım çıkaramaz (şema + DB CHECK).
+  Elle girilen hassasiyet rıza yokken de Chef bağlamına girer — alerjiyi bilip yok saymak tehlikeli.
+- **Akış** (`services/chatbot/hafiza.py`, best-effort, 3 sn zaman aşımı): soru öncesi Defter özeti
+  geçmişin başına sistem mesajı olarak girer (graph imzası değişmedi); cevaptan sonra arka planda
+  tur kaydı + tercih çıkarımı. Çıkarım yalnız tercih ipucu taşıyan sorularda çalışır (her soruya
+  LLM çağrısı eklenmesin). Redis oturumu düşmüş eski sohbete dönüşte son 12 mesaj user_db'den.
+- **Uçlar:** kullanıcı `/user-api/chef/{defter,hafiza,sohbetler}`, Chef iç uçları
+  `/user-api/internal/users/{id}/chef-*`. KVKK hesap silme ve "tüm hafızayı sil" hepsini temizler.
+- Yanıtta `hafiza: {acik, soruldu}`.
+- Testler: `tests/test_chef_hafiza.py`.
+
+## 24. Chef bağlamı (Faz 13.5) — 2026-10-09
+
+- **Akşam planı** (`tools/plan_tools.py`, Figma 12): 3 km içindeki menülerden en yüksek puanlı ana
+  yemek + tatlı (kategori 11/20/21), mümkünse iki farklı işletmeden. "Çay" durağı yok: kafe
+  kategorisi verisi yok, uydurulmuyor.
+- **Bağlamsal açılış** `GET /chatbot/acilis` (Figma 07/47): LLM'siz, kurallı — öğün (saat), 2 km
+  açık yer ve fırsat sayısı, çipler; `kaynak=kampanya|cekilis|rezervasyon` bildirimden açılış.
+  **Hava durumu yok** (veri kaynağı yok; uydurulmuyor).
+- **"Tadım'a sor"** (Figma 48): `PromptRequest.isletme_id` → geçmişin başına KAPSAM sistem mesajı.
+- Fotoğrafla sor / paylaş / yemek karşılaştırma / şehir-ilçe: mobil (mevcut YOLO ve araçlar).
+- Grup oylaması (Faz 13.7): `propose_group_decision` → `karar_taslak`; mobil mevcut "Karar kur"
+  ekranını adaylar dolu açar (arkadaş seçimi orada). Başlık ≤ 60 (KararCreate).
+- Testler: `tests/test_chef_baglam.py`, `test_chef_eylem.py::test_grup_oylama_taslagi`.
+
+## 25. İşletme Chef'i + #28 haftalık aksiyon kartı (Faz 13.6) — 2026-10-09
+
+- **Yetki iki katman:** işletme araçları (`tools/isletme_tools.py`) yalnız rol=business iken
+  bağlanır (`graph._rol_kumesi`; kullanıcıya hiç gösterilmez) ve her araç rolü yeniden kontrol
+  eder. İşletme kimliği = JWT sub; model başka işletme isteyemez (parametre yok). Rol
+  `kimlik.rol()` (contextvar, JWT'den).
+- **Business iç ucu** `/internal/businesses/{id}/chef-ozet`: bu hafta vs geçen hafta, 4 haftalık
+  etiket trendi, en çok ARTAN şikâyet + örnek yorum, 1 km rakipler, **#28 aksiyonları**.
+- **#28 kararı: aksiyonlar KURAL tabanlı, LLM değil** — işletmeye uydurma tavsiye verilmesin; her
+  öneri bir sayıyla gerekçeli (cevapsız yorum ≥3, şikâyet son hafta ≥2× önceki ortalama, puan
+  −0,3, rakip +0,3 önde, iki haftadır yorum yok), en fazla 3, önem sırasıyla. Chef bunları cümleye
+  çevirir.
+- Kampanya da taslak (`kampanya_taslak`); yayın mobilde `POST /business-api/campaigns`.
+- Testler: `tests/test_isletme_chef.py`.
+
+## 26. Gastro-pasaport (#31) · bütçe modu (#33) — 2026-10-09
+
+Kullanıcı seçimi (3 seçenekten): **#31 damga defteri**, **#33 Keşfet'te anahtar**.
+- #31: `GET /menu-api/menu/me/pasaport` (22 kategori damgası; puan ya da yorum = denendi) +
+  `GET /business-api/businesses/me/vizeler` (ilçe vizeleri, ilin toplam ilçesi, sıradaki öneri).
+  Veri iki DB'de; mobil iki ucu ayrı çağırır (cross-DB join yok).
+- #33: `butce_modu` tablosu (user_db, ayrı tablo: users PATCH akışına karışmasın),
+  `GET/PUT /user-api/users/me/butce`; açıkken `chef-baglam.butce` → Chef'e "≤ X TL, max_price=X".
+- Testler: `tests/test_gastro_pasaport.py`, `test_chef_hafiza.py::test_butce_modu`.
+

@@ -1,0 +1,102 @@
+{"metin": "Masalar yapış yapıştı, çatalda yemek artığı vardı.", "etiketler": ["hijyen"]}
+{"metin": "Tuvalet çok pisti, el yıkayacak sabun bile yoktu.", "etiketler": ["hijyen"]}
+{"metin": "Salatanın içinden saç çıktı, iştahım kaçtı.", "etiketler": ["hijyen"]}
+{"metin": "Mutfak açık, çalışanlar eldivensiz ve bonesiz çalışıyordu.", "etiketler": ["hijyen"]}
+{"metin": "Bardaklar lekeliydi, tabakta kurumuş sos vardı.", "etiketler": ["hijyen"]}
+{"metin": "Yerde hamamböceği gördüm, bir daha gelmem.", "etiketler": ["hijyen"]}
+{"metin": "Peçeteler kirli, masa örtüsü dünden kalmış gibiydi.", "etiketler": ["hijyen"]}
+{"metin": "Yemekten sonra midem bozuldu, temizliğe hiç dikkat etmiyorlar.", "etiketler": ["hijyen"]}
+{"metin": "Sinekler etrafta uçuşuyordu, tezgah çok kirliydi.", "etiketler": ["hijyen"]}
+{"metin": "Garson burnunu silip aynı elle tabağı getirdi.", "etiketler": ["hijyen"]}
+{"metin": "Kurye siparişi bir saat gecikmeyle getirdi.", "etiketler": ["kurye"]}
+{"metin": "Kurye çok kaba davrandı, kapıda bağırdı.", "etiketler": ["kurye"]}
+{"metin": "Sipariş yanlış adrese gitti, kurye telefonu da açmadı.", "etiketler": ["kurye"]}
+{"metin": "Teslimat çok geç geldi, yemekler buz gibi olmuştu.", "etiketler": ["kurye"]}
+{"metin": "Motorcu poşeti yere koyup gitti, zili bile çalmadı.", "etiketler": ["kurye"]}
+{"metin": "Paket servis 50 dakika sürdü, söylenen süre 20 dakikaydı.", "etiketler": ["kurye"]}
+{"metin": "Kurye çorbayı devirmiş, poşetin içi berbattı.", "etiketler": ["kurye"]}
+{"metin": "Teslimat elemanı para üstünü vermedi.", "etiketler": ["kurye"]}
+{"metin": "Siparişim iki saat sonra geldi, kimse özür bile dilemedi.", "etiketler": ["kurye"]}
+{"metin": "Kurye yolu bulamadı, beni yarım saat sokakta beklettİ.", "etiketler": ["kurye"]}
+{"metin": "Köfte çok tuzluydu, yenecek gibi değildi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Lahmacun hamur gibiydi, tadı hiç güzel değildi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Et kokuyordu, bayat olduğu belliydi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Pilav lapa olmuştu, tatsız tuzsuz.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Pizza yanmıştı, altı kömür gibiydi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Çorba ekşimişti, kesinlikle tavsiye etmiyorum.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Hamburgerin eti kuru ve lezzetsizdi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Künefe yağdan geçilmiyordu, peyniri de lastik gibiydi.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Mantının sosu çok acıydı, başka hiçbir tat alınmıyordu.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Balık taze değildi, ağır bir koku vardı.", "etiketler": ["kotu_lezzet"]}
+{"metin": "Porsiyon çok küçüktü, doymadım.", "etiketler": ["porsiyon"]}
+{"metin": "Tabağın yarısı boştu, üç köfte koymuşlar.", "etiketler": ["porsiyon"]}
+{"metin": "Dürüm çocuk porsiyonu kadardı.", "etiketler": ["porsiyon"]}
+{"metin": "Pilavın üstüne bir avuç et koymuşlar, porsiyon yetersiz.", "etiketler": ["porsiyon"]}
+{"metin": "Salata bir kaşıklık, menüdeki fotoğrafla alakası yok.", "etiketler": ["porsiyon"]}
+{"metin": "Lahmacunlar çok küçüktü, iki tane yedim yine aç kaldım.", "etiketler": ["porsiyon"]}
+{"metin": "Porsiyonlar eskiye göre yarıya inmiş.", "etiketler": ["porsiyon"]}
+{"metin": "Kumpirin içi neredeyse boştu, malzeme çok azdı.", "etiketler": ["porsiyon"]}
+{"metin": "Tatlı porsiyonu iki lokmaydı.", "etiketler": ["porsiyon"]}
+{"metin": "Çorba kasesi yarım doldurulmuştu.", "etiketler": ["porsiyon"]}
+{"metin": "Siparişimde ayran yoktu, eksik geldi.", "etiketler": ["eksik_urun"]}
+{"metin": "Patates kızartması paketten çıkmadı, unutulmuş.", "etiketler": ["eksik_urun"]}
+{"metin": "İki menü istedim, biri gelmedi.", "etiketler": ["eksik_urun"]}
+{"metin": "Sosları koymamışlar, çatal bıçak da yoktu.", "etiketler": ["eksik_urun"]}
+{"metin": "Tatlıyı ödedim ama siparişte yoktu.", "etiketler": ["eksik_urun"]}
+{"metin": "İçecek eksik geldi, aradım ilgilenmediler.", "etiketler": ["eksik_urun"]}
+{"metin": "Menüdeki salata siparişte yoktu.", "etiketler": ["eksik_urun"]}
+{"metin": "Pidenin yanındaki ezme gönderilmemiş.", "etiketler": ["eksik_urun"]}
+{"metin": "Ekmek koymayı unutmuşlar, kuru kuru yedik.", "etiketler": ["eksik_urun"]}
+{"metin": "Üç lahmacun söyledim iki tane geldi.", "etiketler": ["eksik_urun"]}
+{"metin": "Fiyatlar çok pahalı, bu paraya değmez.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Bir dürüme 400 lira istediler, fahiş.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Hesapta menüde olmayan bir servis ücreti vardı.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Geçen aya göre fiyatlar ikiye katlanmış.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Menüdeki fiyatla kasadaki fiyat farklıydı.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Çay bile 50 lira, öğrenci olarak gelemiyorum artık.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Fiyat performans açısından çok kötü.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Aynı yemeği yan dükkanda yarı fiyatına yiyebilirsiniz.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Kahvaltıya kişi başı bin lira verdik, abartı.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Hesap beklediğimizin çok üstünde geldi.", "etiketler": ["fiyat_problemi"]}
+{"metin": "Her şey harikaydı, kesinlikle tekrar geleceğim.", "etiketler": ["genel_olumlu"]}
+{"metin": "Köfteler çok lezzetliydi, personel de güler yüzlü.", "etiketler": ["genel_olumlu"]}
+{"metin": "Şehrin en iyi lahmacunu burada, ellerinize sağlık.", "etiketler": ["genel_olumlu"]}
+{"metin": "Ortam temiz ve ferah, yemekler sıcak geldi.", "etiketler": ["genel_olumlu"]}
+{"metin": "Servis hızlıydı, tatlıya bayıldık.", "etiketler": ["genel_olumlu"]}
+{"metin": "Ailecek çok memnun kaldık, tavsiye ederim.", "etiketler": ["genel_olumlu"]}
+{"metin": "İskender tam kıvamındaydı, tereyağı çok güzeldi.", "etiketler": ["genel_olumlu"]}
+{"metin": "Kurye çok kibardı, yemekler sıcacık ve eksiksiz geldi.", "etiketler": ["genel_olumlu"]}
+{"metin": "Fiyatına göre gayet doyurucu ve lezzetli.", "etiketler": ["genel_olumlu"]}
+{"metin": "Balık tazecikti, manzara da muhteşem.", "etiketler": ["genel_olumlu"]}
+{"metin": "Mükemmel bir akşam yemeğiydi, teşekkürler.", "etiketler": ["genel_olumlu"]}
+{"metin": "Mantı ev yapımı gibi, çok beğendim.", "etiketler": ["genel_olumlu"]}
+{"metin": "Dün akşam arkadaşlarla gittik.", "etiketler": ["belirsiz"]}
+{"metin": "Cumartesi öğlen buradaydım.", "etiketler": ["belirsiz"]}
+{"metin": "Otopark var mı bilen var mı?", "etiketler": ["belirsiz"]}
+{"metin": "Menüde vegan seçenek var mı acaba?", "etiketler": ["belirsiz"]}
+{"metin": "Pazartesi kapalı olduklarını bilmiyordum.", "etiketler": ["belirsiz"]}
+{"metin": "İlk kez denedim.", "etiketler": ["belirsiz"]}
+{"metin": "Ortalama bir yer, ne iyi ne kötü.", "etiketler": ["belirsiz"]}
+{"metin": "Sipariş verdim.", "etiketler": ["belirsiz"]}
+{"metin": "Hafta sonu kalabalık oluyor sanırım.", "etiketler": ["belirsiz"]}
+{"metin": "Burası eskiden başka bir lokantaydı.", "etiketler": ["belirsiz"]}
+{"metin": "Yemek soğuk geldi, kurye de çok geç kaldı.", "etiketler": ["kurye"]}
+{"metin": "Hem pahalı hem de porsiyonlar çok küçük.", "etiketler": ["fiyat_problemi", "porsiyon"]}
+{"metin": "Lezzet berbattı, üstelik fiyatı da uçuk.", "etiketler": ["kotu_lezzet", "fiyat_problemi"]}
+{"metin": "Kurye geç geldi ve içecek eksikti.", "etiketler": ["kurye", "eksik_urun"]}
+{"metin": "Masalar kirliydi ve yemek tatsızdı.", "etiketler": ["hijyen", "kotu_lezzet"]}
+{"metin": "Porsiyon küçük, bir de patates eksik geldi.", "etiketler": ["porsiyon", "eksik_urun"]}
+{"metin": "Yemek çok güzeldi ama fiyatlar biraz yüksek.", "etiketler": ["genel_olumlu", "fiyat_problemi"]}
+{"metin": "Tadı harikaydı fakat porsiyon doyurmadı.", "etiketler": ["genel_olumlu", "porsiyon"]}
+{"metin": "Lezzetli ama kurye bir saat geç getirdi.", "etiketler": ["genel_olumlu", "kurye"]}
+{"metin": "Tuvaletler pisti, hesap da çok kabarıktı.", "etiketler": ["hijyen", "fiyat_problemi"]}
+{"metin": "Köfte yanmış, ayran da gelmemiş.", "etiketler": ["kotu_lezzet", "eksik_urun"]}
+{"metin": "Saç çıktı ve et bayattı.", "etiketler": ["hijyen", "kotu_lezzet"]}
+{"metin": "Teslimat geç, porsiyon küçük, fiyat yüksek.", "etiketler": ["kurye", "porsiyon", "fiyat_problemi"]}
+{"metin": "Ortam güzel ama tabaklar lekeliydi.", "etiketler": ["genel_olumlu", "hijyen"]}
+{"metin": "Pizza soğumuştu, kurye yolda oyalanmış.", "etiketler": ["kurye"]}
+{"metin": "Sos eksik, et de kuru ve tatsızdı.", "etiketler": ["eksik_urun", "kotu_lezzet"]}
+{"metin": "Çok pahalı ama gerçekten lezzetli.", "etiketler": ["fiyat_problemi", "genel_olumlu"]}
+{"metin": "Porsiyonlar dev gibi, fiyatı da uygun, bayıldık.", "etiketler": ["genel_olumlu"]}
+{"metin": "Garson ilgisizdi, tabakta kıl vardı, yemek de tuzluydu.", "etiketler": ["hijyen", "kotu_lezzet"]}
+{"metin": "Kurye eksik getirdi, tatlıyı unutmuşlar.", "etiketler": ["kurye", "eksik_urun"]}

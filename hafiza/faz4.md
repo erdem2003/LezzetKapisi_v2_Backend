@@ -349,3 +349,51 @@ yaramaz hâle gelmesinin en hızlı yolu.
 zamanında şema toplaması için araya yeni bir servis koymak gerekirdi. Internal uçlar ve
 K8s probe'ları (`/health`, `/ready`) dokümandan **eleniyor** — gateway onları zaten
 404'lüyor, doküman da sızdırmamalı.
+
+## #38 sonuç — BERT ölçümü (2026-10-09) ✅
+
+Test kümesi: `tests/olcum/bert_test_kumesi.jsonl` — **102 örnek**, eğitim verisinden bağımsız, elle
+yazılıp elle etiketlenmiş (eğitim verisi depoda yok; sonuç "alan genellemesi" diye okunmalı).
+Betik: `scripts/bert_olcum.py` (nlp konteynerinde çalışır; çıktı `tests/olcum/bert_olcum.json`).
+
+| Etiket | P (0.5) | R (0.5) | F1 (0.5) | F1 (etiket başına en iyi eşik, iyimser) | Destek |
+|---|---|---|---|---|---|
+| hijyen | 0.78 | 0.47 | 0.58 | 0.79 | 15 |
+| kurye | 1.00 | 0.75 | 0.86 | 0.97 | 16 |
+| kotu_lezzet | 0.92 | 0.69 | 0.79 | 0.81 | 16 |
+| porsiyon | 1.00 | 0.71 | 0.83 | 0.96 | 14 |
+| eksik_urun | 0.92 | 0.73 | 0.81 | 0.91 | 15 |
+| fiyat_problemi | 1.00 | 0.50 | 0.67 | 0.86 | 16 |
+| genel_olumlu | 0.81 | 0.72 | 0.77 | 0.81 | 18 |
+| belirsiz | 0.27 | 0.70 | 0.39 | 0.70 | 10 |
+
+| Ölçü | Eşik 0.5 | **Eşik 0.2 (seçilen)** |
+|---|---|---|
+| Mikro F1 | 0,702 | 0,812 |
+| Makro F1 | 0,712 | 0,811 |
+| Precision / Recall (mikro) | 0,752 / 0,658 | 0,815 / 0,808 |
+| Çapraz doğrulama (2 kat, mikro F1) | 0,757 · 0,649 | **0,840 · 0,783** |
+
+**Yorum:** 0.5'te model çekingen — precision yüksek, recall düşük; gerçek şikâyetlerin üçte birini
+"belirsiz"e atıyordu (`belirsiz` precision 0,27). Zayıf olanlar `hijyen` (R 0,47; "yapış yapış",
+"hamamböceği" gibi dolaylı ifadeler) ve `fiyat_problemi` (R 0,50). `kotu_lezzet` ↔ `hijyen` karışıyor
+("et kokuyordu" → hijyen).
+
+**Karar:** tek eşik **0.2** — iki katın da en kötüsünü en yükseğe taşıyan değer (maks-min ölçütü).
+Etiket başına eşik reddedildi: katlar arasında 0,15↔0,70 oynuyordu (100 örnekte ezber). Değişiklik
+yalnız yeni yorumları etkiler; eski sayaçlar yeniden sınıflandırılmadı.
+
+## #55 sonuç — OpenTelemetry + Jaeger (2026-10-09) ✅
+
+`shared/izleme.py` — 7 servisin `main.py`'si `izleme.kur(app, ad)` çağırır. `OTEL_EXPORTER_OTLP_ENDPOINT`
+boşsa no-op (varsayılan). Açmak: `.env`'e `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318`,
+`docker compose --profile tracing up -d jaeger` (+ servisleri yeniden başlat), arayüz
+http://localhost:16686. httpx enstrümantasyonu `traceparent`'ı iç uç çağrılarına taşır.
+
+**Kanıt:** host'ta business + chatbot iz açıkken `/chatbot/acilis` → Jaeger'da tek iz, 11 span,
+servisler `lezzet-chatbot` + `lezzet-business` (zincir doğru yayılıyor).
+**Kapsam dışı (bilinçli):** Redis Streams → worker geçişi izlenmez (event sözleşmelerine
+`traceparent` eklemek gerekirdi); sağlık/metrik uçları izden hariç.
+**Not:** imajlar henüz yeniden derlenmedi (disk dar); paketler kök `requirements.txt`'te, bir
+sonraki derlemede girer. Kod paketsiz de açılır (no-op).
+

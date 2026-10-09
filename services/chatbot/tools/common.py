@@ -101,6 +101,12 @@ def bos(tip: str, mesaj: str) -> dict:
     Boş liste dönmek modeli 'veri yok' diye uydurmaya itiyor; açık bir not
     daha dürüst cevap ürettiriyor.
     """
+    from services.chatbot import kimlik
+    if (ust := kimlik.butce()) is not None:
+        # #33: boşluğun sebebi bütçe olabilir — model "hiç yok" demesin, sınırı söylesin.
+        mesaj += (f" NOT: Kullanıcının bütçe modu AÇIK ({ust} TL üstü gösterilmiyor); sonuç bu yüzden "
+                  "boş olabilir. 'Hiç yok' DEME; bütçe sınırını söyle, Keşfet'teki ₺ hapından "
+                  "kapatılabileceğini belirt.")
     return {"type": tip, "data": [], "count": 0, "note": mesaj}
 
 

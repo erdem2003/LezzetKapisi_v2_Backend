@@ -112,7 +112,8 @@ SERVICES = {
     ),
     "user": (
         "user_test_db",
-        ["collection_items", "collections", "favorites", "users"],
+        ["collection_items", "collections", "favorites", "users",
+         "chef_mesaj", "chef_sohbet", "chef_defter", "chef_hafiza", "butce_modu"],
     ),
     "business": (
         "business_test_db",

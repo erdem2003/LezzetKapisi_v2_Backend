@@ -64,6 +64,12 @@ async def category_by_name(client: httpx.AsyncClient, ad: str) -> "dict | None":
     Uç artık TÜM kısmi eşleşenleri (en KISA ad önce) liste olarak döner — ilk öğe eski
     `LIMIT 1` davranışının karşılığı."""
     rows = await _get(client, f"{_BASE}/categories", {"name": ad.strip()})
+    if not rows:
+        # Kategori kodları Türkçe harfsiz ("balik", "kofte"); kullanıcı "balık" yazar. Sadeleştirip
+        # bir kez daha dene (telefon testi: "balık" kategori bulunamayıp ada düşüyordu).
+        sade = ad.strip().casefold().translate(str.maketrans("ıişğüöç", "iisguoc")).replace("i̇", "i")
+        if sade != ad.strip().casefold():
+            rows = await _get(client, f"{_BASE}/categories", {"name": sade})
     return rows[0] if rows else None
 
 
@@ -93,6 +99,11 @@ async def list_foods(
     tekrar üretemeyiz; her alt-liste zaten kendi işletmesi içinde doğru sırada geliyor.
     Pratikte business_ids çoğunlukla tek işletme (ör. "Aspava'nın menüsü").
     """
+    from services.chatbot import kimlik
+    if (ust := kimlik.butce()) is not None:     # #33 bütçe modu: zorunlu üst fiyat
+        max_price = ust if max_price is None else min(max_price, ust)
+        if min_price is not None and min_price > ust:
+            return []
     sort = _SORT_MAP.get(siralama, "top_rated")
     ortak = {
         "sort": sort, "category_id": category_id,

@@ -1267,3 +1267,28 @@ async def _menu_istatistik_kaydir(conn, menu_id: UUID, labels: list[int], yon: i
         """,
         menu_id, fark,
     )
+
+
+async def pasaport(db: DB, user_id: UUID) -> list[asyncpg.Record]:
+    """#31 Gastro-pasaport damgaları: 22 kategorinin her biri için kullanıcı o kategoriden bir
+    yemeğe puan ya da yorum vermiş mi, kaç kez, ilk ne zaman. Kategori listesi food_categories
+    seed'inden (YOLO sınıflarıyla hizalı) — denenmemişler de döner (soluk damga)."""
+    return await db.fetch(
+        """
+        WITH deneme AS (
+            SELECT menu_id, created_at FROM menu_stars WHERE sender_id = $1
+            UNION ALL
+            SELECT menu_id, created_at FROM menu_comments WHERE sender_id = $1
+        ),
+        kat AS (
+            SELECT kid, count(*) AS sayi, min(d.created_at) AS ilk
+              FROM deneme d JOIN menu_items m USING (menu_id)
+              CROSS JOIN LATERAL unnest(m.category_ids) AS kid
+             GROUP BY kid
+        )
+        SELECT c.food_id, c.food_name, coalesce(k.sayi, 0) AS sayi, k.ilk
+          FROM food_categories c LEFT JOIN kat k ON k.kid = c.food_id
+         ORDER BY c.food_id
+        """,
+        user_id,
+    )

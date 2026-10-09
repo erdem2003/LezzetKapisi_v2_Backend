@@ -139,3 +139,30 @@ async def city_by_name(client: httpx.AsyncClient, name: str) -> "dict | None":
         if k["city_name"].strip().lower() == hedef:
             return k
     return None
+
+
+# ---------------------------------------------------------------------------
+# Chef v2 eylemleri (chef-v2.md §22) — salt okunur; önbelleğe GİRMEZ (onbellek.py)
+# ---------------------------------------------------------------------------
+async def rezervasyon_uygun(client: httpx.AsyncClient, business_id, tarih, kisi: int) -> dict:
+    """Herkese açık uygun-saat ucu (aynı hesap mobil rezervasyon ekranında da kullanılıyor)."""
+    return await _get(client, f"/business-api/businesses/{business_id}/rezervasyon/uygun",
+                      {"tarih": tarih.isoformat(), "kisi": kisi})
+
+
+async def kullanici_rezervasyonlari(client: httpx.AsyncClient, user_id: str) -> list[dict]:
+    return await _get(client, f"{_BASE}/users/{user_id}/rezervasyonlar")
+
+
+async def kullanici_cekilis_ozeti(client: httpx.AsyncClient, user_id: str) -> dict:
+    return await _get(client, f"{_BASE}/users/{user_id}/cekilis-ozeti")
+
+
+async def yakin_firsatlar(client: httpx.AsyncClient, lat: float, lng: float) -> dict:
+    return await _get(client, f"{_BASE}/firsatlar/yakinimda",
+                      {"lat": round(lat, 3), "lng": round(lng, 3)})
+
+
+async def isletme_chef_ozet(client: httpx.AsyncClient, business_id: str) -> dict:
+    """İşletme Chef'i özeti (Faz 13.6) — önbelleğe girer (5 dk, sure()): veri haftalık."""
+    return await _get(client, f"{_BASE}/businesses/{business_id}/chef-ozet")

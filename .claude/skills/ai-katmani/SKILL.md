@@ -136,7 +136,7 @@ Karşılığı olan yerler: `services/nlp/labels.py` · `business_stats.labels[8
 - **Yeni etiket araya eklenmez, sona eklenir.** Araya eklersen geçmiş tüm sayaçlar kayar ve
   bunu fark etmenin yolu yoktur.
 - Dizi boyu (`[8]`) değişiyorsa migration + repository + mobil + chatbot **hepsi** güncellenir.
-- Eşik `> 0.5`; hiçbiri geçmezse **`[7]` (belirsiz)** dönülür — boş liste dönmek
+- Eşik `> 0.2` (#38 ölçümüyle 0.5'ten indirildi, `tests/olcum/bert_olcum.json`); hiçbiri geçmezse **`[7]` (belirsiz)** dönülür — boş liste dönmek
   mobilde oran şeridini hiç çizdirmez.
 - Metin `preprocess.clean_text` ile temizlenir, `max_length=128`.
 - Eşiği değiştireceksen **`model-olcum` skill'ini çağır**: eşik F1'e göre seçilir, hisle değil.

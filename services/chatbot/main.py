@@ -15,6 +15,7 @@ DİĞER SERVİSLERDEN İKİ FARKI VAR:
     python -m uvicorn services.chatbot.main:app --reload --port 8008
 """
 
+from shared import izleme
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -66,6 +67,7 @@ async def lifespan(app: FastAPI):
 setup_logging("chatbot")
 
 app = FastAPI(title="Chatbot Service", lifespan=lifespan)
+izleme.kur(app, "chatbot")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "chatbot")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).

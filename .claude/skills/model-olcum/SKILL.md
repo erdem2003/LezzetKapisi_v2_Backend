@@ -1,6 +1,6 @@
 ---
 name: model-olcum
-description: Lezzet Kapısı v2'deki yapay zekâ modellerinin başarısını ölçme protokolü — Türkçe BERT çok-etiketli sınıflandırıcı için etiket bazında precision/recall/F1, karışıklık matrisi, sınıflandırma eşiğinin (şu an 0.5) F1'e göre optimize edilmesi; YOLO için mAP/precision/recall ve güven eşiği. "Modelin başarısı ne", "F1", "precision", "recall", "doğruluk", "karışıklık matrisi", "eşik kaç olmalı", "mAP", "modeli değerlendir", "jüri modeli sorarsa" gibi her istekte MUTLAKA bu skill'i kullan. Bu skill sayı üretmeden bitmez; "model iyi çalışıyor" bir cevap değildir.
+description: Lezzet Kapısı v2'deki yapay zekâ modellerinin başarısını ölçme protokolü — Türkçe BERT çok-etiketli sınıflandırıcı için etiket bazında precision/recall/F1, karışıklık matrisi, sınıflandırma eşiğinin (şu an 0.2, #38) F1'e göre optimize edilmesi; YOLO için mAP/precision/recall ve güven eşiği. "Modelin başarısı ne", "F1", "precision", "recall", "doğruluk", "karışıklık matrisi", "eşik kaç olmalı", "mAP", "modeli değerlendir", "jüri modeli sorarsa" gibi her istekte MUTLAKA bu skill'i kullan. Bu skill sayı üretmeden bitmez; "model iyi çalışıyor" bir cevap değildir.
 ---
 
 # Model Ölçüm Protokolü
@@ -61,7 +61,7 @@ Log/print çıktılarında **Türkçe karakter kullanma** (Windows cp1254 → `U
 
 ## 3. Eşik optimizasyonu (asıl katkı burada)
 
-Şu an eşik tüm etiketler için sabit **0.5**. Bu bir varsayılan, bir karar değil.
+Eşik tüm etiketler için **0.2** (2026-10-09, #38: 102 bağımsız örnek, 2 katlı çapraz doğrulama; `scripts/bert_olcum.py`). Önceki 0.5 bir varsayılandı.
 
 1. 0.05 adımlarla 0.10–0.90 arasında tara.
 2. **Her etiket için ayrı** en iyi F1 veren eşiği bul — `kurye` ile `genel_olumlu` aynı

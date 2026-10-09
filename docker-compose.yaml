@@ -66,6 +66,9 @@ x-adresler: &adresler
   AUTH_SERVICE_URL: http://auth:8000
   USER_SERVICE_URL: http://user:8000
   BUSINESS_SERVICE_URL: http://business:8000
+  # #55 OpenTelemetry: boşsa iz KAPALI (shared/izleme.py no-op). Açmak için .env'e
+  # OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 yaz ve `--profile tracing` ile kaldır.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   # --- #46-#49 kademeli güven. Business ve Menu İKİSİ de okur (eşik ve kota ortak):
   # iki ekranın farklı kural uygulaması kullanıcıyı şaşırtırdı.
   # QR_SIGNING_SECRET .env'den gelir (sır — buraya YAZILMAZ).
@@ -451,6 +454,23 @@ services:
       - "9090:9090"
     depends_on:
       queue-exporter: {condition: service_started}
+
+  # #55 Dağıtık iz toplayıcı — Jaeger all-in-one (OTLP HTTP 4318, arayüz 16686).
+  # RAM dar olduğu için profil arkasında: `docker compose --profile tracing up -d jaeger`.
+  # Bellekte tutar (kalıcı değil): yerel teşhis için, üretim depolaması değil.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: lezzet-jaeger
+    profiles: [tracing]
+    mem_limit: 256m
+    restart: unless-stopped
+    networks: [lezzet]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: "5000"
+    ports:
+      - "16686:16686"    # Jaeger arayüzü (yalnız bu makine)
+      - "4318:4318"      # OTLP HTTP (host'ta çalışan uvicorn servisleri için)
 
   grafana:
     image: grafana/grafana:11.3.1

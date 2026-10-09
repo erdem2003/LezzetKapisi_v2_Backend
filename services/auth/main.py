@@ -8,6 +8,7 @@ lifespan: uygulama AÇILIRKEN DB havuzunu açar (init_pool), KAPANIRKEN kapatır
     python -m uvicorn services.auth.main:app --reload --port 8001
 """
 
+from shared import izleme
 import os
 from contextlib import asynccontextmanager
 
@@ -52,6 +53,7 @@ async def lifespan(app: FastAPI):
 setup_logging("auth")
 
 app = FastAPI(title="Auth Service", lifespan=lifespan)
+izleme.kur(app, "auth")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "auth")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).

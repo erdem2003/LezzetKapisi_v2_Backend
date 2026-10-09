@@ -11,6 +11,7 @@ lifespan: uygulama AÇILIRKEN menu_db havuzunu açar (init_pool), KAPANIRKEN kap
     python -m uvicorn services.menu.main:app --reload --port 8005
 """
 
+from shared import izleme
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -45,6 +46,7 @@ async def lifespan(app: FastAPI):
 setup_logging("menu")
 
 app = FastAPI(title="Menu Service", lifespan=lifespan)
+izleme.kur(app, "menu")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "menu")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).

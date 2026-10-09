@@ -798,6 +798,16 @@ def _oneriler_json(rows) -> list[dict]:
     return [{**_to_json(r), "skor": round(float(r["skor"]), 3), "gerekce": oneri_gerekcesi(r)} for r in rows]
 
 
+@router.get("/menu/me/pasaport")
+async def gastro_pasaport(user: CurrentUser = Depends(get_current_user)):
+    """#31 — damga defteri (kullanıcı seçimi 2026-10-09). Puan ya da yorum = "denedi"."""
+    rows = await menu_repo.pasaport(get_pool(), UUID(user.user_id))
+    damgalar = [{"food_id": r["food_id"], "kod": r["food_name"], "ad": _kategori_adi(r["food_name"]),
+                 "denendi": r["sayi"] > 0, "sayi": r["sayi"],
+                 "ilk": r["ilk"].isoformat() if r["ilk"] else None} for r in rows]
+    return {"toplam": len(damgalar), "denenen": sum(d["denendi"] for d in damgalar), "damgalar": damgalar}
+
+
 @router.get("/menu/for-you", response_model=list[OneriOut])
 async def recommendations(
     city: str | None = Query(default=None, max_length=2),

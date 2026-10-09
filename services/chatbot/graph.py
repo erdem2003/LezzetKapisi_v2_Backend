@@ -71,7 +71,15 @@ RAG_TABAN = 0.35
 ResponseType = Literal[
     "text", "category_list", "food_list", "business_list",
     "city_list", "comparison_food", "comparison_business", "error",
+    "rezervasyon_taslak", "rezervasyon_listesi", "cekilis_listesi", "firsat_listesi",
+    "aksam_plani", "isletme_ozet", "menu_performans", "kampanya_taslak", "karar_taslak",
 ]
+
+# Chef v2 kart tipleri (schemas.PromptResponse.type ile aynı küme) — araç sonucu son yanıta taşınır.
+_KART_TIPLERI = frozenset({
+    "rezervasyon_taslak", "rezervasyon_listesi", "cekilis_listesi", "firsat_listesi",
+    "aksam_plani", "isletme_ozet", "menu_performans", "kampanya_taslak", "karar_taslak",
+})
 
 
 class FinalResponse(TypedDict, total=False):
@@ -202,6 +210,11 @@ KAPSAM: soru yemek, işletme, menü, puanlama ya da Lezzet Kapısı uygulamasıy
 (hava durumu, ödev, siyaset, kod yazma…) araç çağırma; cevabının EN BAŞINA [KAPSAM_DISI] yaz,
 ardından tek kısa cümleyle nazikçe yemeğe dön. Selamlaşma ve teşekkür kapsam içidir.
 
+EYLEMLER (rezervasyon, iptal): SEN YAPMAZSIN. propose_reservation TASLAK kart döner; kullanıcı
+kartta "Onayla ve ayır"a basar. "Ayırttım", "rezervasyonun oluştu", "tamamlandı" ASLA deme — henüz hiçbir
+şey ayırtılmadı; "Taslağı hazırladım, karttan onaylarsan ayırtılır" de. Saat uygun değilse alternatif saatleri söyle. Tarihi bağlamdaki
+BUGÜN bilgisine göre "YYYY-MM-DD" yaz. İptal isteğinde get_my_reservations ile kartı göster.
+
 ÖNERİ GEREKÇESİ: "neden bunlar / neden bunu önerdin" sorusunda recommend_for_me sonucundaki
 `gerekce` maddelerini kendi cümlenle anlat; listede olmayan gerekçe UYDURMA.
 
@@ -248,6 +261,20 @@ BİLGİ NOTLARI (uygulamanın nasıl çalıştığına dair):
 Bu notları YALNIZCA uygulama, proje, puanlama kuralları ve kullanım soruları için
 kullan. Somut işletme/yemek verisi (isim, fiyat, puan, konum) için MUTLAKA tool çağır —
 notlarda böyle veri yoktur. Notlar soruyu karşılamıyorsa notları hiç kullanma."""
+
+    # Bugünün tarihi/saati (Europe/Istanbul): "yarın 20:00", "bu akşam" çözülsün. Bağlam mesajında
+    # durur, sabit önekte değil — önek önbelleği bozulmaz.
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    _simdi = _dt.now(_tz(_td(hours=3)))           # Türkiye yıl boyu UTC+3; tzdata gerekmez
+    _gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+    icerik += f"\n\nBUGÜN: {_simdi:%Y-%m-%d} {_gunler[_simdi.weekday()]}, saat {_simdi:%H:%M} (İstanbul)."
+
+    from services.chatbot import kimlik as _kimlik
+    if _kimlik.rol() == "business":
+        icerik += ("\n\nKONUŞTUĞUN KİŞİ BİR İŞLETME SAHİBİ (kendi işletmesi için soruyor). Haftası, puanı, "
+                   "rakipleri, menüsü ve kampanya için get_my_business_summary / get_my_menu_performance / "
+                   "draft_campaign kullan (rakipler özetin içinde; ayrıca yakındakileri arama). Önerini verideki SAYIYLA gerekçelendir; kampanyayı SEN yayınlamazsın, "
+                   "taslağı işletme onaylar.")
 
     konum = state.get("user_location")
     if konum and konum.get("latitude") is not None:
@@ -343,12 +370,23 @@ def _bu_tur(mesajlar: list) -> list:
     return mesajlar
 
 
+def _rol_kumesi(kume: "set[str] | None") -> "set[str] | None":
+    """İşletme Chef'i araçları YALNIZ business rolünde bağlanır (Faz 13.6); işletmeye her soruda
+    açıktır. Kullanıcıya hiç gösterilmez — "tüm araçlar" (None) da onlarsız küme olur."""
+    from services.chatbot import kimlik
+    from services.chatbot.tools import ISLETME_ARACLARI
+    if kimlik.rol() == "business":
+        return (set(kume) | ISLETME_ARACLARI) if kume is not None else None
+    return (set(kume) if kume is not None else set(TOOLS_BY_NAME)) - ISLETME_ARACLARI
+
+
 async def call_model_node(state: AgentState) -> dict:
     # Sıra önemli: sabit talimat → değişken bağlam → sohbet. Önek önbelleği ilk kısmı tutar.
     baglam = _baglam_mesaji(state)
     # Son insan mesajı = şimdiki soru (oturum hafızası açıkken öncesinde eski turlar var).
     soru = next((m.content for m in reversed(state["messages"]) if m.type == "human"), "")
-    kume = arac_kumesi(soru, set(TOOLS_BY_NAME))
+    niyet = arac_kumesi(soru, set(TOOLS_BY_NAME))      # None = yönlendirici niyet bulamadı
+    kume = _rol_kumesi(niyet)
     mesajlar = ([_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
                 + ([_KISA_CEVAP] if state["messages"] and state["messages"][-1].type == "tool" else []))
     cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(mesajlar)
@@ -361,7 +399,7 @@ async def call_model_node(state: AgentState) -> dict:
     # bir ilçe seçiyordu (altın set K02 → Kadıköy). Orada korkuluk devreye girmez.
     konum_lazim = (bool(_YAKIN.search(soru.casefold()))
                    and not (state.get("user_location") or {}).get("latitude"))
-    if kume and not konum_lazim and _geri_soru_mu(cevap, state["messages"]):
+    if niyet and kume and not konum_lazim and _geri_soru_mu(cevap, state["messages"]):
         cevap = await _zorunlu_arac(frozenset(kume)).ainvoke(mesajlar + [_GERI_SORU_YOK])
 
     # Tool istemediyse sohbet burada biter; metni doğrudan kullan.
@@ -417,16 +455,26 @@ async def call_tool_node(state: AgentState) -> dict:
         tip = sonuc.get("type")
         veri = sonuc.get("data", [])
 
-        if tip in ("comparison_food", "comparison_business"):
+        if tip in _KART_TIPLERI and veri:
+            # Chef v2 kartları (taslak, özet, plan…) tek başına bir cevaptır: birikeni ezer.
+            # Önceden bu tipler burada hiç tanınmıyordu ve kart istemciye ULAŞMIYORDU (telefon testi).
+            son = {"type": tip, "data": veri}
+            birikmis, birikmis_tip = [], None
+        elif tip in ("comparison_food", "comparison_business"):
             # Karşılaştırma SON ADIMDIR; birikeni ezer.
             son = {"type": tip, "data": veri}
             birikmis, birikmis_tip = [], None
+        elif son.get("type") in _KART_TIPLERI:
+            pass    # Chef kartı (ör. işletme özeti) zaten hazır: sonraki düz liste onu ezmesin
         elif tip in ("food_list", "business_list", "category_list", "city_list") and veri:
             if birikmis_tip == tip:
                 birikmis.extend(veri)
             else:
                 birikmis, birikmis_tip = list(veri), tip
             son = {"type": tip, "data": birikmis}
+        # Kartın ek alanı (ör. çekiliş kartının `kuponlar` listesi) son yanıta taşınır.
+        if sonuc.get("kuponlar"):
+            son["kuponlar"] = sonuc["kuponlar"]
 
         cikti.append(ToolMessage(
             content=json.dumps(sonuc, ensure_ascii=False),

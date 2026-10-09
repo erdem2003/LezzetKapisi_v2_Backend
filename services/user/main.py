@@ -12,6 +12,7 @@ lifespan: uygulama AÇILIRKEN user_db havuzunu açar (init_pool), KAPANIRKEN kap
     python -m uvicorn services.user.main:app --reload --port 8006
 """
 
+from shared import izleme
 import os
 from contextlib import asynccontextmanager
 
@@ -28,6 +29,7 @@ from services.user.config import settings
 from services.user.routers.admin_internal import router as admin_internal_router
 from services.user.routers.odul import router as odul_router
 from services.user.routers.users import router as users_router
+from services.user.routers.chef_hafiza import ic as chef_hafiza_ic_router, router as chef_hafiza_router
 
 
 @asynccontextmanager
@@ -54,6 +56,7 @@ async def lifespan(app: FastAPI):
 setup_logging("user")
 
 app = FastAPI(title="User Service", lifespan=lifespan)
+izleme.kur(app, "user")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "user")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
@@ -81,6 +84,8 @@ async def ready():
 
 # /user-api/* uçları (profil CRUD + GATE)
 app.include_router(users_router)
+app.include_router(chef_hafiza_router)      # Chef v2 Defter + sohbet geçmişi
+app.include_router(chef_hafiza_ic_router)
 # Faz 9: admin paneli iç uçları (yalnız auth çağırır)
 app.include_router(admin_internal_router)
 # Ödüllü reklam: /user-api/odul/* (hak defteri Cache Redis'te — shared/odul.py)

@@ -39,6 +39,17 @@ NIYETLER: list[tuple[str, re.Pattern, set]] = [
      {"compare_businesses", "compare_foods", "get_foods_by_business"}),
     ("yorum", re.compile(r"yorum|şikayet|şikâyet|övgü|ne diyor|nasıl bir yer|memnun"),
      {"get_business_labels", "get_businesses_by_id"}),
+    # Chef v2 eylemleri (#88): taslak/özet kartları — yazma mobilde, kullanıcı onayıyla.
+    ("rezervasyon", re.compile(r"rezerv|masa ayır|masa ayırt|yer ayırt|yer var mı|yer ayır|iptal et|saatini değiştir"),
+     {"propose_reservation", "get_my_reservations"}),
+    ("cekilis", re.compile(r"çekiliş|kupon|kazandım|kazanan"),
+     {"get_my_raffles", "get_deals_nearby"}),
+    ("grup", re.compile(r"arkadaş|grupça|grup oyla|oylama|birlikte karar|karar verelim|nerede yesek"),
+     {"propose_group_decision"}),
+    ("plan", re.compile(r"akşam planı|aksam plani|plan(ı)? yap|planla|rota|yemekten sonra|sonra tatlı|ve tatlı|nereye gidelim"),
+     {"get_evening_plan", "get_nearby_businesses"}),
+    ("firsat", re.compile(r"fırsat|kampanya|indirim|promosyon"),
+     {"get_deals_nearby"}),
     ("menu", re.compile(r"menü|menüsünde|menüsü"),
      {"get_foods_by_business", "get_cheapest_foods", "get_most_expensive_foods"}),
 ]

@@ -25,6 +25,8 @@ class ChatbotConfig(BaseConfig):
     # *_SERVICE_URL deseninin aynısı; varsayılan yerel geliştirme portu). ---
     business_service_url = os.getenv("BUSINESS_SERVICE_URL", "http://localhost:8002")
     menu_service_url = os.getenv("MENU_SERVICE_URL", "http://localhost:8005")
+    # Chef v2 kalıcı hafıza (Defter + sohbet geçmişi) user servisinde (chef-v2.md §23).
+    user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:8006")
 
     # --- OpenAI ---
     openai_api_key = os.getenv("OPENAI_API_KEY")

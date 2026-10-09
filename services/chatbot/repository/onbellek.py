@@ -29,6 +29,11 @@ from services.chatbot.config import settings
 _ONEK = "chef:arac:"
 
 
+# Eylem kartları anlık durumdur: az önce dolan saat, az önce iptal edilen rezervasyon, yeni
+# çekilen çekiliş. Bayat göstermek kullanıcıya boşuna 409 ya da yanlış "kazandın" yaşatırdı.
+_TAZE = ("/rezervasyon", "/cekilis-ozeti", "/firsatlar/")
+
+
 def sure(yol: str, params: dict) -> int:
     if "/users/" in yol:
         return 60
@@ -53,7 +58,8 @@ def rastgele_mi(params: dict) -> bool:
 
 async def onbellekli(yol: str, params: dict, cagir):
     """`cagir()` iç uca gider; sonuç süresine göre önbelleğe yazılır."""
-    if not settings.arac_onbellek or rastgele_mi(params) or yol.endswith("/recommendations"):
+    if (not settings.arac_onbellek or rastgele_mi(params) or yol.endswith("/recommendations")
+            or any(p in yol for p in _TAZE)):
         return await cagir()
     k = anahtar(yol, params)
     hazir = await cache.get_json(k)

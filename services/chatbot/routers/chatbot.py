@@ -28,7 +28,7 @@ from services.chatbot.schemas import (
     PromptRequest, PromptResponse, SpeakRequest, TranscribeResponse,
 )
 from services.chatbot import kimlik
-from services.chatbot import oturum
+from services.chatbot import hafiza, oturum
 
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
@@ -63,10 +63,13 @@ async def send_prompt(
     # tool parametresi OLARAK GEÇİRİLMİYOR (gerekçe: services/chatbot/kimlik.py).
     # Model ne yazarsa yazsın bu değeri değiştiremez.
     kimlik.ayarla(user.user_id)
-    sohbet_id, gecmis = await _oturum_ac(user.user_id, body.sohbet_id)
+    kimlik.rol_ayarla(user.role)
+    (sohbet_id, gecmis), hb = await asyncio.gather(
+        _oturum_ac(user.user_id, body.sohbet_id), hafiza.baglam(user.user_id))
+    kimlik.butce_ayarla(hb.get("butce"))
 
     try:
-        cevap = await agent.sor(body.prompt, konum, gecmis=gecmis)
+        cevap = await agent.sor(body.prompt, konum, gecmis=await _kapsamli(body.isletme_id, _defterli(hb, gecmis)))
     except Exception as e:
         kod, durum, mesaj = _hata_siniflandir(e)
         if kod == "yapilandirma":
@@ -79,7 +82,38 @@ async def send_prompt(
         raise HTTPException(status_code=durum, detail=mesaj, headers=basliklar) from e
 
     await oturum.kaydet(user.user_id, sohbet_id, body.prompt, cevap)
-    return await _yanit(cevap, sohbet_id, user.user_id)
+    _kalici_yaz(hb, user.user_id, sohbet_id, body.prompt, cevap)
+    return await _yanit(cevap, sohbet_id, user.user_id, hb)
+
+
+def _defterli(hb: dict, gecmis: list) -> list:
+    """Defter özetini (Tadım'ın bildikleri + hassasiyetler) geçmişin başına ekler."""
+    from langchain_core.messages import SystemMessage
+    metin = hafiza.baglam_metni(hb.get("bilgiler") or [], hb.get("butce"))
+    return ([SystemMessage(content=metin)] if metin else []) + list(gecmis or [])
+
+
+async def _kapsamli(isletme_id, gecmis: list) -> list:
+    """Figma 48 "Tadım'a sor": işletme sayfasından açılan sohbeti o işletmeyle sınırlar."""
+    if not isletme_id:
+        return gecmis
+    from langchain_core.messages import SystemMessage
+    from services.chatbot import db
+    from services.chatbot.repository import business_repo
+    try:
+        ad = ((await business_repo.by_ids(db.business_http(), [isletme_id])) or [{}])[0].get("business_name")
+    except Exception:  # noqa: BLE001 — ad bulunamazsa kimlikle sınırlamak yine yeterli
+        ad = None
+    not_ = (f"KAPSAM: Kullanıcı {ad or 'bir işletmenin'} sayfasından soruyor (business_id={isletme_id}). "
+            "Cevaplarını bu işletmeyle sınırla; araçlara business_ids=[bu kimlik] ver. Kimliği yazma.")
+    return [SystemMessage(content=not_)] + list(gecmis)
+
+
+def _kalici_yaz(hb: dict, kullanici: str, sohbet_id: str, soru: str, cevap: dict) -> None:
+    """Rıza varsa turu kalıcı geçmişe yaz ve tercih çıkar — ikisi de yanıttan SONRA, arka planda."""
+    if hb.get("acik"):
+        asyncio.create_task(hafiza.tur_kaydet(kullanici, sohbet_id, soru, cevap))
+        asyncio.create_task(hafiza.bilgi_cikar(kullanici, soru))
 
 
 # OpenAI tarafı yoğun/erişilemez: kütüphane 4 kez denedi, yine olmadı. İstemci bu kadar
@@ -104,7 +138,7 @@ def _hata_siniflandir(e: Exception) -> "tuple[str, int, str]":
     return "genel", 502, "Asistan yanıt üretemedi."
 
 
-async def _yanit(cevap: dict, sohbet_id: str, kullanici: str) -> PromptResponse:
+async def _yanit(cevap: dict, sohbet_id: str, kullanici: str, hb: "dict | None" = None) -> PromptResponse:
     return PromptResponse(
         type=cevap.get("type", "text"),
         text=cevap.get("text"),
@@ -112,7 +146,9 @@ async def _yanit(cevap: dict, sohbet_id: str, kullanici: str) -> PromptResponse:
         used_tools=cevap.get("used_tools") or [],
         sohbet_id=sohbet_id,
         durum=cevap.get("durum"),
+        kuponlar=cevap.get("kuponlar"),
         kota=await kota_durumu("chatbot", kullanici, SOHBET_KOTA, SOHBET_PENCERE),
+        hafiza=({"acik": bool(hb.get("acik")), "soruldu": bool(hb.get("soruldu", True))} if hb else None),
     )
 
 
@@ -120,7 +156,14 @@ async def _oturum_ac(kullanici: str, istenen: "str | None") -> "tuple[str, list]
     """Chef v2 oturum hafızası: geçerli bir sohbet_id geldiyse önceki turları yükler,
     gelmediyse yeni sohbet kimliği üretir. Anahtar kullanıcıya özel (oturum.py)."""
     if oturum.gecerli_mi(istenen):
-        return istenen, oturum.mesajlara_cevir(await oturum.yukle(kullanici, istenen))
+        kayit = await oturum.yukle(kullanici, istenen)
+        if not kayit.get("mesajlar"):
+            # Redis oturumu (24 sa) düşmüş eski sohbete dönüş (Figma 38): rıza varken kalıcı
+            # geçmişe yazılmışsa son mesajlarla devam et.
+            eski = await hafiza.eski_sohbet(kullanici, istenen)
+            kayit = {"ozet": None, "mesajlar": [{"rol": m["rol"], "metin": m["metin"], "kartlar": m.get("kartlar")}
+                                                for m in eski]}
+        return istenen, oturum.mesajlara_cevir(kayit)
     return oturum.yeni_sohbet_id(), []
 
 
@@ -161,12 +204,17 @@ async def send_prompt_stream(
         # Graph TEK bir görevde koşar, olayları kuyruğa bırakır. Kimlik bu görevin
         # İÇİNDE konuluyor: tool'lar contextvar'ı buradan görür (#14 — kimlik yalnızca JWT'den).
         kimlik.ayarla(user.user_id)
+        kimlik.rol_ayarla(user.role)
         try:
-            sohbet_id, gecmis = await _oturum_ac(user.user_id, body.sohbet_id)
+            (sohbet_id, gecmis), hb = await asyncio.gather(
+                _oturum_ac(user.user_id, body.sohbet_id), hafiza.baglam(user.user_id))
+            kimlik.butce_ayarla(hb.get("butce"))
+            gecmis = await _kapsamli(body.isletme_id, _defterli(hb, gecmis))
             async for olay, veri in agent.sor_akis(body.prompt, konum, gecmis=gecmis):
                 if olay == "sonuc":
                     await oturum.kaydet(user.user_id, sohbet_id, body.prompt, veri)
-                    veri = (await _yanit(veri, sohbet_id, user.user_id)).model_dump()
+                    _kalici_yaz(hb, user.user_id, sohbet_id, body.prompt, veri)
+                    veri = (await _yanit(veri, sohbet_id, user.user_id, hb)).model_dump()
                 await kuyruk.put(_sse(olay, veri))
         except Exception as e:
             kod, _, mesaj = _hata_siniflandir(e)
@@ -323,3 +371,53 @@ async def internal_refresh_summary(business_id: str, force: bool = False):
     except Exception as e:
         log.error("Ozet uretimi basarisiz (business=%s): %s", business_id, e)
         raise HTTPException(status_code=502, detail="Özet üretilemedi.") from e
+
+
+# ---------------------------------------------------------------------------
+# Figma 07 bağlamsal açılış + 47 bildirimden açılış — LLM YOK, kural tabanlı (anında, ücretsiz)
+# ---------------------------------------------------------------------------
+_OGUN = ((5, 11, "kahvaltı", "Günaydın! Kahvaltıya ne dersin?"),
+         (11, 16, "öğle", "Öğle arası geldi. Hızlı ve doyurucu bir şey mi?"),
+         (16, 23, "akşam", "Bu akşam canın ne çekiyor?"),
+         (23, 29, "gece", "Gece acıktın mı? Açık yerlere bakayım."))
+_BILDIRIM = {
+    "kampanya": ("Yeni bir fırsat var, birlikte bakalım mı?", "Bu kampanyayı göster"),
+    "cekilis": ("Çekilişin sonuçlandı. Sonucuna bakalım mı?", "Çekiliş sonucum"),
+    "rezervasyon": ("Rezervasyonunla ilgili bir güncelleme var.", "Rezervasyonlarım"),
+}
+
+
+@router.get("/acilis")
+async def acilis(
+    lat: "float | None" = None, lng: "float | None" = None, kaynak: "str | None" = None,
+    user: CurrentUser = Depends(get_current_user),
+) -> dict:
+    """Tadım'ın İLK mesajı: saat + (varsa) yakındaki açık yer ve fırsat sayısı ya da bildirim bağlamı.
+    Hava durumu YOK (veri kaynağı yok; uydurmak yerine söylenmiyor)."""
+    from datetime import datetime, timedelta, timezone
+    from services.chatbot import db
+    from services.chatbot.repository import business_repo
+
+    if kaynak in _BILDIRIM:
+        selam, cip = _BILDIRIM[kaynak]
+        return {"selam": selam, "alt": None, "ogun": None, "cipler": [cip, "Bana bir şey öner"]}
+    saat = datetime.now(timezone(timedelta(hours=3))).hour
+    _, _, ogun, selam = next(o for o in _OGUN if o[0] <= (saat if saat >= 5 else saat + 24) < o[1])
+    alt, cipler = None, ["Bana bir şey öner", "En ucuz yemekler"]
+    if lat is not None and lng is not None:
+        try:
+            yakin, firsat = await asyncio.gather(
+                business_repo.nearby(db.business_http(), lat, lng, 2000, 20),
+                business_repo.yakin_firsatlar(db.business_http(), lat, lng),
+            )
+            acik = sum(1 for b in yakin if b.get("open_now"))
+            firsat_sayisi = len(firsat.get("kampanyalar") or []) + len(firsat.get("cekilisler") or [])
+            parcalar = [f"2 km içinde {acik} açık yer"] if acik else []
+            if firsat_sayisi:
+                parcalar.append(f"{firsat_sayisi} fırsat")
+            alt = " · ".join(parcalar) or None
+            cipler = (["Yakınımda ne var?"] + (["Fırsatlar"] if firsat_sayisi else [])
+                      + (["Akşam planı yap"] if ogun == "akşam" else []) + ["Bana bir şey öner"])
+        except Exception as e:  # noqa: BLE001 — açılış mesajı best-effort
+            log.warning("acilis baglami alinamadi: %s", e)
+    return {"selam": selam, "alt": alt, "ogun": ogun, "cipler": cipler[:4]}

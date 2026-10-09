@@ -1,7 +1,7 @@
 """
 Çıkarım — metin → etiket indeksleri (eski projedeki predict + calculate_output birleşimi).
 
-  clean_text → tokenize (max_length=128) → model (sigmoid olasılıklar) → eşik 0.5 üstü indeksler.
+  clean_text → tokenize (max_length=128) → model (sigmoid olasılıklar) → eşik 0.2 üstü indeksler.
   Hiçbir etiket eşiği geçemezse → [7] (belirsiz).
 """
 
@@ -10,7 +10,12 @@ import torch
 from services.nlp.nlp_model import model, tokenizer
 from services.nlp.preprocess import clean_text
 
-_THRESHOLD = 0.5
+# 0.5 → 0.2 (2026-10-09, #38): 0.5'te model çekingendi (precision 0,75 / recall 0,66, gerçek
+# şikâyetleri "belirsiz"e atıyordu). 102 bağımsız örnekte 2 katlı çapraz doğrulama: 0.2, iki
+# yarının da en kötüsünü en yükseğe taşıyan tek eşik (mikro F1 0,65→0,78 ve 0,76→0,84; precision
+# 0,815). Etiket başına eşik reddedildi: katlar arasında 0,15↔0,70 oynuyordu (100 örnekte ezber).
+# Ayrıntı: tests/olcum/bert_olcum.json · scripts/bert_olcum.py · hafiza/faz4.md #38.
+_THRESHOLD = 0.2
 _BELIRSIZ = 7   # LABELS[7] = "belirsiz"
 
 

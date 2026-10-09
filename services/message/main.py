@@ -16,6 +16,7 @@ ayarı önbelleği) açılır, kapanışta düzgünce bırakılır.
     python -m uvicorn services.message.main:app --reload --port 8007
 """
 
+from shared import izleme
 import os
 from contextlib import asynccontextmanager
 
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI):
 setup_logging("message")
 
 app = FastAPI(title="Message Service", lifespan=lifespan)
+izleme.kur(app, "message")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "message")
 
 # /metrics — prometheus compose ağı içinden doğrudan sorar, gateway dışarı açmaz.

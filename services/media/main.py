@@ -8,6 +8,7 @@ Google Cloud Storage'a yükleyip URL döner. DB YOK — durum bilgisi tutmaz (st
     python -m uvicorn services.media.main:app --reload --port 8003
 """
 
+from shared import izleme
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -23,6 +24,7 @@ from services.media.routers.media import router as media_router
 setup_logging("media")
 
 app = FastAPI(title="Media Service")
+izleme.kur(app, "media")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "media")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).

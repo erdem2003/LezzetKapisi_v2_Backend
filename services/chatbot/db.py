@@ -33,6 +33,7 @@ _HTTP_TIMEOUT = 10  # saniye
 
 _menu_http: "httpx.AsyncClient | None" = None
 _business_http: "httpx.AsyncClient | None" = None
+_user_http: "httpx.AsyncClient | None" = None
 
 
 async def init_pools() -> None:
@@ -41,9 +42,11 @@ async def init_pools() -> None:
     Ad hâlâ `init_pools` (çoğul) — DB havuzları gitti ama main.py/tests bu adı
     çağırıyor; anlamsız bir yeniden adlandırma için diff büyütmeye değmedi.
     """
-    global _menu_http, _business_http
+    global _menu_http, _business_http, _user_http
     _menu_http = httpx.AsyncClient(base_url=settings.menu_service_url, timeout=_HTTP_TIMEOUT)
     _business_http = httpx.AsyncClient(base_url=settings.business_service_url, timeout=_HTTP_TIMEOUT)
+    # Hafıza best-effort: kısa zaman aşımı, user servisi yavaşsa Chef beklemesin.
+    _user_http = httpx.AsyncClient(base_url=settings.user_service_url, timeout=3)
 
 
 async def close_pools() -> None:
@@ -51,12 +54,19 @@ async def close_pools() -> None:
         await _menu_http.aclose()
     if _business_http is not None:
         await _business_http.aclose()
+    if _user_http is not None:
+        await _user_http.aclose()
 
 
 def menu_http() -> httpx.AsyncClient:
     """Menu servisinin internal uçlarına giden PAYLAŞILAN istemci (base_url = ayarlanmış
     MENU_SERVICE_URL) — repository fonksiyonları buradan sonra SADECE göreli yol verir."""
     return _menu_http
+
+
+def user_http() -> "httpx.AsyncClient | None":
+    """User servisinin Chef hafıza iç uçları (Defter + sohbet geçmişi)."""
+    return _user_http
 
 
 def business_http() -> httpx.AsyncClient:

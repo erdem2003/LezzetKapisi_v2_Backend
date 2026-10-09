@@ -12,6 +12,7 @@ kapatır (close_pool). Havuz ilk istekten önce hazır olur (bkz. db.py yarış 
     python -m uvicorn services.business.main:app --reload --port 8002
 """
 
+from shared import izleme
 import os
 from contextlib import asynccontextmanager
 
@@ -29,6 +30,7 @@ from services.business.routers.admin_internal import router as admin_internal_ro
 from services.business.routers.admin import router as admin_router
 from services.business.routers.businesses import router as businesses_router
 from services.business.routers.cekilis import router as cekilis_router
+from services.business.routers.chef_ic import router as chef_ic_router
 from services.business.routers.doluluk import router as doluluk_router
 from services.business.routers.rezervasyon import router as rezervasyon_router
 from services.business.routers.geo import router as geo_router
@@ -55,6 +57,7 @@ async def lifespan(app: FastAPI):
 setup_logging("business")
 
 app = FastAPI(title="Business Service", lifespan=lifespan)
+izleme.kur(app, "business")   # #55 OpenTelemetry — OTEL_EXPORTER_OTLP_ENDPOINT yoksa no-op
 install_request_id(app, "business")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
@@ -85,6 +88,7 @@ app.include_router(businesses_router)
 # /business-api/cekilisler/* uçları (#51 — işletme çekilişi, ayrı dosya: businesses.py
 # zaten 1300+ satır)
 app.include_router(cekilis_router)
+app.include_router(chef_ic_router)       # Chef v2 eylem kartları (salt okunur)
 # Faz 10: çalışanlar, anlık doluluk, salon
 app.include_router(doluluk_router)
 # Faz 11: masa rezervasyonu

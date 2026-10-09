@@ -60,7 +60,7 @@ devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-09-26 — Faz 11: #83–#87 tamamlandı — masa rezervasyonu (uygun saat, işletme ayarlı onay, iptal süresi + gelmeme engeli, hatırlatma; ödeme yok). Bkz. `faz11.md`.
+**Son güncelleme:** 2026-10-09 — Chef v1 kapandı (hız, oturum hafızası, öneri motoru, durum ekranları; telefonda doğrulandı, `chef-v2.md` §15–§20). Faz 12 #30 ✅ (bkz. `faz12.md`). Kalan her şey için Faz 13 eklendi.
 Önceki: 2026-09-26 — Faz 10: #76–#82 tamamlandı — çalışan hesapları, anlık doluluk +
 kuyruk + bekleme, izometrik salon (kat/bölüm, manzara, düzenleyici), haber ver, gerçek popüler
 saatler, keşif rozeti + "şimdi sakin"/manzara filtresi, günlük rapor. Bkz. `faz10.md`.
@@ -120,9 +120,9 @@ Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamland
 | **#27** | Etiket trendi + erken uyarı | A3 | 🟡⭐ | ✅ | **Yok** (etiket sayacı olmadığı için yapamıyorlar) |
 | **#15** | Yorum özeti (LLM) | C1 · G12a | 🟢⭐ | ✅ | Google "Know before you go" · Yelp Assistant |
 | **#17** | Fotoğrafla arama (YOLO'yu ürüne bağla) | C2 · G13 | 🟡⭐ | ✅ | Google Lens kısmen; yemek→işletme zinciri **kurulmamış** |
-| **#28** | İşletmeye haftalık aksiyon kartı | YENİ | 🟡⭐ | ⏸ | Veri veriyorlar; **ne yapması gerektiğini söylemiyorlar** |
-| **#31** | Gastro-pasaport / ilçe fethi | YENİ | 🟢 | ⏸ | Beli · Foursquare oyunlaştırıyor; coğrafi+kategorik ikisi birden yok |
-| **#33** | Bütçe modu ("öğrenci modu") | YENİ | 🟢 | ⏸ | Fiyat filtresi var; **kalıcı mod** olarak yok |
+| **#28** | İşletmeye haftalık aksiyon kartı | YENİ | 🟡⭐ | ✅ | Veri veriyorlar; **ne yapması gerektiğini söylemiyorlar** |
+| **#31** | Gastro-pasaport / ilçe fethi | YENİ | 🟢 | ✅ | Beli · Foursquare oyunlaştırıyor; coğrafi+kategorik ikisi birden yok |
+| **#33** | Bütçe modu ("öğrenci modu") | YENİ | 🟢 | ✅ | Fiyat filtresi var; **kalıcı mod** olarak yok |
 | **#30** | "Nerede yesek?" grup kararı | YENİ | 🟡 | 🔄 Faz 12 | **Yok** |
 
 ### Faz 2.5 — Kademeli güven: ziyaret doğrulaması → `faz2.md`
@@ -164,7 +164,7 @@ Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamland
 
 | # | Madde | Eski ad | Maliyet | Durum |
 |---|-------|---------|---------|-------|
-| **#38** | BERT modelinin ölçümü (F1 / precision / recall) | C5 | 🟢⭐ | ⬜ |
+| **#38** | BERT modelinin ölçümü (F1 / precision / recall) | C5 | 🟢⭐ | ✅ |
 | **#39** | CI/CD — GitHub Actions | D1 | 🟢⭐ | ✅ |
 | **#40** | Yük testi (p95, cache A/B, worker hızı) | D2 | 🟢⭐ | ✅ |
 | **#42** | Mutabakat taraması (`classified=false`) | D5 | 🟢 | ✅ |
@@ -213,8 +213,8 @@ Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamland
 |---|-------|---------|-------|------------|
 | **#52** | Admin rolü (`credentials.role` CHECK'e ekle, JWT claim, gateway yetkilendirme, mobil `GateViewModel` üçüncü dal) | 🟢 | ✅ | — |
 | **#53** | Admin bildirim yayını (tüm / yalnız kullanıcı / yalnız işletme hedefli) | 🟢 | ✅ | #52 · **#13**'ün fan-out deseni |
-| **#54** | Admin gözlemlenebilirlik paneli (mobil ekran, Grafana/Prometheus verisini gösterir) | 🟡 | 🔄 | #52 · **#41 ✅ (karşılandı)** |
-| **#55** | Dağıtık iz (OpenTelemetry + Jaeger/Tempo) | 🔴 | ⏸ | #41'den **ayrı ve daha pahalı** — bkz. not |
+| **#54** | Admin gözlemlenebilirlik paneli (mobil ekran, Grafana/Prometheus verisini gösterir) | 🟡 | ✅ | #52 · **#41 ✅ (karşılandı)** |
+| **#55** | Dağıtık iz (OpenTelemetry + Jaeger/Tempo) | 🔴 | ✅ | #41'den **ayrı ve daha pahalı** — bkz. not |
 
 > **#52 not:** `services/auth/migrations/20260726120000_create_auth_tables.sql`'deki
 > `CHECK (role = ANY (ARRAY['user','business']))` üçüncü değeri alacak şekilde yeni migration
@@ -363,8 +363,8 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 
 | # | Madde | Maliyet | Durum | Bağımlılık |
 |---|-------|---------|-------|------------|
-| **#30** | Grup kararı: arkadaşlarla karar odası, çoklu onay, kazanana rezervasyon | 🟡 | 🔄 | #63 · #84 |
-| **#88** | Chef rezervasyon yapsın (LangGraph tool → Faz 11 `uygun`/`olustur`) | 🟡 | ⏸ | #14 · #84 |
+| **#30** | Grup kararı: arkadaşlarla karar odası, çoklu onay, kazanana rezervasyon | 🟡 | ✅ | #63 · #84 |
+| **#88** | Chef rezervasyon yapsın (LangGraph tool → Faz 11 `uygun`/`olustur`) | 🟡 | ✅ | #14 · #84 |
 
 > **#88 notu:** kullanıcı "hafızada kalsın, şimdilik yapmayalım" dedi (2026-09-26).
 
@@ -373,6 +373,24 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 > Beli tarzı ikili karşılaştırmalı kişisel sıralama · müdavim rozeti (Swarm) · iki işletmeyi kıyasla ·
 > yıllık seçki ödülü · son dakika fırsatı (gel-al, ödeme yok).
 
+
+### Faz 13 — Chef v2/v3 + kalan maddeler (production hariç) → `chef-v2.md` §21
+
+> **Karar (2026-10-09, kullanıcı):** production'a çıkış hariç kalan bütün işler yapılacak.
+> Mimari kararlar: Chef kalıcı hafızası (Defter + sohbet geçmişi) **user_db**'de, Chef iç uçla
+> erişir · #55 OpenTelemetry **`--profile tracing` arkasında Jaeger** (RAM dar; kapalıyken iz yok).
+
+| # | Madde | Durum |
+|---|-------|-------|
+| **F13.1** | Tadım animasyonları (Figma 569:39/153) · AdMob test cihazı · liste kaydırma | ✅ (cihaz doğrulaması bekliyor) |
+| **#38** | BERT ölçümü (F1 / precision / recall) — eşik 0.5→0.2, mikro F1 0,70→0,81 | ✅ |
+| **#88** | Chef eylemleri: rezervasyon taslağı + mobil onay (interrupt gerekmedi), saat doldu, iptal, çekiliş sonucu, fırsatlar | ✅ backend · mobil ✅ |
+| **F13.4** | Chef kalıcı hafıza: Defter, sohbet geçmişi, hafızayı sil, hafıza kapalı (KVKK açık rıza) | ✅ backend · mobil 🔄 |
+| **F13.5** | Chef bağlamı: fotoğrafla sor, akşam planı, bağlamsal/bildirimden açılış, Tadım'a sor, paylaş, yemek karşılaştırma, şehir/ilçe, misafir | ✅ backend · mobil 🔄 |
+| **#28** | İşletme Chef'i (5 ekran) + haftalık aksiyon kartı | ✅ backend · mobil 🔄 |
+| **F13.7** | Chef'te grup oylaması (Faz 12'ye bağlı) | ✅ backend · mobil 🔄 |
+| **#31 · #33** | Gastro-pasaport (damga defteri) · bütçe modu (Keşfet anahtarı) — seçildi | ✅ backend · mobil ⬜ |
+| **#54 · #55** | #54 native özet zaten bitmişti (pano güncel değildi) · #55 OTel + Jaeger (`--profile tracing`), uçtan uca doğrulandı | ✅ |
 
 ---
 

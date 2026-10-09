@@ -1410,3 +1410,69 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
             )
             # Kendi profili (varsa): stats/stars/comments CASCADE ile birlikte gider.
             await conn.execute("DELETE FROM businesses WHERE business_id = $1", business_id)
+
+
+# ---------------------------------------------------------------------------
+# İşletme Chef'i (Faz 13.6 · chef-v2.md §25) — salt okunur özetler
+# ---------------------------------------------------------------------------
+async def iki_hafta(db: DB, business_id: UUID) -> asyncpg.Record:
+    """Bu hafta (son 7 gün) ve geçen hafta (7–14 gün önce): oy sayısı, ortalama, yorum sayısı."""
+    return await db.fetchrow(
+        """
+        SELECT
+          count(*) FILTER (WHERE s.created_at > now() - interval '7 days')                    AS bu_oy,
+          avg(s.star_value) FILTER (WHERE s.created_at > now() - interval '7 days')           AS bu_ort,
+          count(*) FILTER (WHERE s.created_at <= now() - interval '7 days')                   AS gecen_oy,
+          avg(s.star_value) FILTER (WHERE s.created_at <= now() - interval '7 days')          AS gecen_ort,
+          (SELECT count(*) FROM business_comments c WHERE c.business_id = $1 AND c.status = 'visible'
+              AND c.created_at > now() - interval '7 days')                                  AS bu_yorum,
+          (SELECT count(*) FROM business_comments c WHERE c.business_id = $1 AND c.status = 'visible'
+              AND c.created_at <= now() - interval '7 days' AND c.created_at > now() - interval '14 days') AS gecen_yorum
+        FROM business_stars s
+        WHERE s.business_id = $1 AND s.created_at > now() - interval '14 days'
+        """,
+        business_id,
+    )
+
+
+async def ornek_sikayet(db: DB, business_id: UUID, etiket: int) -> "asyncpg.Record | None":
+    """Son 4 haftada verilen etiketi taşıyan en yeni görünür yorum ("düşüşün kaynağı" örneği)."""
+    return await db.fetchrow(
+        """SELECT comment, created_at FROM business_comments
+            WHERE business_id = $1 AND status = 'visible' AND classified = true
+              AND $2 = ANY(labels) AND created_at > now() - interval '28 days'
+            ORDER BY created_at DESC LIMIT 1""",
+        business_id, etiket,
+    )
+
+
+async def vizeler(db: DB, user_id: UUID, plaka: "str | None") -> dict:
+    """#31 ilçe vizeleri: kullanıcının puan/yorum verdiği işletmelerin ilçeleri. `plaka` yoksa en
+    çok ziyaret edilen il. "Sıradaki": o ilde gidilmemiş, en çok işletmesi olan ilçe."""
+    gidilen = await db.fetch(
+        """
+        SELECT b.city, b.district, count(*) AS sayi
+          FROM businesses b
+         WHERE b.district IS NOT NULL AND b.business_id IN (
+               SELECT business_id FROM business_stars WHERE sender_id = $1
+               UNION SELECT business_id FROM business_comments WHERE sender_id = $1)
+         GROUP BY b.city, b.district
+        """,
+        user_id,
+    )
+    if plaka is None:
+        iller: dict = {}
+        for r in gidilen:
+            iller[r["city"]] = iller.get(r["city"], 0) + r["sayi"]
+        plaka = max(iller, key=iller.get) if iller else None
+    if plaka is None:
+        return {"plaka": None, "toplam_ilce": 0, "ilceler": [], "siradaki": None}
+    ilceler = sorted({r["district"] for r in gidilen if r["city"] == plaka})
+    toplam = await db.fetchval("SELECT count(*) FROM districts WHERE city_plate = $1", plaka)
+    siradaki = await db.fetchval(
+        """SELECT district FROM businesses
+            WHERE city = $1 AND district IS NOT NULL AND NOT (district = ANY($2::text[]))
+            GROUP BY district ORDER BY count(*) DESC, district LIMIT 1""",
+        plaka, ilceler,
+    )
+    return {"plaka": plaka, "toplam_ilce": toplam or 0, "ilceler": ilceler, "siradaki": siradaki}

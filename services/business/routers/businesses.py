@@ -241,6 +241,14 @@ async def create_business(
 # me (GATE kontrolü)  — {id}'DEN ÖNCE tanımlı olmalı
 # Burayada cache atmalıyım.
 # ---------------------------------------------------------------------------
+@router.get("/businesses/me/vizeler")
+async def ilce_vizeleri(city: str | None = Query(default=None, pattern=r"^\d{2}$"),
+                        user: CurrentUser = Depends(get_current_user)):
+    """#31 Gastro-pasaport "vizeler" — puan ya da yorum verdiğin işletmelerin ilçeleri.
+    `/businesses/me`'den ÖNCE: sabit yol, `{business_id}` tarafından yutulmasın."""
+    return await br.vizeler(get_pool(), UUID(user.user_id), city)
+
+
 @router.get("/businesses/me", response_model=BusinessOut)
 async def get_my_business(user: CurrentUser = Depends(get_current_user)):
     """Kendi profilim. 404 → kişiselleştirme YAPILMAMIŞ (mobil GATE bunu görüp

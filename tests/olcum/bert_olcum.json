@@ -1,0 +1,536 @@
+{
+ "ornek_sayisi": 102,
+ "esik_0_5": {
+  "etiketler": [
+   {
+    "etiket": "hijyen",
+    "precision": 0.778,
+    "recall": 0.467,
+    "f1": 0.583,
+    "destek": 15,
+    "esik": 0.5
+   },
+   {
+    "etiket": "kurye",
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "destek": 16,
+    "esik": 0.5
+   },
+   {
+    "etiket": "kotu_lezzet",
+    "precision": 0.917,
+    "recall": 0.688,
+    "f1": 0.786,
+    "destek": 16,
+    "esik": 0.5
+   },
+   {
+    "etiket": "porsiyon",
+    "precision": 1.0,
+    "recall": 0.714,
+    "f1": 0.833,
+    "destek": 14,
+    "esik": 0.5
+   },
+   {
+    "etiket": "eksik_urun",
+    "precision": 0.917,
+    "recall": 0.733,
+    "f1": 0.815,
+    "destek": 15,
+    "esik": 0.5
+   },
+   {
+    "etiket": "fiyat_problemi",
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.667,
+    "destek": 16,
+    "esik": 0.5
+   },
+   {
+    "etiket": "genel_olumlu",
+    "precision": 0.812,
+    "recall": 0.722,
+    "f1": 0.765,
+    "destek": 18,
+    "esik": 0.5
+   },
+   {
+    "etiket": "belirsiz",
+    "precision": 0.269,
+    "recall": 0.7,
+    "f1": 0.389,
+    "destek": 10,
+    "esik": 0.5
+   }
+  ],
+  "mikro": {
+   "precision": 0.752,
+   "recall": 0.658,
+   "f1": 0.702
+  },
+  "makro_f1": 0.712,
+  "hamming_kaybi": 0.0821,
+  "tam_isabet_orani": 0.647
+ },
+ "ayarli_esikler": [
+  0.1,
+  0.2,
+  0.55,
+  0.2,
+  0.15,
+  0.2,
+  0.7,
+  0.5
+ ],
+ "esik_ayarli": {
+  "etiketler": [
+   {
+    "etiket": "hijyen",
+    "precision": 0.722,
+    "recall": 0.867,
+    "f1": 0.788,
+    "destek": 15,
+    "esik": 0.1
+   },
+   {
+    "etiket": "kurye",
+    "precision": 0.941,
+    "recall": 1.0,
+    "f1": 0.97,
+    "destek": 16,
+    "esik": 0.2
+   },
+   {
+    "etiket": "kotu_lezzet",
+    "precision": 1.0,
+    "recall": 0.688,
+    "f1": 0.815,
+    "destek": 16,
+    "esik": 0.55
+   },
+   {
+    "etiket": "porsiyon",
+    "precision": 1.0,
+    "recall": 0.929,
+    "f1": 0.963,
+    "destek": 14,
+    "esik": 0.2
+   },
+   {
+    "etiket": "eksik_urun",
+    "precision": 0.833,
+    "recall": 1.0,
+    "f1": 0.909,
+    "destek": 15,
+    "esik": 0.15
+   },
+   {
+    "etiket": "fiyat_problemi",
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "destek": 16,
+    "esik": 0.2
+   },
+   {
+    "etiket": "genel_olumlu",
+    "precision": 0.929,
+    "recall": 0.722,
+    "f1": 0.813,
+    "destek": 18,
+    "esik": 0.7
+   },
+   {
+    "etiket": "belirsiz",
+    "precision": 0.7,
+    "recall": 0.7,
+    "f1": 0.7,
+    "destek": 10,
+    "esik": 0.5
+   }
+  ],
+  "mikro": {
+   "precision": 0.885,
+   "recall": 0.833,
+   "f1": 0.858
+  },
+  "makro_f1": 0.852,
+  "hamming_kaybi": 0.0404,
+  "tam_isabet_orani": 0.784
+ },
+ "capraz_dogrulama": [
+  {
+   "esikler": [
+    0.1,
+    0.2,
+    0.1,
+    0.5,
+    0.15,
+    0.2,
+    0.15,
+    0.5
+   ],
+   "olcum_yarisi_0_5": 0.649,
+   "olcum_yarisi_ayarli": 0.736
+  },
+  {
+   "esikler": [
+    0.35,
+    0.3,
+    0.55,
+    0.2,
+    0.35,
+    0.05,
+    0.7,
+    0.5
+   ],
+   "olcum_yarisi_0_5": 0.757,
+   "olcum_yarisi_ayarli": 0.817
+  }
+ ],
+ "hatali_ornekler": [
+  {
+   "metin": "Masalar yapış yapıştı, çatalda yemek artığı vardı.",
+   "gercek": [
+    "hijyen"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Mutfak açık, çalışanlar eldivensiz ve bonesiz çalışıyordu.",
+   "gercek": [
+    "hijyen"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Yerde hamamböceği gördüm, bir daha gelmem.",
+   "gercek": [
+    "hijyen"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Garson burnunu silip aynı elle tabağı getirdi.",
+   "gercek": [
+    "hijyen"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Motorcu poşeti yere koyup gitti, zili bile çalmadı.",
+   "gercek": [
+    "kurye"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Teslimat elemanı para üstünü vermedi.",
+   "gercek": [
+    "kurye"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Siparişim iki saat sonra geldi, kimse özür bile dilemedi.",
+   "gercek": [
+    "kurye"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Et kokuyordu, bayat olduğu belliydi.",
+   "gercek": [
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "hijyen"
+   ]
+  },
+  {
+   "metin": "Pizza yanmıştı, altı kömür gibiydi.",
+   "gercek": [
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Balık taze değildi, ağır bir koku vardı.",
+   "gercek": [
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "hijyen"
+   ]
+  },
+  {
+   "metin": "Tabağın yarısı boştu, üç köfte koymuşlar.",
+   "gercek": [
+    "porsiyon"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Kumpirin içi neredeyse boştu, malzeme çok azdı.",
+   "gercek": [
+    "porsiyon"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Çorba kasesi yarım doldurulmuştu.",
+   "gercek": [
+    "porsiyon"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Sosları koymamışlar, çatal bıçak da yoktu.",
+   "gercek": [
+    "eksik_urun"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Ekmek koymayı unutmuşlar, kuru kuru yedik.",
+   "gercek": [
+    "eksik_urun"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Bir dürüme 400 lira istediler, fahiş.",
+   "gercek": [
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Fiyat performans açısından çok kötü.",
+   "gercek": [
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Aynı yemeği yan dükkanda yarı fiyatına yiyebilirsiniz.",
+   "gercek": [
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Hesap beklediğimizin çok üstünde geldi.",
+   "gercek": [
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "genel_olumlu"
+   ]
+  },
+  {
+   "metin": "Menüde vegan seçenek var mı acaba?",
+   "gercek": [
+    "belirsiz"
+   ],
+   "tahmin": [
+    "eksik_urun"
+   ]
+  },
+  {
+   "metin": "İlk kez denedim.",
+   "gercek": [
+    "belirsiz"
+   ],
+   "tahmin": [
+    "genel_olumlu"
+   ]
+  },
+  {
+   "metin": "Sipariş verdim.",
+   "gercek": [
+    "belirsiz"
+   ],
+   "tahmin": [
+    "genel_olumlu"
+   ]
+  },
+  {
+   "metin": "Hem pahalı hem de porsiyonlar çok küçük.",
+   "gercek": [
+    "fiyat_problemi",
+    "porsiyon"
+   ],
+   "tahmin": [
+    "porsiyon"
+   ]
+  },
+  {
+   "metin": "Lezzet berbattı, üstelik fiyatı da uçuk.",
+   "gercek": [
+    "kotu_lezzet",
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "kotu_lezzet"
+   ]
+  },
+  {
+   "metin": "Kurye geç geldi ve içecek eksikti.",
+   "gercek": [
+    "kurye",
+    "eksik_urun"
+   ],
+   "tahmin": [
+    "kurye"
+   ]
+  },
+  {
+   "metin": "Masalar kirliydi ve yemek tatsızdı.",
+   "gercek": [
+    "hijyen",
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "kotu_lezzet"
+   ]
+  },
+  {
+   "metin": "Yemek çok güzeldi ama fiyatlar biraz yüksek.",
+   "gercek": [
+    "genel_olumlu",
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "fiyat_problemi"
+   ]
+  },
+  {
+   "metin": "Tadı harikaydı fakat porsiyon doyurmadı.",
+   "gercek": [
+    "genel_olumlu",
+    "porsiyon"
+   ],
+   "tahmin": [
+    "kotu_lezzet"
+   ]
+  },
+  {
+   "metin": "Lezzetli ama kurye bir saat geç getirdi.",
+   "gercek": [
+    "genel_olumlu",
+    "kurye"
+   ],
+   "tahmin": [
+    "kurye"
+   ]
+  },
+  {
+   "metin": "Tuvaletler pisti, hesap da çok kabarıktı.",
+   "gercek": [
+    "hijyen",
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "fiyat_problemi"
+   ]
+  },
+  {
+   "metin": "Köfte yanmış, ayran da gelmemiş.",
+   "gercek": [
+    "kotu_lezzet",
+    "eksik_urun"
+   ],
+   "tahmin": [
+    "eksik_urun"
+   ]
+  },
+  {
+   "metin": "Teslimat geç, porsiyon küçük, fiyat yüksek.",
+   "gercek": [
+    "kurye",
+    "porsiyon",
+    "fiyat_problemi"
+   ],
+   "tahmin": [
+    "porsiyon"
+   ]
+  },
+  {
+   "metin": "Ortam güzel ama tabaklar lekeliydi.",
+   "gercek": [
+    "genel_olumlu",
+    "hijyen"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Sos eksik, et de kuru ve tatsızdı.",
+   "gercek": [
+    "eksik_urun",
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "kotu_lezzet"
+   ]
+  },
+  {
+   "metin": "Çok pahalı ama gerçekten lezzetli.",
+   "gercek": [
+    "fiyat_problemi",
+    "genel_olumlu"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  },
+  {
+   "metin": "Garson ilgisizdi, tabakta kıl vardı, yemek de tuzluydu.",
+   "gercek": [
+    "hijyen",
+    "kotu_lezzet"
+   ],
+   "tahmin": [
+    "belirsiz"
+   ]
+  }
+ ]
+}
