@@ -102,3 +102,38 @@ def bos(tip: str, mesaj: str) -> dict:
     daha dürüst cevap ürettiriyor.
     """
     return {"type": tip, "data": [], "count": 0, "note": mesaj}
+
+
+# ---------------------------------------------------------------------------
+# Chef v2 hız: işletme ADINI araç içinde kimliğe çevir (hafiza/chef-v2.md §17)
+# ---------------------------------------------------------------------------
+async def isletme_idleri(business_ids: "list[str] | None",
+                         business_names: "list[str] | None") -> "list[UUID]":
+    """`business_ids` ile `business_names`'i birleştirip geçerli UUID listesi döner.
+
+    NEDEN: menü/en ucuz/karşılaştırma sorularında model önce get_business_id_by_name'i
+    çağırıp ayrı bir LLM turu harcıyordu (~1,5 sn). Ad doğrudan verilirse kimlik burada
+    çözülür. Önce tam ad eşleşmesi (tek istek), bulunamayan her ad için ad araması.
+    Bozuk/uydurma id'ler sessizce atılır (eski `_uuidler` davranışı)."""
+    ids: list[UUID] = []
+    for d in business_ids or []:
+        try:
+            ids.append(UUID(str(d)))
+        except (ValueError, TypeError):
+            continue
+    adlar = [a.strip() for a in (business_names or []) if a and a.strip()]
+    if adlar:
+        bulunan = await business_repo.find_by_names(db.business_http(), adlar)
+        kalan = {a.casefold() for a in adlar} - {(r.get("business_name") or "").casefold() for r in bulunan}
+        for r in bulunan:
+            ids.append(UUID(str(r["business_id"])))
+        for ad in adlar:
+            if ad.casefold() in kalan:
+                yakin = await business_repo.list_businesses(db.business_http(), siralama="puan", text=ad, limit=1)
+                if yakin:
+                    ids.append(UUID(str(yakin[0]["business_id"])))
+    tekil: list[UUID] = []
+    for i in ids:
+        if i not in tekil:
+            tekil.append(i)
+    return tekil

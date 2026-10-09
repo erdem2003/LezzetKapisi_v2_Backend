@@ -18,6 +18,7 @@ from langchain_core.tools import tool
 from services.chatbot import db
 from services.chatbot.repository import menu_repo
 from services.chatbot.tools.common import (
+    isletme_idleri,
     bos,
     isletme_adlarini_ekle,
     limitle,
@@ -96,36 +97,38 @@ async def get_foods_by_category(category_id: int, k: int = 5) -> dict:
 @tool
 async def get_foods_by_price_range(
     min_price: float, max_price: float, category_id: int = 0,
-    business_ids: list[str] = None, k: int = 5,
+    business_ids: list[str] = None, business_names: list[str] = None, k: int = 5,
 ) -> dict:
     """Fiyat ARALIĞINDAKİ ya da bir fiyatın ALTINDAKİ/ÜSTÜNDEKİ yemekleri ucuzdan pahalıya listeler.
 
     Kullanıcı bir fiyat sınırı söylediğinde ("100 ile 200 TL arası", "150 TL altı",
     "300 liraya kadar") HER ZAMAN bunu çağır; get_cheapest_foods sınır uygulamaz.
     Yalnız üst sınır varsa min_price=0, yalnız alt sınır varsa max_price=100000 ver.
-    category_id (0 = filtre yok) ve business_ids ile daraltılabilir.
+    category_id (0 = filtre yok), business_ids ya da business_names (işletme ADI) ile daraltılabilir.
     Örnek: "100-200 TL arası pide", "Aspava'da 150 TL altı ne var".
     """
     return await _liste(
         siralama="ucuz", min_price=min_price, max_price=max_price,
-        category_id=category_id or None, business_ids=_uuidler(business_ids),
+        category_id=category_id or None, business_ids=(await isletme_idleri(business_ids, business_names)) or None,
         limit=limitle(k),
     )
 
 
 @tool
 async def get_cheapest_foods(
-    category_id: int = 0, business_ids: list[str] = None, k: int = 5,
+    category_id: int = 0, business_ids: list[str] = None, business_names: list[str] = None,
+    k: int = 5,
 ) -> dict:
     """En UCUZ yemekleri listeler (fiyat sınırı UYGULAMAZ).
 
     Kullanıcı bir fiyat aralığı ya da sınırı söylediyse bunu DEĞİL get_foods_by_price_range'i çağır.
-    business_ids verilirse yalnızca o işletmelerden seçer (karşılaştırma akışı).
+    business_ids ya da business_names (işletme ADI; id gerekmez) verilirse yalnızca o
+    işletmelerden seçer. Örnek: "Konya Sofrası'nın en ucuzu" → business_names=["Konya Sofrası"].
     category_id verilirse yalnızca o kategoriden.
     """
     return await _liste(
         siralama="ucuz", category_id=category_id or None,
-        business_ids=_uuidler(business_ids), limit=limitle(k),
+        business_ids=(await isletme_idleri(business_ids, business_names)) or None, limit=limitle(k),
     )
 
 
@@ -211,14 +214,16 @@ async def get_random_foods(category_id: int = 0, k: int = 3) -> dict:
 
 @tool
 async def get_foods_by_business(
-    business_ids: list[str], category_id: int = 0, k: int = 10,
+    business_ids: list[str] = None, business_names: list[str] = None,
+    category_id: int = 0, k: int = 10,
 ) -> dict:
     """Verilen işletmelerin menüsündeki yemekleri getirir (puana göre sıralı).
 
-    business_id'leri önce get_business_id_by_name ile al.
-    Örnek: "Aspava'nın menüsünde ne var", "Aspava'da hangi pideler var".
+    İşletmenin ADINI biliyorsan doğrudan business_names ver (get_business_id_by_name
+    çağırmana GEREK YOK); id'si zaten elindeyse business_ids ver.
+    Örnek: "Aspava'nın menüsünde ne var" → business_names=["Aspava"].
     """
-    ids = _uuidler(business_ids)
+    ids = await isletme_idleri(business_ids, business_names)
     if not ids:
         return bos("food_list", "Geçerli işletme id'si verilmedi.")
     return await _liste(

@@ -378,3 +378,21 @@ başlangıç (localhost, §16), eski/yeni temiz karşılaştırma (§16.1), kapa
 p95 açığının nedeni: OpenAI tur süresi bu koşuda %20 yüksek (1,42 → 1,70 sn) ve en yavaş sorular
 3 LLM turlu (ad → id → menü). **Öneri (sonraki iş):** `get_foods_by_business` / `get_cheapest_foods`
 işletme ADINI da kabul etsin, kimliği araç içinde çözsün → bu sorularda bir LLM turu (~1,5 sn) kalkar.
+
+### 17.1 Ad → kimlik turu kaldırıldı (2026-10-09, `tests/olcum/20261009-1115-ad-kimlik.json`)
+
+`tools/common.py:isletme_idleri` — menü, en ucuz, fiyat aralığı, işletme karşılaştırma ve yorum
+etiketleri araçları `business_names` de alır; ad araç içinde çözülür (önce tam ad, bulunamazsa ad
+araması; uydurma ad → boş). Talimatta "işletme adı geçen sorularda get_business_id_by_name
+ÇAĞIRMA" kuralı; karşılaştırma tek adım. 4 yeni test (`test_chatbot_tools.py`).
+
+| Ölçü | Oturum koşusu | Bu koşu | Hedef |
+|---|---|---|---|
+| Araçlı tam yanıt p50 / p95 | 4,6 / 8,9 sn | **4,0 / 6,96 sn** | p95 < 7 ✅ |
+| İlk kelime p95 | 4,1 sn | 4,0 sn | < 5 ✅ |
+| 3+ LLM turlu soru | 4 | 2 | — |
+| İsabet | %100 | %100 | ≥ %90 ✅ |
+
+LLM tur süresi iki koşuda aynı (1,70 / 1,67 sn) → kazanç gerçek, OpenAI dalgalanması değil.
+I02 (yorum etiketleri) hâlâ önce kimlik arıyor; sonuç doğru, bir tur fazla. p95 hedefe çok yakın
+(0,04 sn pay): OpenAI'nin yavaş bir saatinde aşılabilir.

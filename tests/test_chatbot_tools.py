@@ -419,3 +419,27 @@ def test_kisisel_toollar_user_id_parametresi_almaz():
         alanlar = TOOLS_BY_NAME[ad].args_schema.model_fields
         assert "user_id" not in alanlar, f"{ad} user_id parametresi alıyor — gizlilik açığı"
         assert "sender_id" not in alanlar
+
+
+# --- Chef v2: işletme ADI doğrudan (ad → kimlik turu kalktı, hafiza/chef-v2.md §17) ---
+async def test_menu_isletme_adiyla_id_gerekmeden(chatbot_veri):
+    r = await cagir("get_foods_by_business", business_names=["Aspava"])
+    assert {f["food_name"] for f in r["data"]} == {"Adana Kebap", "Mercimek Çorbası"}
+
+
+async def test_karsilastirma_adlarla_tek_adim(chatbot_veri):
+    r = await cagir("compare_businesses", business_names=["Aspava", "Köfteci Yusuf"])
+    assert r["type"] == "comparison_business"
+    assert {b["business_name"] for b in r["data"]} == {"Aspava", "Köfteci Yusuf"}
+
+
+async def test_kismi_ad_aramayla_cozulur_uydurma_ad_bos_doner(chatbot_veri):
+    r = await cagir("get_foods_by_business", business_names=["aspa"])
+    assert r["data"], "tam eşleşme yoksa ad aramasıyla bulunmalı"
+    r = await cagir("get_foods_by_business", business_names=["Böyle Bir Yer Yok 123"])
+    assert not r["data"]
+
+
+async def test_en_ucuz_isletme_adiyla_filtrelenir(chatbot_veri):
+    r = await cagir("get_cheapest_foods", business_names=["Aspava"], k=5)
+    assert r["data"] and all(f["business_name"] == "Aspava" for f in r["data"])

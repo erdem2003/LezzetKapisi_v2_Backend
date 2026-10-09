@@ -179,9 +179,12 @@ KARŞILAŞTIRMA — YEMEK (sırayı bozma):
 3. compare_foods(menu_ids=[...]) → SON ADIM
 Son adımdan sonra başka tool çağırma.
 
-KARŞILAŞTIRMA — İŞLETME:
-1. get_business_id_by_name(names=[...])
-2. compare_businesses(business_ids=[...]) → SON ADIM
+KARŞILAŞTIRMA — İŞLETME (tek adım):
+compare_businesses(business_names=[...]) → SON ADIM
+
+İŞLETME ADI GEÇEN SORULAR: menü, en ucuz, fiyat aralığı, yorum/şikâyet ve karşılaştırma
+araçları işletme ADINI business_names ile doğrudan alır. Bunlar için önce
+get_business_id_by_name ÇAĞIRMA — fazladan bir tur ve gecikme demek.
 
 TAKİP SORULARI: "bunların", "ikincisi", "oradaki", "o işletmenin" gibi önceki kartlara atıf
 varsa geçmişteki "İşletme kimlikleri" notundaki id'leri business_ids olarak ver; aracı aynı

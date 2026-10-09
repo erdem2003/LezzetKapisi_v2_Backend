@@ -15,6 +15,7 @@ from langchain_core.tools import tool
 from services.chatbot import db
 from services.chatbot.repository import business_repo, menu_repo
 from services.chatbot.tools.common import (
+    isletme_idleri,
     LABEL_NAMES,
     bos,
     etiketleri_adlandir,
@@ -192,13 +193,15 @@ async def get_businesses_by_category(category_id: int, city: str = "", k: int = 
 
 
 @tool
-async def compare_businesses(business_ids: list[str]) -> dict:
+async def compare_businesses(business_ids: list[str] = None, business_names: list[str] = None) -> dict:
     """İki veya daha fazla işletmeyi yan yana karşılaştırır.
 
-    KARŞILAŞTIRMA AKIŞININ SON ADIMIDIR. Önce get_business_id_by_name ile
-    id'leri al, sonra buraya ver. Bu tool'dan sonra BAŞKA tool çağırma.
+    İşletme ADLARINI biliyorsan doğrudan business_names ver (tek adım; get_business_id_by_name
+    GEREKMEZ). KARŞILAŞTIRMA AKIŞININ SON ADIMIDIR: bu tool'dan sonra BAŞKA tool çağırma.
+    Örnek: "Kordon Lezzet ile Konya Sofrası'nı karşılaştır" →
+    business_names=["Kordon Lezzet", "Konya Sofrası"].
     """
-    ids = _uuidler(business_ids)
+    ids = await isletme_idleri(business_ids, business_names)
     if len(ids) < 2:
         return bos("comparison_business", "Karşılaştırma için en az iki geçerli işletme id'si gerekli.")
     rows = await business_repo.by_ids(db.business_http(), ids)
@@ -206,16 +209,17 @@ async def compare_businesses(business_ids: list[str]) -> dict:
 
 
 @tool
-async def get_business_labels(business_ids: list[str]) -> dict:
+async def get_business_labels(business_ids: list[str] = None, business_names: list[str] = None) -> dict:
     """Bir işletmenin yorumlarından çıkarılan ŞİKÂYET/ÖVGÜ sayaçlarını getirir.
 
     Etiketler yapay zekânın (BERT) yorumlardan çıkardığı sayılardır:
     hijyen, kurye, kotu_lezzet, porsiyon, eksik_urun, fiyat_problemi,
     genel_olumlu, belirsiz. Sayı ne kadar yüksekse o konuda o kadar çok yorum var.
 
+    İşletme ADINI biliyorsan business_names ver (id gerekmez).
     Örnek: "bu yerin hijyeni nasıl", "porsiyonları küçük mü", "şikâyet var mı".
     """
-    ids = _uuidler(business_ids)
+    ids = await isletme_idleri(business_ids, business_names)
     if not ids:
         return bos("business_list", "Geçerli işletme id'si verilmedi.")
     rows = await business_repo.by_ids(db.business_http(), ids)
