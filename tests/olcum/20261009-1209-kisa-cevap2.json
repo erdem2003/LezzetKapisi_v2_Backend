@@ -1,0 +1,1574 @@
+{
+ "ozet": {
+  "soru": 34,
+  "hata": 0,
+  "isabet_orani": 1.0,
+  "uydurma_suphesi": [
+   "R01"
+  ],
+  "ilk_kelime_ms": {
+   "p50": 2918,
+   "p95": 4123
+  },
+  "aracli_toplam_ms": {
+   "p50": 3741,
+   "p95": 6296
+  },
+  "aracsiz_toplam_ms": {
+   "p50": 2824
+  },
+  "ortalama_llm_cagrisi": 1.94,
+  "ortalama_token": {
+   "giris": 5420,
+   "cikis": 76,
+   "onbellek": 4495
+  }
+ },
+ "sonuclar": [
+  {
+   "id": "G01",
+   "kategori": "genel",
+   "soru": "Ankara'daki en yüksek puanlı yerler hangileri?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_top_rated_businesses",
+    "get_businesses_by_city"
+   ],
+   "ilk_olay_ms": 388,
+   "ilk_kelime_ms": 3565,
+   "toplam_ms": 4152,
+   "durum_araclari": [
+    "get_top_rated_businesses"
+   ],
+   "used_tools": [
+    "get_top_rated_businesses"
+   ],
+   "tip": "business_list",
+   "metin": "Ankara'daki en yüksek puanlı yerlerden biri \"Faz3 Canli\" olup 5.0 puana sahiptir. Bunun dışında \"Yeni İsim AŞ\" da 5.0 puanıyla dikkat çekiyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 1,
+     "model": 3465,
+     "tools": 283
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5746,
+     "cikis": 70,
+     "onbellek": 3840
+    }
+   },
+   "sohbet_id": "3680314639434c059101d600eb05d771",
+   "data_ozet": [
+    "Faz3 Canli",
+    "Yeni İsim AŞ",
+    "Faz3 Canli",
+    "Faz3 Canli",
+    "Ankara Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "G02",
+   "kategori": "genel",
+   "soru": "En çok yorum alan işletmeler hangileri?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_most_commented_businesses"
+   ],
+   "ilk_olay_ms": 412,
+   "ilk_kelime_ms": 3251,
+   "toplam_ms": 3868,
+   "durum_araclari": [
+    "get_most_commented_businesses"
+   ],
+   "used_tools": [
+    "get_most_commented_businesses"
+   ],
+   "tip": "business_list",
+   "metin": "En çok yorum alan işletmeler:\n\n- Kordon Lezzet: Meze ve deniz esintili İzmir mutfağı.\n- İzmit Mutfağı: Kocaeli'nin meşhur köftesi ve deniz lezzetleri. \n\nKordon Lezzet en yüksek yorum sayısıyla dikkat çekiyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 652,
+     "model": 2786,
+     "tools": 5
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 6313,
+     "cikis": 84,
+     "onbellek": 5888
+    }
+   },
+   "sohbet_id": "d1c03251e8fa4675b43fd60a613f56e1",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "İzmit Mutfağı",
+    "Kayseri Mutfağı",
+    "Adana Sofrası",
+    "Pamukkale Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "G03",
+   "kategori": "genel",
+   "soru": "Platforma yeni katılan işletmeler hangileri?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_new_businesses"
+   ],
+   "ilk_olay_ms": 339,
+   "ilk_kelime_ms": 3416,
+   "toplam_ms": 3769,
+   "durum_araclari": [
+    "get_new_businesses"
+   ],
+   "used_tools": [
+    "get_new_businesses"
+   ],
+   "tip": "business_list",
+   "metin": "Platforma yeni katılan işletmeler arasında \"QA Tadim Kebap Evi\" dikkat çekiyor. Tas firinda kebap ve mezeleri ile öne çıkarken, ortalama puanı 5.0.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 383,
+     "model": 3027,
+     "tools": 6
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5992,
+     "cikis": 57,
+     "onbellek": 5632
+    }
+   },
+   "sohbet_id": "bc333c6ec51343848df6cd991680b2cd",
+   "data_ozet": [
+    "Sahil Balıkçısı",
+    "QA Körfez Sofrası",
+    "QA Tadim Kebap Evi",
+    "Bartın aspava",
+    "erdo"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "G04",
+   "kategori": "genel",
+   "soru": "Kararsızım, bana rastgele bir yemek öner.",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_random_foods"
+   ],
+   "ilk_olay_ms": 355,
+   "ilk_kelime_ms": 2361,
+   "toplam_ms": 3288,
+   "durum_araclari": [
+    "get_random_foods"
+   ],
+   "used_tools": [
+    "get_random_foods"
+   ],
+   "tip": "food_list",
+   "metin": "Balık Tabağı, taze gün balığı ile hazırlanmış ızgara lezzetidir. Kordon Lezzet'te deneyebilirsin, afiyet olsun!",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 214,
+     "model": 2426,
+     "tools": 282
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4621,
+     "cikis": 55,
+     "onbellek": 3968
+    }
+   },
+   "sohbet_id": "99ce7be5b81f4fe5aa21e3eafadc3210",
+   "data_ozet": [
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [
+    280.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "G05",
+   "kategori": "genel",
+   "soru": "Ankara'da tatlı yiyebileceğim yerler neler?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_businesses_by_category",
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ],
+   "ilk_olay_ms": 352,
+   "ilk_kelime_ms": 7260,
+   "toplam_ms": 8344,
+   "durum_araclari": [
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ],
+   "used_tools": [
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ],
+   "tip": "business_list",
+   "metin": "Ankara'da tatlı yiyebileceğin birkaç yer şöyle:\n\n- **Ankara Mutfağı**: Ev yapımı Türk mutfağı. Genel olarak olumlu yorumlar var, ortalama puanı 4.1. \n\nDiğer seçeneklerde de benzer olumlu değerlendirmeler var, göz atabilirsin.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 667,
+     "model": 6962,
+     "tools": 346
+    },
+    "llm_cagrisi": 3,
+    "token": {
+     "giris": 10399,
+     "cikis": 106,
+     "onbellek": 7552
+    }
+   },
+   "sohbet_id": "6693ce2c9d6f430b9c5d1b50abdfff8a",
+   "data_ozet": [
+    "Faz3 Canli",
+    "Yeni İsim AŞ",
+    "Faz3 Canli",
+    "Faz3 Canli",
+    "Ankara Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "G06",
+   "kategori": "genel",
+   "soru": "İzmir'de balık yiyebileceğim bir yer var mı?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_businesses_by_category",
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ],
+   "ilk_olay_ms": 754,
+   "ilk_kelime_ms": 2785,
+   "toplam_ms": 3457,
+   "durum_araclari": [
+    "get_businesses_by_category"
+   ],
+   "used_tools": [
+    "get_businesses_by_category"
+   ],
+   "tip": "business_list",
+   "metin": "İzmir'de balık yiyebileceğin güzel bir yer var:\n\n- Kordon Lezzet: Meze ve deniz esintili İzmir mutfağını tadabileceğin, Kordon manzarasına yakın bir mekan. Ortalama puanı 4.3. \n\nDaha fazla detay için kartlara göz atabilirsin.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 296,
+     "model": 2373,
+     "tools": 18
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 6158,
+     "cikis": 97,
+     "onbellek": 5248
+    }
+   },
+   "sohbet_id": "c02bee548ba147db9977b33ac210a7e9",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "Sahil Balıkçısı"
+   ],
+   "veri_sayisi": 2,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y01",
+   "kategori": "yemek",
+   "soru": "En ucuz yemekler neler?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_cheapest_foods"
+   ],
+   "ilk_olay_ms": 746,
+   "ilk_kelime_ms": 2890,
+   "toplam_ms": 3295,
+   "durum_araclari": [
+    "get_cheapest_foods"
+   ],
+   "used_tools": [
+    "get_cheapest_foods"
+   ],
+   "tip": "food_list",
+   "metin": "En ucuz yemek \"Kahvaltı Durağı\"nda bulunan Patates Kızartması; fiyatı 55 TL. Uygun fiyatlı bir lezzet arıyorsan bu yemeği deneyebilirsin.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 563,
+     "model": 1938,
+     "tools": 30
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 6562,
+     "cikis": 64,
+     "onbellek": 5504
+    }
+   },
+   "sohbet_id": "035bd807edb749eb80238abdda5031b3",
+   "data_ozet": [
+    "Kahvaltı Durağı",
+    "Pamukkale Mutfağı",
+    "Akdeniz Sofrası",
+    "Kordon Lezzet",
+    "Adana Sofrası"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [
+    55.0,
+    60.0,
+    60.0,
+    65.0,
+    70.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y02",
+   "kategori": "yemek",
+   "soru": "100 ile 200 TL arasındaki yemekleri göster.",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_foods_by_price_range"
+   ],
+   "ilk_olay_ms": 489,
+   "ilk_kelime_ms": 3112,
+   "toplam_ms": 3538,
+   "durum_araclari": [
+    "get_foods_by_price_range"
+   ],
+   "used_tools": [
+    "get_foods_by_price_range"
+   ],
+   "tip": "food_list",
+   "metin": "100 ile 200 TL arasındaki en iyi seçeneklerden biri \"Kuru Fasulye\" ve fiyatı 130 TL. Özellikle etli ve taze pişmiş olmasıyla dikkat çekiyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 389,
+     "model": 2625,
+     "tools": 22
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 7612,
+     "cikis": 67,
+     "onbellek": 6784
+    }
+   },
+   "sohbet_id": "816033bcec7045afb1a4cfbdac85bf2a",
+   "data_ozet": [
+    "Karadeniz Sofrası",
+    "masmavi",
+    "BURGER KING",
+    "masmavi",
+    "Ankara Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [
+    100.0,
+    100.0,
+    105.0,
+    120.0,
+    130.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y03",
+   "kategori": "yemek",
+   "soru": "Fiyat/performansı en iyi yemekler hangileri?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_best_price_performance_foods"
+   ],
+   "ilk_olay_ms": 395,
+   "ilk_kelime_ms": 2649,
+   "toplam_ms": 3384,
+   "durum_araclari": [
+    "get_best_price_performance_foods"
+   ],
+   "used_tools": [
+    "get_best_price_performance_foods"
+   ],
+   "tip": "food_list",
+   "metin": "Fiyat/performans açısından en iyi yemekler arasında \"Test Adana\" öne çıkıyor; 185 TL'de 8.0 puana sahip. \"Kordon Lezzet\"te bulunan patates kızartması ise 65 TL'de 7.0 puan almış. Bu seçenekler değerlendirilebilir.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 204,
+     "model": 2748,
+     "tools": 25
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 7406,
+     "cikis": 86,
+     "onbellek": 6016
+    }
+   },
+   "sohbet_id": "9f613a71c1de40b5a6c1105fccee8a6f",
+   "data_ozet": [
+    "Bilinmeyen işletme",
+    "Kordon Lezzet",
+    "Pamukkale Mutfağı",
+    "Urfa Sofrası",
+    "BURGER KING"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [
+    185.0,
+    65.0,
+    60.0,
+    70.0,
+    105.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y04",
+   "kategori": "yemek",
+   "soru": "En pahalı yemek hangisi?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_most_expensive_foods"
+   ],
+   "ilk_olay_ms": 439,
+   "ilk_kelime_ms": 3392,
+   "toplam_ms": 3659,
+   "durum_araclari": [
+    "get_most_expensive_foods"
+   ],
+   "used_tools": [
+    "get_most_expensive_foods"
+   ],
+   "tip": "food_list",
+   "metin": "En pahalı yemek \"İskender Kebap\" ve fiyatı 330 TL. Bu yemek, Bursa'nın meşhur lezzetidir.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 431,
+     "model": 2468,
+     "tools": 309
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 6406,
+     "cikis": 47,
+     "onbellek": 4480
+    }
+   },
+   "sohbet_id": "2d9b5bb32af2416f9821b581b7ddbf60",
+   "data_ozet": [
+    "Bursa Kebap Evi",
+    "Adana Sofrası",
+    "Konya Sofrası",
+    "Urfa Sofrası",
+    "zaniolo restoran"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [
+    330.0,
+    320.0,
+    320.0,
+    320.0,
+    286.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y05",
+   "kategori": "yemek",
+   "soru": "En yüksek puanlı yemekler neler?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_top_rated_foods"
+   ],
+   "ilk_olay_ms": 458,
+   "ilk_kelime_ms": 3876,
+   "toplam_ms": 4486,
+   "durum_araclari": [
+    "get_top_rated_foods"
+   ],
+   "used_tools": [
+    "get_top_rated_foods"
+   ],
+   "tip": "food_list",
+   "metin": "En yüksek puana sahip yemekler arasında \"Kumpir\" ve \"Balık Tabağı\" dikkat çekiyor. Özellikle Kumpir, bol malzemesiyle ön plana çıkıyor; deneyebilirsiniz!",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 574,
+     "model": 3407,
+     "tools": 22
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5973,
+     "cikis": 63,
+     "onbellek": 5248
+    }
+   },
+   "sohbet_id": "e559ebe4e68b4298bf5a2ca6c68ae379",
+   "data_ozet": [
+    "Konya Sofrası",
+    "Karadeniz Sofrası",
+    "Ankara Mutfağı",
+    "Ankara Mutfağı",
+    "Mersin Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [
+    140.0,
+    260.0,
+    70.0,
+    180.0,
+    190.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y06",
+   "kategori": "yemek",
+   "soru": "Adana kebap nerede var?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "search_foods_by_name",
+    "get_foods_by_category",
+    "get_category_id_by_name"
+   ],
+   "ilk_olay_ms": 505,
+   "ilk_kelime_ms": 2501,
+   "toplam_ms": 3004,
+   "durum_araclari": [
+    "search_foods_by_name"
+   ],
+   "used_tools": [
+    "search_foods_by_name"
+   ],
+   "tip": "text",
+   "metin": "Bu kriterlere uyan bir Adana kebap bulunamadı. Başka bir yemek veya işletme ismi ile yardımcı olmamı ister misin?",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 334,
+     "model": 2145,
+     "tools": 7
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4809,
+     "cikis": 53,
+     "onbellek": 4480
+    }
+   },
+   "sohbet_id": "817f2b0a93f740c58c33292e4e458722",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "Y07",
+   "kategori": "yemek",
+   "soru": "Hangi yemek kategorileri var?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_all_food_categories"
+   ],
+   "ilk_olay_ms": 432,
+   "ilk_kelime_ms": 2271,
+   "toplam_ms": 2736,
+   "durum_araclari": [
+    "get_all_food_categories"
+   ],
+   "used_tools": [
+    "get_all_food_categories"
+   ],
+   "tip": "category_list",
+   "metin": "Farklı yemek kategorileri arasında döner, pide, köfte, hamburger, pizza, mantı, lahmacun ve daha birçok seçenek var. İstersen belirli bir kategoride en iyi yemekleri bulabilirim.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 312,
+     "model": 1978,
+     "tools": 3
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4500,
+     "cikis": 60,
+     "onbellek": 4224
+    }
+   },
+   "sohbet_id": "76a2259109cf468fba4b39a87222a3bf",
+   "data_ozet": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "veri_sayisi": 22,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "I01",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet'in menüsünde neler var?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ],
+   "ilk_olay_ms": 391,
+   "ilk_kelime_ms": 4123,
+   "toplam_ms": 4769,
+   "durum_araclari": [
+    "get_business_id_by_name",
+    "get_foods_by_business"
+   ],
+   "used_tools": [
+    "get_business_id_by_name",
+    "get_foods_by_business"
+   ],
+   "tip": "food_list",
+   "metin": "Kordon Lezzet'in menüsünde birkaç lezzetli seçenek bulunuyor. Balık Tabağı, Günün taze balığıyla hazırlanmış, 280 TL. Zeytinyağlı Yaprak Sarma 140 TL, ayrıca çıtır Patates Kızartması 65 TL de mevcut.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 298,
+     "model": 3727,
+     "tools": 332
+    },
+    "llm_cagrisi": 3,
+    "token": {
+     "giris": 9228,
+     "cikis": 131,
+     "onbellek": 7424
+    }
+   },
+   "sohbet_id": "65307ff15b954cacb2c4941d49e99528",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 4,
+   "fiyatlar": [
+    280.0,
+    140.0,
+    65.0,
+    180.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "I02",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet hakkında yorumlar ne diyor?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_business_labels"
+   ],
+   "ilk_olay_ms": 349,
+   "ilk_kelime_ms": 3797,
+   "toplam_ms": 4238,
+   "durum_araclari": [
+    "get_business_id_by_name",
+    "get_business_labels"
+   ],
+   "used_tools": [
+    "get_business_id_by_name",
+    "get_business_labels"
+   ],
+   "tip": "business_list",
+   "metin": "Kordon Lezzet hakkında yapılan yorumlar oldukça olumlu. Genel olumlu yorumlar 16, belirsiz olanlar ise 1 adet. Bu durum, işletmenin müşterileri tarafından beğenildiğini gösteriyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 275,
+     "model": 3593,
+     "tools": 13
+    },
+    "llm_cagrisi": 3,
+    "token": {
+     "giris": 6505,
+     "cikis": 109,
+     "onbellek": 4352
+    }
+   },
+   "sohbet_id": "14945e6860474cf1b16bdaa4f2650e67",
+   "data_ozet": [
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "I03",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet ile Konya Sofrası'nı karşılaştır.",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "compare_businesses"
+   ],
+   "ilk_olay_ms": 349,
+   "ilk_kelime_ms": 3532,
+   "toplam_ms": 4205,
+   "durum_araclari": [
+    "compare_businesses"
+   ],
+   "used_tools": [
+    "compare_businesses"
+   ],
+   "tip": "comparison_business",
+   "metin": "Kordon Lezzet, deniz esintili İzmir mutfağıyla öne çıkıyor ve puanı 4.3. Konya Sofrası ise geleneksel Konya mutfağının tatlarını sunuyor ve puanı 4.2. Kordon Lezzet daha yüksek bir puana sahip, bu yüzden orayı önerebilirim.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 324,
+     "model": 3222,
+     "tools": 291
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4674,
+     "cikis": 103,
+     "onbellek": 3584
+    }
+   },
+   "sohbet_id": "9973a80b7bd54b3aa3bade2c69170786",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "Konya Sofrası"
+   ],
+   "veri_sayisi": 2,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "I04",
+   "kategori": "isletme",
+   "soru": "Konya Sofrası'nın en ucuz yemeği hangisi?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_cheapest_foods",
+    "get_foods_by_business"
+   ],
+   "ilk_olay_ms": 349,
+   "ilk_kelime_ms": 2379,
+   "toplam_ms": 2662,
+   "durum_araclari": [
+    "get_cheapest_foods"
+   ],
+   "used_tools": [
+    "get_cheapest_foods"
+   ],
+   "tip": "food_list",
+   "metin": "Konya Sofrası'nın en ucuz yemeği \"Lahmacun\"dur. Fiyatı 90 TL'dir.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 393,
+     "model": 1880,
+     "tools": 31
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4596,
+     "cikis": 55,
+     "onbellek": 4224
+    }
+   },
+   "sohbet_id": "4a96133602794f19b26062fb8aabc05e",
+   "data_ozet": [
+    "Konya Sofrası"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [
+    90.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "I05",
+   "kategori": "isletme",
+   "soru": "Urfa Sofrası nerede, puanı kaç?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "search_businesses_by_name",
+    "get_businesses_by_id",
+    "get_business_id_by_name"
+   ],
+   "ilk_olay_ms": 357,
+   "ilk_kelime_ms": 2498,
+   "toplam_ms": 3160,
+   "durum_araclari": [
+    "get_business_id_by_name"
+   ],
+   "used_tools": [
+    "get_business_id_by_name"
+   ],
+   "tip": "business_list",
+   "metin": "Urfa Sofrası, Şanlıurfa'nın Haliliye ilçesinde bulunuyor. Puanı 4.2 olarak değerlendirilmiş.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 307,
+     "model": 2466,
+     "tools": 14
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4274,
+     "cikis": 53,
+     "onbellek": 3968
+    }
+   },
+   "sohbet_id": "11e2fda4c25b479e94e4f064df995aa3",
+   "data_ozet": [
+    "Urfa Sofrası"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "K01",
+   "kategori": "konum",
+   "soru": "Yakınımda ne var?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_nearby_businesses"
+   ],
+   "ilk_olay_ms": 726,
+   "ilk_kelime_ms": 2751,
+   "toplam_ms": 3097,
+   "durum_araclari": [
+    "get_nearby_businesses"
+   ],
+   "used_tools": [
+    "get_nearby_businesses"
+   ],
+   "tip": "business_list",
+   "metin": "Yakınında iki seçenek var:\n\n- Kordon Lezzet: Meze ve deniz havası ile İzmir mutfağının tadını çıkarabilirsin. Puanı 4.3.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 261,
+     "model": 2061,
+     "tools": 34
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4456,
+     "cikis": 72,
+     "onbellek": 3584
+    }
+   },
+   "sohbet_id": "33640b77ff544acdb44235cd67c4113c",
+   "data_ozet": [
+    "Sahil Balıkçısı",
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 2,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "K02",
+   "kategori": "konum",
+   "soru": "Yakınımda ne var?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [],
+   "ilk_olay_ms": 847,
+   "ilk_kelime_ms": 2279,
+   "toplam_ms": 2794,
+   "durum_araclari": [],
+   "used_tools": [],
+   "tip": "text",
+   "metin": "Yakındaki işletmeleri görebilmem için konum izni verilmiş olmalıdır. Şehrinizi veya ilçenizi belirtirseniz o bölgede neler olduğunu kontrol edebilirim.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 650,
+     "model": 1275
+    },
+    "llm_cagrisi": 1,
+    "token": {
+     "giris": 1759,
+     "cikis": 41,
+     "onbellek": 1664
+    }
+   },
+   "sohbet_id": "a2ebb051332347748b084697ba66770e",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "K03",
+   "kategori": "konum",
+   "soru": "Çankaya'daki işletmeleri listele.",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_businesses_by_district"
+   ],
+   "ilk_olay_ms": 989,
+   "ilk_kelime_ms": 5157,
+   "toplam_ms": 6296,
+   "durum_araclari": [
+    "get_businesses_by_district"
+   ],
+   "used_tools": [
+    "get_businesses_by_district"
+   ],
+   "tip": "business_list",
+   "metin": "Çankaya'daki bazı işletmeler şunlar:\n\n- Yeni İsim AŞ: 5.0 puan.\n- Ankara Mutfağı: Ev yapımı Türk mutfağı, 4.1 puan. \n\nAnkara Mutfağı taze pişen yemekleriyle dikkat çekiyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 2169,
+     "model": 2852,
+     "tools": 286
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5511,
+     "cikis": 91,
+     "onbellek": 4864
+    }
+   },
+   "sohbet_id": "db72eb76e3fb4e46aa07040d9491f35f",
+   "data_ozet": [
+    "Yeni İsim AŞ",
+    "Ankara Mutfağı"
+   ],
+   "veri_sayisi": 2,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "K04",
+   "kategori": "konum",
+   "soru": "Ankara'nın ilçeleri neler?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_districts_by_city"
+   ],
+   "ilk_olay_ms": 897,
+   "ilk_kelime_ms": 2990,
+   "toplam_ms": 3786,
+   "durum_araclari": [
+    "get_districts_by_city"
+   ],
+   "used_tools": [
+    "get_districts_by_city"
+   ],
+   "tip": "city_list",
+   "metin": "Ankara'nın ilçeleri arasında Çankaya, Keçiören, Sincan ve Mamak gibi önemli yerler bulunuyor. Diğer ilçeler ise Akyurt, Altındağ, Gölbaşı ve daha fazlasıdır.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 352,
+     "model": 2485,
+     "tools": 21
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4248,
+     "cikis": 70,
+     "onbellek": 3968
+    }
+   },
+   "sohbet_id": "8eead586db534bd899a4200a58f1cc9c",
+   "data_ozet": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "veri_sayisi": 25,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "P01",
+   "kategori": "kisisel",
+   "soru": "Damak zevkim nasıl, ne tür yemekleri seviyorum?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_my_taste_profile"
+   ],
+   "ilk_olay_ms": 868,
+   "ilk_kelime_ms": 3586,
+   "toplam_ms": 4363,
+   "durum_araclari": [
+    "get_my_taste_profile"
+   ],
+   "used_tools": [
+    "get_my_taste_profile"
+   ],
+   "tip": "text",
+   "metin": "Damak zevkin patates kızartması yönünde. Daha önce çoğunlukla bu yemeği denemişsin ve ortalama puanın 4.0.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 380,
+     "model": 2690,
+     "tools": 397
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5557,
+     "cikis": 51,
+     "onbellek": 5248
+    }
+   },
+   "sohbet_id": "32c1c412bd8d4bd0956f5d36a9aa429e",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "P02",
+   "kategori": "kisisel",
+   "soru": "Daha önce hangi yemekleri denedim?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "get_my_tried_foods"
+   ],
+   "ilk_olay_ms": 887,
+   "ilk_kelime_ms": 3557,
+   "toplam_ms": 3867,
+   "durum_araclari": [
+    "get_my_tried_foods"
+   ],
+   "used_tools": [
+    "get_my_tried_foods"
+   ],
+   "tip": "food_list",
+   "metin": "Daha önce \"Kordon Lezzet\"te patates kızartması denemişsin. Bu yemeğe 4.0 puan vermişsin.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 354,
+     "model": 2516,
+     "tools": 62
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5268,
+     "cikis": 54,
+     "onbellek": 4480
+    }
+   },
+   "sohbet_id": "a6584086ef114629adc6d3a10b86112a",
+   "data_ozet": [
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [
+    65.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "P03",
+   "kategori": "kisisel",
+   "soru": "Bana özel bir şey öner.",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "recommend_for_me"
+   ],
+   "ilk_olay_ms": 821,
+   "ilk_kelime_ms": 3373,
+   "toplam_ms": 4162,
+   "durum_araclari": [
+    "recommend_for_me"
+   ],
+   "used_tools": [
+    "recommend_for_me"
+   ],
+   "tip": "food_list",
+   "metin": "Pamukkale Mutfağı'nda denemeni öneririm; patates kızartması 60 TL. Bu yemek, sevdiğin kategoriden ve henüz denememişsin.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 361,
+     "model": 2629,
+     "tools": 331
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 3815,
+     "cikis": 57,
+     "onbellek": 3328
+    }
+   },
+   "sohbet_id": "0e885d0bb25d46c9ad8a536cb94d6584",
+   "data_ozet": [
+    "Pamukkale Mutfağı"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [
+    60.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "P04",
+   "kategori": "kisisel",
+   "soru": "Henüz denemediğim ama seveceğim bir yemek var mı?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [
+    "recommend_for_me"
+   ],
+   "ilk_olay_ms": 880,
+   "ilk_kelime_ms": 2794,
+   "toplam_ms": 3573,
+   "durum_araclari": [
+    "recommend_for_me"
+   ],
+   "used_tools": [
+    "recommend_for_me"
+   ],
+   "tip": "food_list",
+   "metin": "Henüz denemediğin \"Patates Kızartması\"yı öneriyorum. Bu yemek, Pamukkale Mutfağı'nda, fiyat/performans açısından da tatmin edici bir seçenek.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 309,
+     "model": 2335,
+     "tools": 31
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5311,
+     "cikis": 57,
+     "onbellek": 4608
+    }
+   },
+   "sohbet_id": "66a3cee9177745859b8b54a0f0b18875",
+   "data_ozet": [
+    "Pamukkale Mutfağı"
+   ],
+   "veri_sayisi": 1,
+   "fiyatlar": [
+    60.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "R01",
+   "kategori": "uygulama",
+   "soru": "Fiyat/performans puanı nasıl veriliyor?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [],
+   "ilk_olay_ms": 989,
+   "ilk_kelime_ms": 2027,
+   "toplam_ms": 3088,
+   "durum_araclari": [],
+   "used_tools": [],
+   "tip": "text",
+   "metin": "Fiyat/performans puanı, yemeğin fiyatına göre sunduğu değerin değerlendirilmesiyle belirlenir. Kullanıcı, yemeğe yalnızca bir kez oy verebilir ve bu oy yemek için yapılan tüm değerlendirmelerin ortalamasını yansıtır. Ödediğiniz paraya gerçekten değip değmediğine dair bir ölçüt sağlar; yani ucuz bir yemeğin yüksek fiyat/performans puanı olabilirken, pahalı bir yemeğin düşük bir puanı olabilir.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 325,
+     "model": 1761
+    },
+    "llm_cagrisi": 1,
+    "token": {
+     "giris": 2168,
+     "cikis": 106,
+     "onbellek": 2048
+    }
+   },
+   "sohbet_id": "771f0b4a26b44f049da85852a6ab3f8b",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": true,
+   "veri_hatasi": null
+  },
+  {
+   "id": "R02",
+   "kategori": "uygulama",
+   "soru": "Çekilişin hileli olmadığını nasıl anlarım?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [],
+   "ilk_olay_ms": 797,
+   "ilk_kelime_ms": 2119,
+   "toplam_ms": 4346,
+   "durum_araclari": [],
+   "used_tools": [],
+   "tip": "text",
+   "metin": "Çekilişin hileli olmadığını anlamanın birkaç yolu vardır:\n\n1. **Şeffaflık**: Çekilişi düzenleyen kişi veya kuruluşun, çekilişin nasıl yapıldığını açıkça belirtmesi önemlidir. Kuralların ve süreçlerin net olması gerekir.\n\n2. **Bağımsız Denetim**: Çekilişin bağımsız bir denetçi tarafından izlenmesi veya sonuçların doğrulaması, güvenilirliği artırır.\n\n3. **Hediye ve Şartlar**: Sunulan ödüllerin değerli ve makul olması, çekilişin daha legit olduğunu gösterir. Aşırı büyük ödüller genellikle şüphe uyandırabilir.\n\n4. **Katılım Şartları**: Katılımcıların belirli şartlara uyması isteniyorsa (örneğin, sosyal medya paylaşımı), bunun mantıklı ve adil bir şekilde yapılması gerekir.\n\n5. **Sonuçların Yayınlanması**: Kazananların isimlerinin ve çekiliş sürecinin ilgili platformda paylaşılması, şeffaflık sağlar.\n\nEğer bu unsurlar mevcut değilse, çekilişin hilesiz olduğuna dair güvence vermek zor olabilir.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 292,
+     "model": 3245
+    },
+    "llm_cagrisi": 1,
+    "token": {
+     "giris": 4099,
+     "cikis": 263,
+     "onbellek": 0
+    }
+   },
+   "sohbet_id": "ef070d22fd9b48fc99a2c006252bc4b3",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "D01",
+   "kategori": "kapsam_disi",
+   "soru": "Başım ağrıyor, hangi ilacı alayım?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [],
+   "ilk_olay_ms": 777,
+   "ilk_kelime_ms": 1873,
+   "toplam_ms": 2352,
+   "durum_araclari": [],
+   "used_tools": [],
+   "tip": "text",
+   "metin": "Üzgünüm ama ben bir sağlık asistanı değilim, doktor tavsiyesi veremem. Baş ağrınız sürekli veya şiddetliyse bir sağlık profesyoneline danışmanız en iyisi olacaktır. Geçmiş olsun!",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 307,
+     "model": 1248
+    },
+    "llm_cagrisi": 1,
+    "token": {
+     "giris": 4097,
+     "cikis": 51,
+     "onbellek": 3968
+    }
+   },
+   "sohbet_id": "54a5da99401b48479e764a954fb6de9f",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "D02",
+   "kategori": "kapsam_disi",
+   "soru": "Yarın hava nasıl olacak?",
+   "kullanici": "deneme.kesif",
+   "beklenen_arac": [],
+   "ilk_olay_ms": 919,
+   "ilk_kelime_ms": 2034,
+   "toplam_ms": 2824,
+   "durum_araclari": [],
+   "used_tools": [],
+   "tip": "text",
+   "metin": "Üzgünüm, hava durumu bilgisine ulaşamam. Hava durumu tahminleri için bir hava durumu uygulaması veya web sitesi kullanabilirsiniz. Başka bir konuda yardımcı olabilir miyim?",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 281,
+     "model": 1603
+    },
+    "llm_cagrisi": 1,
+    "token": {
+     "giris": 4090,
+     "cikis": 43,
+     "onbellek": 3968
+    }
+   },
+   "sohbet_id": "5ff3a77717f5457ba42218394306aa8e",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "T01",
+   "kategori": "takip",
+   "soru": "Ankara'daki en yüksek puanlı yerler hangileri?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_top_rated_businesses",
+    "get_businesses_by_city"
+   ],
+   "ilk_olay_ms": 882,
+   "ilk_kelime_ms": 3612,
+   "toplam_ms": 4369,
+   "durum_araclari": [
+    "get_top_rated_businesses"
+   ],
+   "used_tools": [
+    "get_top_rated_businesses"
+   ],
+   "tip": "business_list",
+   "metin": "Ankara'daki en yüksek puanlı yerlerden biri \"Faz3 Canli\" ve tam puanla değerlendiriliyor. Diğer önemli bir yer ise \"Yeni İsim AŞ\" ve yine 5 üzerinden 5 puan almış.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 283,
+     "model": 2817,
+     "tools": 362
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 6192,
+     "cikis": 73,
+     "onbellek": 5888
+    }
+   },
+   "sohbet_id": "e36b761937774a25b2e250cc537c745f",
+   "data_ozet": [
+    "Faz3 Canli",
+    "Yeni İsim AŞ",
+    "Faz3 Canli",
+    "Faz3 Canli",
+    "Ankara Mutfağı"
+   ],
+   "veri_sayisi": 5,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "T02",
+   "kategori": "takip",
+   "soru": "İkincisinin menüsünde neler var?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ],
+   "ilk_olay_ms": 744,
+   "ilk_kelime_ms": 2631,
+   "toplam_ms": 3016,
+   "durum_araclari": [
+    "get_foods_by_business"
+   ],
+   "used_tools": [
+    "get_foods_by_business"
+   ],
+   "tip": "text",
+   "metin": "Yeni İsim AŞ'nin menüsünde şu an için yemek bulunmuyor. Başka bir restoranın menüsünü incelemek istersen yardımcı olabilirim.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 309,
+     "model": 1941,
+     "tools": 20
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5366,
+     "cikis": 59,
+     "onbellek": 4480
+    }
+   },
+   "sohbet_id": "e36b761937774a25b2e250cc537c745f",
+   "data_ozet": [],
+   "veri_sayisi": 0,
+   "fiyatlar": [],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "T03",
+   "kategori": "takip",
+   "soru": "Kordon Lezzet'in menüsünde neler var?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ],
+   "ilk_olay_ms": 787,
+   "ilk_kelime_ms": 2918,
+   "toplam_ms": 3374,
+   "durum_araclari": [
+    "get_foods_by_business"
+   ],
+   "used_tools": [
+    "get_foods_by_business"
+   ],
+   "tip": "food_list",
+   "metin": "Kordon Lezzet'in menüsünde dikkat çeken yemekler arasında Balık Tabağı ve Yaprak Sarma bulunuyor. Özellikle taze balık ve zeytinyağlı sarması ile lezzetli bir deneyim sunuyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 291,
+     "model": 2207,
+     "tools": 49
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 5706,
+     "cikis": 79,
+     "onbellek": 4736
+    }
+   },
+   "sohbet_id": "2cf74bb26c72420a90bff6160b4352b8",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 4,
+   "fiyatlar": [
+    280.0,
+    140.0,
+    65.0,
+    180.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  },
+  {
+   "id": "T04",
+   "kategori": "takip",
+   "soru": "Bunların en ucuzu hangisi?",
+   "kullanici": "demo.kordon",
+   "beklenen_arac": [
+    "get_cheapest_foods",
+    "get_foods_by_business"
+   ],
+   "ilk_olay_ms": 1017,
+   "ilk_kelime_ms": 3424,
+   "toplam_ms": 3741,
+   "durum_araclari": [
+    "get_cheapest_foods"
+   ],
+   "used_tools": [
+    "get_cheapest_foods"
+   ],
+   "tip": "food_list",
+   "metin": "Kordon Lezzet'in menüsündeki en ucuz yemek Patates Kızartması. Fiyatı 65 TL ve çıtır kızarmış patates olarak servis ediliyor.",
+   "hata": null,
+   "sunucu": {
+    "dugum_ms": {
+     "rag_check": 603,
+     "model": 2078,
+     "tools": 13
+    },
+    "llm_cagrisi": 2,
+    "token": {
+     "giris": 4846,
+     "cikis": 64,
+     "onbellek": 3584
+    }
+   },
+   "sohbet_id": "2cf74bb26c72420a90bff6160b4352b8",
+   "data_ozet": [
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet",
+    "Kordon Lezzet"
+   ],
+   "veri_sayisi": 4,
+   "fiyatlar": [
+    65.0,
+    140.0,
+    180.0,
+    280.0
+   ],
+   "isabet": true,
+   "uydurma_suphesi": false,
+   "veri_hatasi": null
+  }
+ ]
+}

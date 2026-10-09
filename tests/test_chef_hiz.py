@@ -102,3 +102,29 @@ def test_yonlendirici_kumelerindeki_tum_adlar_gercek_arac():
     for ad, _, araclar in NIYETLER:
         assert araclar <= set(TOOLS_BY_NAME), f"{ad}: bilinmeyen araç {araclar - set(TOOLS_BY_NAME)}"
 
+
+async def test_arac_sonrasi_kisa_cevap_hatirlatmasi_sonda_ve_statee_girmez(monkeypatch):
+    """Hatırlatma yalnız araç sonucundan sonra, listenin SONUNDA (önek önbelleği bozulmaz)
+    ve state'e yazılmaz (oturum geçmişine girmez)."""
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    gorulen = []
+
+    class SahteModel:
+        async def ainvoke(self, mesajlar):
+            gorulen.append(mesajlar)
+            return AIMessage(content="Kısa cevap.")
+
+    monkeypatch.setattr(agent, "llm_with_tools", lambda kume=None: SahteModel())
+    soru = HumanMessage(content="en ucuz yemek")
+    cagri = AIMessage(content="", tool_calls=[{"name": "get_cheapest_foods", "args": {}, "id": "c1"}])
+    durum = {"rag_context": None, "user_location": None,
+             "messages": [soru, cagri, ToolMessage(content="[]", tool_call_id="c1")]}
+
+    sonuc = await agent.call_model_node(durum)
+    assert gorulen[0][0] is agent._SABIT_SISTEM
+    assert gorulen[0][-1] is agent._KISA_CEVAP
+    assert agent._KISA_CEVAP not in sonuc["messages"]
+
+    await agent.call_model_node({**durum, "messages": [soru]})
+    assert agent._KISA_CEVAP not in gorulen[1], "araç yokken hatırlatma eklenmemeli"

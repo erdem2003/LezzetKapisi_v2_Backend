@@ -283,6 +283,20 @@ async def rag_check_node(state: AgentState) -> dict:
     return {"rag_context": "\n\n---\n\n".join(d.page_content for d in secilen)}
 
 
+# Araç sonucundan SONRA, modele son sözü hatırlatan kısa not. Kural sistem talimatında da var
+# ama uzun bir araç sonucunun ardından gpt-4o-mini onu unutup kartları madde madde, görsel
+# bağlantısıyla yeniden yazıyordu (ölçüm §18: 8/34 soru, 435 çıkış token, p95 10,6 sn).
+# Not mesaj listesinin SONUNA eklenir: sabit önek değişmez (önek önbelleği korunur) ve
+# state'e yazılmaz (oturum geçmişine girmez).
+_KISA_CEVAP = SystemMessage(content=(
+    "HATIRLATMA: Soruyu cevaplamak için başka bir araç gerekiyorsa (ör. kimlik bulduysan asıl "
+    "veriyi getiren araç) ÖNCE onu çağır. Kullanıcıya yazarken: sonuçlar ekranda kart olarak "
+    "görünüyor; cevabın EN FAZLA 2 kısa cümle olsun: "
+    "liste, madde işareti, başlık, görsel ya da bağlantı YOK; kartları tek tek sayma, "
+    "yalnız en uygun olanı öner."
+))
+
+
 async def call_model_node(state: AgentState) -> dict:
     # Sıra önemli: sabit talimat → değişken bağlam → sohbet. Önek önbelleği ilk kısmı tutar.
     baglam = _baglam_mesaji(state)
@@ -291,6 +305,7 @@ async def call_model_node(state: AgentState) -> dict:
     kume = arac_kumesi(soru, set(TOOLS_BY_NAME))
     cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(
         [_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
+        + ([_KISA_CEVAP] if state["messages"] and state["messages"][-1].type == "tool" else [])
     )
 
     # Tool istemediyse sohbet burada biter; metni doğrudan kullan.

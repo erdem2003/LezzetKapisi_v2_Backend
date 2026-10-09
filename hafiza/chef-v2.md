@@ -430,4 +430,19 @@ iç uç gerekirdi. Chef'teki öneri kartı da "Senin için" rafı da aynı ucu �
 (hedef 7 aşıldı)**. Sebep öneri kodu değil: 8 soruda model "en fazla 2 cümle, madde yok"
 kuralını çiğneyip uzun liste yazdı (G03 435 çıkış token, önceki koşuda 121); aynı sorun önceki
 koşularda 5–6 soruda vardı. Ayrıca OpenAI bu saatte yavaştı (rag_check p50 233 → 328 ms).
-Sıradaki iş: çıkış uzunluğu sınırı (max_tokens / kural pekiştirme) ve tekrar ölçüm.
+
+### 18.1 Yanıt uzunluğu düzeltmesi (2026-10-09, `tests/olcum/20261009-1209-kisa-cevap2.json`)
+
+`graph.py:_KISA_CEVAP`: araç sonucundan sonra mesaj listesinin SONUNA kısa bir hatırlatma
+(önce gereken araç varsa onu çağır; sonra en fazla 2 cümle, liste/görsel/bağlantı yok). Sona
+eklendiği için sabit önek ve önbellek bozulmaz, state'e yazılmadığı için oturum geçmişine girmez.
+`max_tokens` konmadı: cümleyi ortadan keserdi. İlk sürüm ("yalnız 2 cümle") I02'de modeli kimlik
+aracından sonra durdurdu; "önce gereken aracı çağır" eklenince düzeldi.
+
+| Ölçü | Öneri koşusu | Bu koşu | Hedef |
+|---|---|---|---|
+| Araçlı tam yanıt p50 / p95 | 4,4 / 10,6 sn | **3,7 / 6,3 sn** | p95 < 7 ✅ |
+| İlk kelime p95 | 4,4 sn | 4,1 sn | < 5 ✅ |
+| Ortalama çıkış token | 171 | 76 | — |
+| 150+ token yanıt | 8 soru | 1 (R02, RAG açıklaması) | — |
+| İsabet | %100 | %100 | ≥ %90 ✅ |
