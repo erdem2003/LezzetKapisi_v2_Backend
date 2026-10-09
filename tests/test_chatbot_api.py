@@ -347,9 +347,9 @@ async def test_stream_kimligi_tool_baglamina_koyar(chatbot_client, auth_header, 
 
 
 async def test_sor_akis_graphtan_token_sifirla_ve_sonuc_uretir(monkeypatch):
-    """Gerçek graph, sahte LLM: model önce metin + tool çağrısı üretir, sonra
-    response_generator cevabı yazar. İstemci ilk metni silmeli (sifirla); tool sonrası
-    modelin yazdığı ve response_generator'ın ezeceği metin hiç akmamalı."""
+    """Gerçek graph, sahte LLM: model önce metin + tool çağrısı üretir, tool sonrası son
+    turunda cevabı yazar. İstemci ilk metni silmeli (sifirla); son turun metni akmalı ve
+    sonuçta aynen yer almalı (2026-10-09: response_generator kaldırıldı)."""
     from langchain_core.language_models import BaseChatModel
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage, AIMessageChunk
@@ -377,8 +377,9 @@ async def test_sor_akis_graphtan_token_sifirla_ve_sonuc_uretir(monkeypatch):
                 yield ChatGenerationChunk(message=AIMessageChunk(content="", tool_call_chunks=[{
                     "name": "get_cheapest_foods", "args": '{"k": 1}', "id": "c1", "index": 0}]))
             else:
-                # Tool sonrası model de metin yazar; response_generator bunu ezeceği için AKMAMALI.
-                yield ChatGenerationChunk(message=AIMessageChunk(content="ezilecek metin"))
+                # Tool sonrası modelin son turu cevabın kendisidir; kullanıcıya akar.
+                for p in ["bir ", "yemek ", "var"]:
+                    yield ChatGenerationChunk(message=AIMessageChunk(content=p))
 
     @tool
     async def get_cheapest_foods(k: int) -> dict:
@@ -386,7 +387,7 @@ async def test_sor_akis_graphtan_token_sifirla_ve_sonuc_uretir(monkeypatch):
         return {"type": "food_list", "data": [{"food_name": "Adana"}]}
 
     model = AracIsteyenModel()
-    monkeypatch.setattr(agent, "llm_with_tools", lambda: model)
+    monkeypatch.setattr(agent, "llm_with_tools", lambda *a: model)
     monkeypatch.setattr(agent, "llm", lambda: GenericFakeChatModel(
         messages=iter([AIMessage(content="bir yemek var")])))
     monkeypatch.setattr(agent, "vectorstore", lambda: None)
@@ -395,11 +396,12 @@ async def test_sor_akis_graphtan_token_sifirla_ve_sonuc_uretir(monkeypatch):
     olaylar = [o async for o in agent.sor_akis("en ucuz")]
     adlar = [o for o, _ in olaylar]
 
-    assert adlar[:2] == ["token", "token"]
+    # İlk olay hemen gelen "düşünüyor" durumu (Chef v2 hız), sonra modelin ilk metni.
+    assert olaylar[0] == ("durum", {"asama": "dusunuyor", "tool": None})
+    assert adlar[1:3] == ["token", "token"]
     assert "sifirla" in adlar and "durum" in adlar
     sonrasi = olaylar[adlar.index("sifirla") + 1:]
     assert "".join(v["t"] for o, v in sonrasi if o == "token") == "bir yemek var"
-    assert not any(o == "token" and "ezilecek" in v["t"] for o, v in olaylar)
     assert ("durum", {"asama": "yaziyor", "tool": None}) in olaylar
     assert olaylar[-1] == ("sonuc", {"type": "food_list", "data": [{"food_name": "Adana"}],
                                      "text": "bir yemek var",

@@ -3,12 +3,13 @@ LangGraph akışı — chatbot'un beyni.
 
 AKIŞ:
 
-    START → rag_check → model ⇄ tools → response_generator → END
+    START → rag_check → model ⇄ tools → END
 
-  rag_check          : soruyla ilgili belgeleri getirir (bağlam olarak)
-  model              : bağlam + tool'lara sahip LLM; neye ihtiyacı varsa çağırır
-  tools              : çağrılan tool'ları çalıştırır, sonucu modele geri verir
-  response_generator : toplanan veriyi doğal Türkçeye çevirir
+  rag_check : soruyla ilgili belgeleri getirir (bağlam olarak)
+  model     : bağlam + tool'lara sahip LLM; neye ihtiyacı varsa çağırır. Tool sonrası son
+              turu cevabı da yazar (2026-10-09'a kadar ayrı bir response_generator düğümü
+              aynı işi ikinci bir LLM turuyla yapıyordu; ~1,7 sn kazanç, chef-v2.md §16).
+  tools     : çağrılan tool'ları çalıştırır, sonucu modele geri verir
 
 v1'DEKİ DALLANMA KALDIRILDI — NEDEN:
   v1'de rag_check bir EŞİĞE (0.55) bakıp ya rag_response'a ya model'e dallanıyordu.
@@ -48,6 +49,7 @@ from langgraph.graph.message import add_messages
 
 from services.chatbot.config import settings
 from services.chatbot.tools import TOOLS_BY_NAME, TOOLS_LIST
+from services.chatbot.yonlendirici import arac_kumesi
 
 log = logging.getLogger("chatbot")
 
@@ -105,16 +107,26 @@ def llm() -> ChatOpenAI:
             raise RuntimeError("OPENAI_API_KEY tanımlı değil; chatbot çalışamaz.")
         # Aralıklı OpenAI/ağ hataları (bağlantı kopması, 429, 5xx) kullanıcıya "cevap veremiyorum"
         # diye düşüyordu: 4 yeniden deneme (üstel bekleme kütüphanede) + istek başına 45 sn tavan.
+        # stream_usage: akışta da token sayısı gelsin (ölçüm için; cevabı değiştirmez).
         _llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key,
-                          max_retries=4, timeout=45)
+                          max_retries=4, timeout=45, stream_usage=True)
     return _llm
 
 
-def llm_with_tools():
+def llm_with_tools(kume: "frozenset[str] | None" = None):
+    """Araçlara bağlı model. `kume` verilirse yalnız o araçlar bağlanır (niyet
+    yönlendirici, yonlendirici.py); her küme için bağlı model bir kez kurulur."""
     global _llm_tools
-    if _llm_tools is None:
-        _llm_tools = llm().bind_tools(TOOLS_LIST)
-    return _llm_tools
+    if kume is None:
+        if _llm_tools is None:
+            _llm_tools = llm().bind_tools(TOOLS_LIST)
+        return _llm_tools
+    if kume not in _llm_kume:
+        _llm_kume[kume] = llm().bind_tools([t for t in TOOLS_LIST if t.name in kume])
+    return _llm_kume[kume]
+
+
+_llm_kume: dict = {}
 
 
 def vectorstore():
@@ -176,11 +188,30 @@ kotu_lezzet, porsiyon, eksik_urun, fiyat_problemi, genel_olumlu, belirsiz).
 Sayı yüksekse o konuda çok yorum var demektir; kesin yargı gibi sunma.
 
 YAZIM: Türkçe, kısa ve samimi. ID, URL veya teknik alan adı GÖSTERME.
-Fiyatları "185 TL" gibi yaz. Puanları bir ondalıkla ver."""
+Fiyatları "185 TL" gibi yaz. Puanları bir ondalıkla ver.
+Tool sonucu kullanıcının ekranında KART olarak zaten görünür: listeyi tek tek sayma,
+madde işareti kullanma; EN FAZLA 2 kısa cümleyle özetle ve en uygun olanı öner. Tool sonucunda olmayan isim, fiyat ya da
+puan yazma."""
+
+# Sabit sistem mesajı: HER istekte birebir aynı. OpenAI önek önbelleği (≥1024 token) ancak
+# istek başı aynıysa tutar; konum ve RAG notları bu yüzden AYRI bir mesajda, sonra gelir
+# (hafiza/chef-v2.md §16: önceden sistem mesajına gömülüydü, önbellek düşük kalıyordu).
+_SABIT_SISTEM = SystemMessage(content=SISTEM_TALIMATI)
 
 
 def _sistem_mesaji(state: AgentState) -> SystemMessage:
-    icerik = SISTEM_TALIMATI
+    """Geriye uyum: sabit talimat + bağlam tek mesajda (yalnız testler/araçlar için)."""
+    ek = _baglam_metni(state)
+    return SystemMessage(content=SISTEM_TALIMATI + (("\n\n" + ek) if ek else ""))
+
+
+def _baglam_mesaji(state: AgentState) -> "SystemMessage | None":
+    ek = _baglam_metni(state)
+    return SystemMessage(content=ek) if ek else None
+
+
+def _baglam_metni(state: AgentState) -> str:
+    icerik = ""
 
     baglam = state.get("rag_context")
     if baglam:
@@ -210,7 +241,7 @@ notlarda böyle veri yoktur. Notlar soruyu karşılamıyorsa notları hiç kulla
             "konum izni gerektiğini söyle ve şehir/ilçe sorarak devam et; "
             "enlem/boylam İSTEME."
         )
-    return SystemMessage(content=icerik)
+    return icerik.strip()
 
 
 # ---------------------------------------------------------------------------
@@ -243,8 +274,12 @@ async def rag_check_node(state: AgentState) -> dict:
 
 
 async def call_model_node(state: AgentState) -> dict:
-    cevap: AIMessage = await llm_with_tools().ainvoke(
-        [_sistem_mesaji(state)] + state["messages"]
+    # Sıra önemli: sabit talimat → değişken bağlam → sohbet. Önek önbelleği ilk kısmı tutar.
+    baglam = _baglam_mesaji(state)
+    soru = next((m.content for m in state["messages"] if m.type == "human"), "")
+    kume = arac_kumesi(soru, set(TOOLS_BY_NAME))
+    cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(
+        [_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
     )
 
     # Tool istemediyse sohbet burada biter; metni doğrudan kullan.
@@ -324,24 +359,15 @@ async def call_tool_node(state: AgentState) -> dict:
     }
 
 
-async def generate_response_node(state: AgentState) -> dict:
-    """Toplanan yapısal veriyi kullanıcıya doğal Türkçeyle anlatır."""
-    son: FinalResponse = dict(state.get("final_response") or {})
-
-    # Tool hiç çalışmadıysa metin zaten model düğümünde yazıldı.
-    if not son.get("data"):
-        son.setdefault("type", "text")
-        son.setdefault("text", "Bu konuda elimde bilgi yok.")
-        return {"final_response": son}
-
-    istek = f"""Aşağıdaki sonuçları kullanıcıya doğal ve samimi bir dille anlat.
-ID, URL veya teknik alan adı GÖSTERME. Fiyatları "185 TL" gibi yaz.
-Kısa tut; listeyi zaten ekranda görecek, sen özetle ve öner.
-
-Sonuçlar: {json.dumps(son.get("data"), ensure_ascii=False)[:4000]}"""
-    cevap = await llm().ainvoke([SystemMessage(content=istek)])
-    son["text"] = cevap.content
-    return {"final_response": son}
+def _son_cevap(durum: dict) -> FinalResponse:
+    """Graph çıktısından son cevap. Metin yoksa (ör. tool turu sınırı doldu) yedek cümle."""
+    cevap = dict(durum.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."})
+    if not (cevap.get("text") or "").strip():
+        cevap["text"] = ("Bulduklarım aşağıda." if cevap.get("data")
+                         else "Bu konuda elimde bilgi yok.")
+    cevap.setdefault("type", "text")
+    cevap["used_tools"] = durum.get("used_tools", [])
+    return cevap
 
 
 # ---------------------------------------------------------------------------
@@ -352,14 +378,12 @@ def _kur():
     g.add_node("rag_check", rag_check_node)
     g.add_node("model", call_model_node)
     g.add_node("tools", call_tool_node)
-    g.add_node("response_generator", generate_response_node)
 
     g.add_edge(START, "rag_check")
     g.add_edge("rag_check", "model")
     g.add_conditional_edges("model", should_continue_edge,
-                            {"continue": "tools", "end": "response_generator"})
+                            {"continue": "tools", "end": END})
     g.add_edge("tools", "model")
-    g.add_edge("response_generator", END)
     return g.compile()
 
 
@@ -381,14 +405,13 @@ async def sor(soru: str, konum: "dict | None" = None) -> FinalResponse:
         "user_location": konum,
         "tool_turu": 0,
     })
-    cevap = sonuc.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."}
-    cevap["used_tools"] = sonuc.get("used_tools", [])
-    return cevap
+    return _son_cevap(sonuc)
 
 
-# Metin üreten düğümler: kullanıcıya akan token'lar YALNIZCA bunlardan gelir.
-# rag_check/tools düğümleri model çağırmaz; "model" düğümü tool isterken içerik boş gelir.
-_METIN_DUGUMLERI = {"model", "response_generator"}
+# Metin üreten düğüm: kullanıcıya akan token'lar YALNIZCA buradan gelir.
+# (2026-10-09: response_generator kaldırıldı — modelin son turu cevabı zaten yazıyordu,
+# ikinci bir LLM turu ~1,7 sn ekliyordu; hafiza/chef-v2.md §16.)
+_METIN_DUGUMLERI = {"model"}
 
 
 async def sor_akis(soru: str, konum: "dict | None" = None):
@@ -402,13 +425,11 @@ async def sor_akis(soru: str, konum: "dict | None" = None):
 
     ⚠️ "sifirla" neden var: model nadiren tool çağrısıyla BİRLİKTE metin de yazıyor
     ("Bakıyorum…"). O metin istemciye akmış olur, ama asıl cevap tool sonrasında
-    response_generator'dan gelir. İstemci iki metni art arda yapıştırmasın diye
+    modelin son turundan gelir. İstemci iki metni art arda yapıştırmasın diye
     tool turu başlarken ekranı temizletiyoruz. Tam metin zaten "sonuc"ta tekrar gelir;
     istemci akış yarıda kalsa bile son hâli ondan kurar.
 
-    ⚠️ Tool VERİ döndürdüyse "model" düğümünün son turdaki metni AKITILMAZ: o metni
-    response_generator yeniden yazıp ezecek (bkz. generate_response_node). Akıtılsa
-    kullanıcı iki farklı cevabı art arda okurdu. O arada istemciye "yaziyor" durumu gider.
+    Tool veri döndürdüyse istemciye bir kez "yaziyor" durumu gider (kartlar hazır, metin geliyor).
     """
     from langchain_core.messages import HumanMessage
 
@@ -422,15 +443,36 @@ async def sor_akis(soru: str, konum: "dict | None" = None):
     }
     son_durum: dict = {}
     metin_dugumu: "str | None" = None   # en son hangi düğümün metni aktı
-    veri_var = False                    # tool kart verisi döndürdü → cevabı response_generator yazar
+    veri_var = False                    # tool kart verisi döndürdü → "yaziyor" bir kez gönderilir
+
+    # Ölçüm (settings.olcum): düğüm başına toplam süre ve LLM çağrılarının token sayısı.
+    import time as _time
+    olcum = {"dugum_ms": {}, "llm_cagrisi": 0, "token": {"giris": 0, "cikis": 0, "onbellek": 0}}
+    baslangic: dict = {}
+
+    # İlk geri bildirim hemen: istemci "Tadım düşünüyor" gösterir (ölçüm: ilk araç olayı
+    # ~3,7 sn sonra geliyordu). Eski istemci bilinmeyen `asama`yı "yazıyor" gibi ele alır.
+    yield "durum", {"asama": "dusunuyor", "tool": None}
 
     async for olay in graph.astream_events(girdi, version="v2"):
         tur = olay["event"]
         dugum = (olay.get("metadata") or {}).get("langgraph_node")
 
+        if settings.olcum:
+            ad = olay.get("name")
+            if tur == "on_chain_start" and ad == dugum and dugum:
+                baslangic[olay["run_id"]] = _time.perf_counter()
+            elif tur == "on_chain_end" and olay["run_id"] in baslangic:
+                ms = (_time.perf_counter() - baslangic.pop(olay["run_id"])) * 1000
+                olcum["dugum_ms"][ad] = round(olcum["dugum_ms"].get(ad, 0) + ms)
+            elif tur == "on_chat_model_end":
+                olcum["llm_cagrisi"] += 1
+                kul = getattr(olay["data"].get("output"), "usage_metadata", None) or {}
+                olcum["token"]["giris"] += kul.get("input_tokens", 0)
+                olcum["token"]["cikis"] += kul.get("output_tokens", 0)
+                olcum["token"]["onbellek"] += (kul.get("input_token_details") or {}).get("cache_read", 0)
+
         if tur == "on_chat_model_stream" and dugum in _METIN_DUGUMLERI:
-            if dugum == "model" and veri_var:
-                continue
             parca = getattr(olay["data"].get("chunk"), "content", "")
             if isinstance(parca, str) and parca:
                 # Başka bir düğümün metni akmışsa önce onu sildir (iki metin yapışmasın).
@@ -460,6 +502,6 @@ async def sor_akis(soru: str, konum: "dict | None" = None):
             if isinstance(cikti, dict):
                 son_durum = cikti
 
-    cevap = son_durum.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."}
-    cevap["used_tools"] = son_durum.get("used_tools", [])
-    yield "sonuc", cevap
+    yield "sonuc", _son_cevap(son_durum)
+    if settings.olcum:
+        yield "olcum", olcum

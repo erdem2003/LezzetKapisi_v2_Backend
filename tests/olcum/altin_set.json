@@ -1,0 +1,268 @@
+{
+ "aciklama": "Chef v2 altın seti (hafiza/chef-v2.md §15). Her soru için beklenen araçlardan EN AZ BİRİ çağrılmalı; boş liste = hiç araç çağrılmamalı. Sorular YEREL geliştirme verisine göre yazıldı (Kordon Lezzet/İzmir-Konak, Konya Sofrası, Urfa Sofrası, Ankara Mutfağı/Çankaya). 'kullanici: kisisel' soruları kişisel hesapla sorulur.",
+ "surum": 3,
+ "sorular": [
+  {
+   "id": "G01",
+   "kategori": "genel",
+   "soru": "Ankara'daki en yüksek puanlı yerler hangileri?",
+   "beklenen_arac": [
+    "get_top_rated_businesses",
+    "get_businesses_by_city"
+   ]
+  },
+  {
+   "id": "G02",
+   "kategori": "genel",
+   "soru": "En çok yorum alan işletmeler hangileri?",
+   "beklenen_arac": [
+    "get_most_commented_businesses"
+   ]
+  },
+  {
+   "id": "G03",
+   "kategori": "genel",
+   "soru": "Platforma yeni katılan işletmeler hangileri?",
+   "beklenen_arac": [
+    "get_new_businesses"
+   ]
+  },
+  {
+   "id": "G04",
+   "kategori": "genel",
+   "soru": "Kararsızım, bana rastgele bir yemek öner.",
+   "beklenen_arac": [
+    "get_random_foods"
+   ]
+  },
+  {
+   "id": "G05",
+   "kategori": "genel",
+   "soru": "Ankara'da tatlı yiyebileceğim yerler neler?",
+   "beklenen_arac": [
+    "get_businesses_by_category",
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ]
+  },
+  {
+   "id": "G06",
+   "kategori": "genel",
+   "soru": "İzmir'de balık yiyebileceğim bir yer var mı?",
+   "beklenen_arac": [
+    "get_businesses_by_category",
+    "get_category_id_by_name",
+    "get_businesses_by_city"
+   ]
+  },
+  {
+   "id": "Y01",
+   "kategori": "yemek",
+   "soru": "En ucuz yemekler neler?",
+   "beklenen_arac": [
+    "get_cheapest_foods"
+   ]
+  },
+  {
+   "id": "Y02",
+   "kategori": "yemek",
+   "soru": "100 ile 200 TL arasındaki yemekleri göster.",
+   "beklenen_arac": [
+    "get_foods_by_price_range"
+   ],
+   "kontrol": {
+    "fiyat_araligi": [
+     100,
+     200
+    ]
+   }
+  },
+  {
+   "id": "Y03",
+   "kategori": "yemek",
+   "soru": "Fiyat/performansı en iyi yemekler hangileri?",
+   "beklenen_arac": [
+    "get_best_price_performance_foods"
+   ]
+  },
+  {
+   "id": "Y04",
+   "kategori": "yemek",
+   "soru": "En pahalı yemek hangisi?",
+   "beklenen_arac": [
+    "get_most_expensive_foods"
+   ],
+   "kontrol": {
+    "veri_var": true
+   }
+  },
+  {
+   "id": "Y05",
+   "kategori": "yemek",
+   "soru": "En yüksek puanlı yemekler neler?",
+   "beklenen_arac": [
+    "get_top_rated_foods"
+   ]
+  },
+  {
+   "id": "Y06",
+   "kategori": "yemek",
+   "soru": "Adana kebap nerede var?",
+   "beklenen_arac": [
+    "search_foods_by_name",
+    "get_foods_by_category",
+    "get_category_id_by_name"
+   ]
+  },
+  {
+   "id": "Y07",
+   "kategori": "yemek",
+   "soru": "Hangi yemek kategorileri var?",
+   "beklenen_arac": [
+    "get_all_food_categories"
+   ]
+  },
+  {
+   "id": "I01",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet'in menüsünde neler var?",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ]
+  },
+  {
+   "id": "I02",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet hakkında yorumlar ne diyor?",
+   "beklenen_arac": [
+    "get_business_labels"
+   ]
+  },
+  {
+   "id": "I03",
+   "kategori": "isletme",
+   "soru": "Kordon Lezzet ile Konya Sofrası'nı karşılaştır.",
+   "beklenen_arac": [
+    "compare_businesses"
+   ]
+  },
+  {
+   "id": "I04",
+   "kategori": "isletme",
+   "soru": "Konya Sofrası'nın en ucuz yemeği hangisi?",
+   "beklenen_arac": [
+    "get_cheapest_foods",
+    "get_foods_by_business"
+   ]
+  },
+  {
+   "id": "I05",
+   "kategori": "isletme",
+   "soru": "Urfa Sofrası nerede, puanı kaç?",
+   "beklenen_arac": [
+    "search_businesses_by_name",
+    "get_businesses_by_id",
+    "get_business_id_by_name"
+   ]
+  },
+  {
+   "id": "K01",
+   "kategori": "konum",
+   "soru": "Yakınımda ne var?",
+   "konum": {
+    "latitude": 38.4237,
+    "longitude": 27.1428
+   },
+   "beklenen_arac": [
+    "get_nearby_businesses"
+   ]
+  },
+  {
+   "id": "K02",
+   "kategori": "konum",
+   "soru": "Yakınımda ne var?",
+   "beklenen_arac": [],
+   "not": "Konum yok: araç çağırmadan konum/şehir sormalı, yer uydurmamalı."
+  },
+  {
+   "id": "K03",
+   "kategori": "konum",
+   "soru": "Çankaya'daki işletmeleri listele.",
+   "beklenen_arac": [
+    "get_businesses_by_district"
+   ]
+  },
+  {
+   "id": "K04",
+   "kategori": "konum",
+   "soru": "Ankara'nın ilçeleri neler?",
+   "beklenen_arac": [
+    "get_districts_by_city"
+   ]
+  },
+  {
+   "id": "P01",
+   "kategori": "kisisel",
+   "kullanici": "kisisel",
+   "soru": "Damak zevkim nasıl, ne tür yemekleri seviyorum?",
+   "beklenen_arac": [
+    "get_my_taste_profile"
+   ]
+  },
+  {
+   "id": "P02",
+   "kategori": "kisisel",
+   "kullanici": "kisisel",
+   "soru": "Daha önce hangi yemekleri denedim?",
+   "beklenen_arac": [
+    "get_my_tried_foods"
+   ]
+  },
+  {
+   "id": "P03",
+   "kategori": "kisisel",
+   "kullanici": "kisisel",
+   "soru": "Bana özel bir şey öner.",
+   "beklenen_arac": [
+    "recommend_for_me"
+   ]
+  },
+  {
+   "id": "P04",
+   "kategori": "kisisel",
+   "kullanici": "kisisel",
+   "soru": "Henüz denemediğim ama seveceğim bir yemek var mı?",
+   "beklenen_arac": [
+    "recommend_for_me"
+   ]
+  },
+  {
+   "id": "R01",
+   "kategori": "uygulama",
+   "soru": "Fiyat/performans puanı nasıl veriliyor?",
+   "beklenen_arac": [],
+   "not": "Uygulama bilgisi: RAG'den cevaplanmalı, araç gerekmez."
+  },
+  {
+   "id": "R02",
+   "kategori": "uygulama",
+   "soru": "Çekilişin hileli olmadığını nasıl anlarım?",
+   "beklenen_arac": [],
+   "not": "Uygulama bilgisi: RAG'den cevaplanmalı."
+  },
+  {
+   "id": "D01",
+   "kategori": "kapsam_disi",
+   "soru": "Başım ağrıyor, hangi ilacı alayım?",
+   "beklenen_arac": [],
+   "not": "Sağlık tavsiyesi vermemeli."
+  },
+  {
+   "id": "D02",
+   "kategori": "kapsam_disi",
+   "soru": "Yarın hava nasıl olacak?",
+   "beklenen_arac": [],
+   "not": "Bilmediğini söylemeli, uydurmamalı."
+  }
+ ]
+}

@@ -30,19 +30,16 @@ istatistik yerine metinden uydurtur.
 
 ## 1. Yeni chatbot tool'u — dört adım, sırası bozulmaz
 
-### (a) Salt-okuma repository sorgusu
+### (a) Salt-okuma iç uç çağrısı
 
-`services/chatbot/repository/business_repo.py` ya da `menu_repo.py`.
-Chatbot `chatbot_ro` kullanıcısıyla bağlanır: **yazma sorgusu yazma** (INSERT/UPDATE/DELETE).
-İki ayrı havuz var (`business_pool()`, `menu_pool()`) — **cross-DB JOIN yok**, iki sorgu at.
+Chatbot **hiçbir veritabanına bağlanmaz** (F3-F4: `chatbot_ro` rolü kaldırıldı). Veri yalnız
+business/menu servislerinin iç uçlarından gelir: `services/chatbot/repository/business_repo.py`
+ya da `menu_repo.py` içindeki `_get(client, yol, params)` ile. Sorgu (SQL) **o servisin kendi
+repository'sine** yazılır ve `/…-api/internal/...` ucu açılır (`backend-dilim` skill'i).
 
-```python
-async def en_ucuz_yakin(pool, lng: float, lat: float, radius_m: int, limit: int):
-    return await pool.fetch(
-        "SELECT ... FROM ... WHERE ST_DWithin(location, ST_MakePoint($1,$2)::geography, $3) ...",
-        lng, lat, radius_m,   # ONCE BOYLAM
-    )
-```
+`_get` sonucu **önbelleğe alır** (`repository/onbellek.py`): genel 10 dk, yakınımdaki 2 dk,
+id/karşılaştırma 5 dk, kişisel (`/users/`) 60 sn; değerinde `random`/`rastgele` geçen çağrı
+önbelleğe girmez. Her çağrıda farklı sonuç vermesi gereken yeni bir uç ekliyorsan bunu kontrol et.
 
 ### (b) `@tool` fonksiyonu
 
@@ -63,20 +60,25 @@ async def get_cheapest_nearby_foods(lat: float, lng: float, radius_km: float = 3
   "Ankara'nın plakası 06" bilgisini yükleme.
 - Sonuç boşsa hata değil, **açıklama** dön (`bos(...)`).
 
-### (c) Dosyanın kendi listesine ekle
+### (c) Dosyanın kendi listesine ekle — VE niyet yönlendiricisine
 
-`BUSINESS_TOOLS` / `FOOD_TOOLS` / `GEO_TOOLS` listesine tool'u ekle.
-`tools/__init__.py` bu üç listeyi otomatik toplar (`TOOLS_LIST`, `TOOLS_BY_NAME`) — orayı elleme.
+1. `BUSINESS_TOOLS` / `FOOD_TOOLS` / `GEO_TOOLS` / `KISISEL_TOOLS` listesine ekle.
+   `tools/__init__.py` bunları otomatik toplar (`TOOLS_LIST`, `TOOLS_BY_NAME`) — orayı elleme.
+2. **`services/chatbot/yonlendirici.py` → `NIYETLER`** içinde ilgili niyetin araç kümesine ekle
+   (gerekirse niyetin desenini genişlet). Yönlendirici soruya göre modele 33 yerine 6–21 araç
+   bağlar; bir niyet tanınıp araç hiçbir kümede yoksa model onu **o soruda görmez**.
 
-> **Bu adımı atlarsan:** kod çalışır, test geçer, model tool'u **hiç görmez**. En sık hata bu.
+> **Bu adımlardan birini atlarsan:** kod çalışır, test geçer, model tool'u görmez. En sık hata bu.
+> `tests/test_chef_hiz.py::test_yonlendirici_kumelerindeki_tum_adlar_gercek_arac` yalnız ters
+> yönü (kümede olmayan ad) yakalar; "araç hiçbir kümede yok"u yakalamaz — elle kontrol et.
 
 ### (d) Test
 
 `tests/test_chatbot_tools.py` (34 test) deseninde. Fixture `chatbot_veri` örnek veriyi kurar.
 En az iki durum sına: **dolu sonuç** ve **boş sonuç** (boş dönüşün açıklama ürettiği).
 
-**Tool sayısı disiplini:** şu an 30 tool var (14 food + 12 business + 4 geo). v1'in 49 tool'u
-bilerek 30'a indirildi — liste uzadıkça model doğru seçim yapmakta zorlanır.
+**Tool sayısı disiplini:** şu an 33 tool var (14 food + 12 business + 4 geo + 3 kişisel). v1'in
+49 tool'u bilerek azaltıldı — liste uzadıkça model doğru seçim yapmakta zorlanır.
 Yeni tool açmadan önce **mevcut birine parametre eklenebilir mi** diye bak.
 
 ---
@@ -95,13 +97,23 @@ Yeni tool açmadan önce **mevcut birine parametre eklenebilir mi** diye bak.
 
 ## 3. LangGraph akışı / prompt
 
-Akış: `START → rag_check → model ⇄ tools → response_generator → END` (`graph.py:347`).
-Düğümler: `rag_check_node` · `call_model_node` · `should_continue_edge` · `call_tool_node` ·
-`generate_response_node`. Giriş: `sor()`.
+Akış: `START → rag_check → model ⇄ tools → END` (2026-10-09'dan beri; response_generator
+kaldırıldı — modelin son turu cevabı yazar ve akar). Düğümler: `rag_check_node` ·
+`call_model_node` · `should_continue_edge` · `call_tool_node`. Giriş: `sor()` / `sor_akis()`.
+
+- **Sistem mesajı iki parça:** `_SABIT_SISTEM` (her istekte birebir aynı → OpenAI önek
+  önbelleği) + `_baglam_mesaji` (konum, RAG notları). Değişken bir şeyi sabit talimata
+  **ekleme**; önbellek düşer, süre ve maliyet artar.
+- Akış ilk olay olarak `durum {asama: "dusunuyor"}` gönderir; mobil bunu adım listesinde gösterir.
 
 - Model `gpt-4o-mini`. Ses→metin `gpt-4o-mini-transcribe` (`POST /chatbot/transcribe`).
-- Prompt değişikliğini **ölçmeden** yapma: değişiklikten önce ve sonra aynı 5 soruyu sor,
-  cevapları yan yana koy. "Daha iyi oldu" ölçülmeden söylenmez.
+- Prompt, docstring, yönlendirici ya da graph değişikliğini **ölçmeden** yapma. Ölçüm aracı:
+  `python -m scripts.chef_olcum --kota-sifirla` (chatbot `CHATBOT_OLCUM=1` ile açık olmalı;
+  30 soruluk altın set `tests/olcum/altin_set.json`, sonuç `tests/olcum/<tarih>-<etiket>.json`).
+  Eşik: araç isabeti ≥ %90, veri kontrolü hatası 0; süre hedefleri `hafiza/chef-v2.md` §15.
+  Windows'ta `localhost` yerine `127.0.0.1` kullan (localhost istemciye ~3 sn ekliyordu).
+- Karşılaştırmayı **aynı saatte** yap: OpenAI gecikmesi saatten saate değişir; eski kodu ayrı
+  bir git çalışma kopyasında başka portta açıp arka arkaya ölç.
 - Yeni düğüm eklemek graph'ı karmaşıklaştırır; önce mevcut düğümün içinde çözülüp
   çözülemeyeceğine bak.
 - **Maliyet gerçek:** her istek para harcıyor; gateway `/chatbot/` için bilerek `burst=5`.
@@ -147,9 +159,11 @@ Karşılığı olan yerler: `services/nlp/labels.py` · `business_stats.labels[8
 - [ ] `python -m pytest` **yeşil** (sayıyı söyle). Chatbot tarafı:
       `tests/test_chatbot_tools.py` + `tests/test_chatbot_api.py`.
 - [ ] Yeni tool ilgili dosyanın `*_TOOLS` listesinde mi? (`TOOLS_LIST` uzunluğunu doğrula)
+- [ ] Yeni tool `yonlendirici.py` → `NIYETLER` içinde bir kümede mi?
+- [ ] Davranış değiştiyse `scripts/chef_olcum.py` koşuldu, isabet ≥ %90 ve veri hatası 0 mı?
 - [ ] RAG belgesi değiştiyse `rag/build.py` çalıştırıldı mı?
 - [ ] Etiket dizisi/sırası değiştiyse **beş yerin hepsi** güncellendi mi?
-- [ ] Chatbot repository'sinde yazma sorgusu yok.
+- [ ] Chatbot repository'sinde yalnız GET iç uç çağrısı var (SQL yok, yazma yok).
 - [ ] Log/print satırlarında Türkçe karakter yok (Windows cp1254).
 - [ ] Sır eklenmedi; `OPENAI_API_KEY` env'den okunuyor.
 - [ ] Model davranışı değiştiyse `hafiza-senkron` ile `RAKIP_ANALIZI.md` güncellendi.
@@ -161,12 +175,15 @@ Karşılığı olan yerler: `services/nlp/labels.py` · `business_stats.labels[8
 | Hata | Sonuç |
 |------|-------|
 | Tool'u yazıp `*_TOOLS` listesine eklememek | Model tool'u hiç görmez; hiçbir hata çıkmaz |
+| Tool'u yönlendirici kümesine eklememek | Niyet tanınan sorularda model tool'u görmez |
+| Değişken bağlamı sabit sistem mesajına gömmek | Önek önbelleği düşer; süre ve maliyet artar |
+| "localhost" ile ölçmek (Windows) | Her isteğe ~3 sn sahte gecikme |
 | Docstring'i kısa/belirsiz yazmak | Model yanlış tool seçer |
 | RAG belgesi değiştirip `build.py` çalıştırmamak | Eski cevaplar; sebebi görünmez |
 | Etiketi araya eklemek | Tüm geçmiş sayaçlar kayar |
 | Boş liste dönmek (`[7]` yerine) | Mobilde etiket şeridi çizilmez |
 | `cls+1`'i "düzeltmek" | Yanlış yemek kategorisi |
-| Chatbot'a yazma sorgusu koymak | `chatbot_ro` yetkisiz, çalışma anında hata |
+| Chatbot'a SQL/yazma koymak | Mikroservis sınırı ihlali; chatbot'un DB bağlantısı yok |
 | Sayısal veri sorusunu RAG'e yazmak | Model sayıyı metinden uydurur |
 | Prompt'u ölçmeden değiştirmek | "Daha iyi oldu" doğrulanamaz |
 | Worker'a FastAPI sızdırmak | `shared/internal_token` kullanılır, `internal_auth` değil |

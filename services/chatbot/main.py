@@ -15,6 +15,8 @@ DİĞER SERVİSLERDEN İKİ FARKI VAR:
     python -m uvicorn services.chatbot.main:app --reload --port 8008
 """
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -30,6 +32,18 @@ from services.chatbot.config import settings
 from services.chatbot.routers.chatbot import router as chatbot_router
 
 
+def _rag_isit() -> None:
+    """Vektör deposunu aç ve bir sorguyla embedding/indeks yolunu ısıt. Hata yutulur:
+    anahtar ya da Chroma yoksa servis yine çalışır, RAG zaten atlanır."""
+    try:
+        from services.chatbot.graph import vectorstore
+        depo = vectorstore()
+        if depo is not None:
+            depo.similarity_search("isinma", k=1)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("chatbot").warning("RAG isinmasi basarisiz: %s", e)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- açılış: business/menu'ye giden paylaşılan HTTP istemcilerini hazırla ---
@@ -37,6 +51,9 @@ async def lifespan(app: FastAPI):
     # #15 — üretilen yorum özeti Cache Redis'e yazılır; Business servisi AYNI anahtarı okur
     # (summary:business:{id}). İki servis arasındaki tek bağ bu anahtar — senkron çağrı yok.
     await cache.init_cache(settings.redis_cache_url)
+    # Chef v2 hız: vektör deposu (Chroma) ilk soruda açılınca o soru ~20 sn bekliyordu
+    # (ölçüm 2026-10-09). Açılışta ARKA PLANDA ısıt; servis bunu beklemeden kalkar.
+    asyncio.get_running_loop().run_in_executor(None, _rag_isit)
     yield
     # --- kapanış ---
     await cache.close_cache()

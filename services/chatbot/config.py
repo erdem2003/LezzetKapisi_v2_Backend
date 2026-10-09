@@ -46,5 +46,13 @@ class ChatbotConfig(BaseConfig):
     default_limit = int(os.getenv("CHATBOT_DEFAULT_LIMIT", "5"))
     max_limit = int(os.getenv("CHATBOT_MAX_LIMIT", "20"))
 
+    # Chef v2 ölçümü (hafiza/chef-v2.md §15): açıkken akış sonunda düğüm süreleri ve
+    # token sayıları "olcum" SSE olayıyla gönderilir. Canlıda KAPALI; yalnız
+    # scripts/chef_olcum.py koşarken açılır. Davranışı değiştirmez.
+    olcum = os.getenv("CHATBOT_OLCUM", "0") == "1"
+    # Araç sonucu önbelleği (repository/onbellek.py). Testlerde kapalı: her test kendi
+    # verisini kurar, önceki testin önbelleklenmiş sonucunu görmemeli.
+    arac_onbellek = os.getenv("CHATBOT_ARAC_ONBELLEK", "1") == "1"
+
 
 settings = ChatbotConfig()

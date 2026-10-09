@@ -98,8 +98,11 @@ async def get_foods_by_price_range(
     min_price: float, max_price: float, category_id: int = 0,
     business_ids: list[str] = None, k: int = 5,
 ) -> dict:
-    """Fiyat aralığındaki yemekleri ucuzdan pahalıya listeler.
+    """Fiyat ARALIĞINDAKİ ya da bir fiyatın ALTINDAKİ/ÜSTÜNDEKİ yemekleri ucuzdan pahalıya listeler.
 
+    Kullanıcı bir fiyat sınırı söylediğinde ("100 ile 200 TL arası", "150 TL altı",
+    "300 liraya kadar") HER ZAMAN bunu çağır; get_cheapest_foods sınır uygulamaz.
+    Yalnız üst sınır varsa min_price=0, yalnız alt sınır varsa max_price=100000 ver.
     category_id (0 = filtre yok) ve business_ids ile daraltılabilir.
     Örnek: "100-200 TL arası pide", "Aspava'da 150 TL altı ne var".
     """
@@ -114,8 +117,9 @@ async def get_foods_by_price_range(
 async def get_cheapest_foods(
     category_id: int = 0, business_ids: list[str] = None, k: int = 5,
 ) -> dict:
-    """En UCUZ yemekleri listeler.
+    """En UCUZ yemekleri listeler (fiyat sınırı UYGULAMAZ).
 
+    Kullanıcı bir fiyat aralığı ya da sınırı söylediyse bunu DEĞİL get_foods_by_price_range'i çağır.
     business_ids verilirse yalnızca o işletmelerden seçer (karşılaştırma akışı).
     category_id verilirse yalnızca o kategoriden.
     """

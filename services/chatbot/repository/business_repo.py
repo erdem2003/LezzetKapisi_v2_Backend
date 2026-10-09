@@ -23,6 +23,7 @@ from uuid import UUID
 import httpx
 
 from shared.internal_token import internal_headers
+from services.chatbot.repository.onbellek import onbellekli
 
 _BASE = "/business-api/internal"
 
@@ -33,14 +34,16 @@ def _ids_param(ids) -> "str | None":
 
 async def _get(client: httpx.AsyncClient, path: str, params: "dict | None" = None):
     """İÇ UÇ çağrısı — internal token başlığı + None parametreleri ele (httpx None'ı
-    query string'e yazmaz ama filtrelemek niyeti açıkça belli eder)."""
-    resp = await client.get(
-        path,
-        params={k: v for k, v in (params or {}).items() if v is not None},
-        headers=internal_headers(),
-    )
-    resp.raise_for_status()
-    return resp.json()
+    query string'e yazmaz ama filtrelemek niyeti açıkça belli eder). Sonuç kısa süre
+    önbelleklenir (repository/onbellek.py)."""
+    temiz = {k: v for k, v in (params or {}).items() if v is not None}
+
+    async def cagir():
+        resp = await client.get(path, params=temiz, headers=internal_headers())
+        resp.raise_for_status()
+        return resp.json()
+
+    return await onbellekli(path, temiz, cagir)
 
 
 async def list_businesses(
@@ -96,8 +99,10 @@ async def nearby(client: httpx.AsyncClient, lat: float, lng: float, radius_m: in
     check-in/çekiliş uçlarıyla AYNI adlandırma). Chatbot tool'larının/testlerinin
     beklediği alan adı `distance_m` (eski SQL'deki isim) — sözleşme değişmesin diye
     burada YENİDEN ADLANDIRILIYOR."""
+    # Konum ~110 m'ye yuvarlanır (3 ondalık): yakın konumdan gelen sorular aynı önbellek
+    # kaydını paylaşsın. Mesafe hatası en çok ~80 m — "yakınımda" listesi için önemsiz.
     rows = await _get(client, f"{_BASE}/businesses/nearby", {
-        "lat": lat, "lng": lng, "radius_m": radius_m, "limit": limit,
+        "lat": round(lat, 3), "lng": round(lng, 3), "radius_m": radius_m, "limit": limit,
     })
     for r in rows:
         r["distance_m"] = r.pop("mesafe_m", None)

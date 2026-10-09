@@ -47,6 +47,8 @@ os.environ.setdefault("OPENAI_API_KEY", "test-anahtar-kullanilmayacak")
 # bu davranışa da dolaylı olarak bakmış olur.
 os.environ.setdefault("REDIS_QUEUE_URL", "redis://localhost:6380/1")
 os.environ.setdefault("REDIS_CACHE_URL", "redis://localhost:6379/1")
+# Chef araç önbelleği testlerde kapalı: her test kendi verisini kurar (services/chatbot/repository/onbellek.py).
+os.environ.setdefault("CHATBOT_ARAC_ONBELLEK", "0")
 
 # SMTP: sahte değerler; gerçek gönderim monkeypatch ile engelleniyor (aşağıda).
 os.environ.setdefault("SMTP_HOST", "localhost")

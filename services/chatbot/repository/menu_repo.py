@@ -23,6 +23,7 @@ from uuid import UUID
 import httpx
 
 from shared.internal_token import internal_headers
+from services.chatbot.repository.onbellek import onbellekli
 
 _BASE = "/menu-api/internal"
 
@@ -42,13 +43,15 @@ _SORT_MAP = {
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: "dict | None" = None):
-    resp = await client.get(
-        path,
-        params={k: v for k, v in (params or {}).items() if v is not None},
-        headers=internal_headers(),
-    )
-    resp.raise_for_status()
-    return resp.json()
+    """İç uç çağrısı; sonuç kısa süre önbelleklenir (repository/onbellek.py)."""
+    temiz = {k: v for k, v in (params or {}).items() if v is not None}
+
+    async def cagir():
+        resp = await client.get(path, params=temiz, headers=internal_headers())
+        resp.raise_for_status()
+        return resp.json()
+
+    return await onbellekli(path, temiz, cagir)
 
 
 async def all_categories(client: httpx.AsyncClient) -> list[dict]:

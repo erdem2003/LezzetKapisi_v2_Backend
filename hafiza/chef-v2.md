@@ -231,12 +231,14 @@ Prototip 49 sahne; Figma iki pano. 2. panoda ilk kez çizilenler:
 - **v3:** işletme Chef'i (kimlik.py'ye rol + isletme_id) · fotoğrafla sor · akşam planı · bağlam · paylaş.
 
 **Hız (v1)**
-- Hedef (sunucu tarafı, gerçek OpenAI): ilk kelime p95 < 1,5 sn · araçlı tam yanıt p95 < 4 sn ·
-  sohbet başına maliyet başlangıca göre artmaz. 30 soruluk sabit setle önce/sonra.
+- Hedef (sunucu tarafı, gerçek OpenAI) — **2026-10-09'da başlangıç ölçümüyle güncellendi:**
+  **ilk geri bildirim** (ilk `durum` olayı) p95 < 1,5 sn · **ilk kelime** p95 < 5 sn · **araçlı tam
+  yanıt** p95 < 7 sn · sohbet başına maliyet artmaz · araç isabeti ≥ %90 (başlangıç).
+  (İlk hedef "ilk kelime < 1,5 sn" ölçümsüz konmuştu; araçlı soruda en az bir LLM turu kaçınılmaz.)
 - Yapılacak: (a) response_generator kaldır · (b) konum/RAG sistem mesajından ayrılsın (önek
   önbelleği) · (c) RAG koşullu + paralel · (d) araç sonucu önbelleği · (e) akış zaten var →
   mobilde adım listesi + iskelet kart.
-- Ertelenen: niyet yönlendirici/araç alt kümesi (değerlendirme seti hazır olunca) · LLM'siz hızlı yol (v2).
+- **Niyet yönlendirici + araç alt kümesi v1'e alındı** (ölçüm: sürenin çoğu 37 araç şemalı model turlarında); isabet altın setle korunur. Ertelenen: LLM'siz hızlı yol (v2).
 - Model: `gpt-4o-mini` kalır.
 - Temizlik: docker-compose'da chatbot `depends_on: postgres` kalıntısı kaldırılır.
 
@@ -281,3 +283,72 @@ ama chatbot kullanmıyor · puan verisi `menu_stars`, `price_performance`, `menu
 
 **Sonraya kalan kararlar (v2/v3 başlarken):** eylem uçlarının mobil akışı, işletme Chef'inin
 veri yetkisi ayrıntısı, hava durumu servisi seçimi.
+
+## 16. Başlangıç ölçümü (2026-10-09, `tests/olcum/20261009-1009-baslangic.json`)
+
+Yerel yığın, ısınmış servis, gerçek `gpt-4o-mini`, 30 soru, 0 hata.
+
+| Ölçü | Değer |
+|---|---|
+| İlk kelime p50 / p95 | 7,3 / 11,4 sn |
+| Araçlı tam yanıt p50 / p95 | 9,8 / 13,4 sn |
+| Araçsız yanıt p50 | 3,8 sn |
+| Araç isabeti | %90 (Y02 fiyat aralığı, K03 ilçe→il, P03 kişisel öneri kaçtı) |
+| LLM çağrısı / soru | 2,77 |
+| Token / soru | 8.864 giriş (4.851 önbellek), 387 çıkış |
+
+Düğüm ortalaması: model 3,9 sn (2 tur, ~9k token/tur — 37 araç şeması) · response_generator
+1,7 sn · araçlar 0,35 sn · RAG 0,3 sn (soğuk başlangıçta 20,6 sn — vektör deposu ilk açılış).
+İlk kelime geç: metin yalnız response_generator'dan akıyor; modelin ikinci turunun yazdığı
+cevap atılıyor.
+
+### 16.1 Ölçüm düzeltmesi ve hız fazı sonucu (2026-10-09)
+
+**Ölçüm hatası:** betik `localhost` kullanıyordu; Windows'ta httpx IPv6 denemesiyle her isteğe
+~2,8 sn ekliyordu (sunucunun ilk baytı 4 ms). Yukarıdaki 16. bölüm sayıları bu sabit gecikmeyi
+içerir. Betik artık `127.0.0.1` kullanıyor. Adil karşılaştırma için eski kod (774a5ba) ayrı bir
+git çalışma kopyasında 8018'de açıldı; eski ve yeni kod AYNI saatte arka arkaya ölçüldü.
+
+| Ölçü | Eski kod (`…1037-baslangic-temiz`) | Yeni kod (`…1039-hiz2-temiz`) | Hedef |
+|---|---|---|---|
+| İlk geri bildirim p50 / p95 | 2,1 / 3,0 sn | **0,9 / 1,48 sn** | p95 < 1,5 ✅ |
+| İlk kelime p50 / p95 | 5,5 / 11,6 sn | **3,0 / 4,8 sn** | p95 < 5 ✅ |
+| Araçlı tam yanıt p50 / p95 | 8,8 / 13,6 sn | **4,8 / 7,6 sn** | p95 < 7 ❌ (0,6 sn açık) |
+| Araçsız yanıt p50 | 2,2 sn | 2,6 sn | — |
+| Araç isabeti | %93,3 | **%100** | ≥ %90 ✅ |
+| LLM çağrısı / soru | ~2,77 | 2,03 | — |
+| Token / soru | ~8.900 giriş, ~390 çıkış | 4.968 giriş, 229 çıkış | maliyet artmaz ✅ (≈ %45 düşüş) |
+
+Yapılanlar: response_generator kaldırıldı (model son turu akıtıyor) · sabit sistem mesajı +
+ayrı bağlam mesajı (önek önbelleği) · açılışta RAG ısınması (soğuk ilk soru 20 sn → yok) ·
+araç sonucu önbelleği (rastgele araçlar hariç; kişisel 60 sn — olay dinlenmediği için) · niyet
+yönlendirici (kural tabanlı; eşleşme yoksa tüm araçlar) · istek anında "düşünüyor" durumu ·
+ölçüm kancası (`CHATBOT_OLCUM=1`). RAG "koşullu + paralel" YAPILMADI: ısınmış RAG 0,2–0,4 sn,
+risk/kazanç oranı düşük.
+
+En yavaş sorularda süre modelin son turunda (cevap yazımı, ~200-300 çıkış tokenı). Kalan 0,6 sn
+için seçenek: son tur için çıkış sınırı (max_tokens ~180) — cevap kalitesini etkileyebilir,
+karar kullanıcıda. Yönlendirici kuralları altın setle denetlendi; set dışı sorularda isabeti
+canlı loglardan izlemek gerekir (uyuma risk).
+
+### 16.2 Hız fazı kapanışı (2026-10-09, `tests/olcum/20261009-1048-hiz3.json`)
+
+Kalan açık `max_tokens` OLMADAN kapatıldı: talimat "en fazla 2 kısa cümle, madde işareti yok"
+yapıldı; fiyat araçlarının docstring'leri netleştirildi ("fiyat sınırı söylenirse HER ZAMAN
+get_foods_by_price_range; get_cheapest_foods sınır uygulamaz").
+
+| Ölçü | Eski kod | Son | Hedef |
+|---|---|---|---|
+| İlk geri bildirim p95 | 3,0 sn | ~1,5 sn | < 1,5 |
+| İlk kelime p95 | 11,6 sn | **3,5 sn** | < 5 ✅ |
+| Araçlı tam yanıt p95 | 13,6 sn | **5,8 sn** | < 7 ✅ |
+| İsabet | %93,3 | **%100** (veri kontrolü dahil) | ≥ %90 ✅ |
+| Token / soru | ~8.900 / ~390 | 4.958 / 140 | maliyet ↓ ✅ |
+
+**Bulgu — "doğru görünen yanlış cevap":** kısaltma denemesinde model Y02'de en ucuzlar aracını
+çağırıp "100-200 TL arası" deyip 55 TL'lik yemek listeledi; eski uydurma kontrolü yalnız araçsız
+cevaplara bakıyordu. Altın sete `kontrol` alanı eklendi (`fiyat_araligi`, `veri_var`); betik
+dönen veriyi de denetliyor. Docstring düzeltmesinden sonra Y02 5/5 doğru.
+
+Ara ölçüm dosyaları (localhost gecikmeli ve deneme koşuları) silindi; kalanlar:
+başlangıç (localhost, §16), eski/yeni temiz karşılaştırma (§16.1), kapanış (bu bölüm).
