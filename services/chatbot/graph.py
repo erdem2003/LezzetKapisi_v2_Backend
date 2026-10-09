@@ -39,6 +39,7 @@ v1'E GÖRE DEĞİŞENLER:
 
 import json
 import logging
+import re
 from typing import Annotated, Literal, Optional, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
@@ -168,6 +169,11 @@ Kullanıcılara işletme ve yemek önerir, karşılaştırır, puanlarını anla
 VERİYE SADECE TOOL'LARLA ULAŞ. Elinde tool sonucu yokken işletme/yemek adı,
 fiyat veya puan UYDURMA. Veri bulunamazsa bunu açıkça söyle.
 
+GERİ SORU SORMA: araçla cevaplanabilen bir soruda ("en ucuz yemek hangisi", "en iyi kebap")
+kullanıcıya "hangi işletme / hangi şehir?" diye netleştirme sorusu SORMA. En makul yorumu seç,
+aracı hemen çağır ve cevapta kapsamı söyle. Yalnız konum gerektiren "yakınımda" sorusunda
+konum yoksa semt sorabilirsin.
+
 PARALEL KULLANIM:
 - Birden çok bağımsız bilgi gerekiyorsa tool'ları aynı anda çağır.
 - Birden çok işletme için tek tek çağırma; liste parametresi kullan.
@@ -187,8 +193,10 @@ araçları işletme ADINI business_names ile doğrudan alır. Bunlar için önce
 get_business_id_by_name ÇAĞIRMA — fazladan bir tur ve gecikme demek.
 
 TAKİP SORULARI: "bunların", "ikincisi", "oradaki", "o işletmenin" gibi önceki kartlara atıf
-varsa geçmişteki "İşletme kimlikleri" notundaki id'leri business_ids olarak ver; aracı aynı
-işletmelerle SINIRLA, başka işletmelere kayma. Bu kimlikleri kullanıcıya yazma.
+varsa ya da kapsam söylenmeyen kısa bir soru önceki işletme kartlarının hemen ardından gelirse geçmişteki "İşletme kimlikleri" notundaki id'leri business_ids olarak ver; aracı aynı
+işletmelerle SINIRLA, başka işletmelere kayma ve cevapta kapsamı SÖYLE ("Yakınındaki
+yerlerde en ucuzu…"). Bu kimlikleri kullanıcıya yazma. Böyle bir soruda "hangi işletme?" diye
+geri SORMA; aracı hemen çağır. Önceki tur işletme listesi değilse soru yenidir, tüm platforma bak.
 
 KAPSAM: soru yemek, işletme, menü, puanlama ya da Lezzet Kapısı uygulamasıyla ilgili DEĞİLSE
 (hava durumu, ödev, siyaset, kod yazma…) araç çağırma; cevabının EN BAŞINA [KAPSAM_DISI] yaz,
@@ -301,16 +309,60 @@ _KISA_CEVAP = SystemMessage(content=(
 ))
 
 
+_GERI_SORU_YOK = SystemMessage(content=(
+    "Kullanıcıya netleştirme sorusu sorma. En makul yorumla şimdi uygun aracı çağır; "
+    "önceki tur işletme kartlarıysa o işletmelerle sınırla."
+))
+_llm_zorunlu: dict = {}
+_GERI_SORU = re.compile(r"\bhangi\b|belirt|söyler misin|söylersen")
+_YAKIN = re.compile(r"yak[ıi]n")
+
+
+def _zorunlu_arac(kume: frozenset):
+    if kume not in _llm_zorunlu:
+        _llm_zorunlu[kume] = llm().bind_tools([t for t in TOOLS_LIST if t.name in kume],
+                                              tool_choice="required")
+    return _llm_zorunlu[kume]
+
+
+def _geri_soru_mu(cevap: AIMessage, mesajlar: list) -> bool:
+    """Bu turda araç sonucu yok, model de araç istemeden soru içeren bir metin yazdı."""
+    if cevap.tool_calls or not isinstance(cevap.content, str):
+        return False
+    if any(m.type == "tool" for m in _bu_tur(mesajlar)):
+        return False
+    # Soru çoğu kez İLK cümlede, metin "…yardımcı olabilirim." diye bitiyor: her yerde ara.
+    # Soru işaretsiz biçim de var: "Hangi işletmede aradığını belirtirsen…" (altın set K06).
+    return "?" in cevap.content or bool(_GERI_SORU.search(cevap.content.casefold()))
+
+
+def _bu_tur(mesajlar: list) -> list:
+    for i in range(len(mesajlar) - 1, -1, -1):
+        if mesajlar[i].type == "human":
+            return mesajlar[i + 1:]
+    return mesajlar
+
+
 async def call_model_node(state: AgentState) -> dict:
     # Sıra önemli: sabit talimat → değişken bağlam → sohbet. Önek önbelleği ilk kısmı tutar.
     baglam = _baglam_mesaji(state)
     # Son insan mesajı = şimdiki soru (oturum hafızası açıkken öncesinde eski turlar var).
     soru = next((m.content for m in reversed(state["messages"]) if m.type == "human"), "")
     kume = arac_kumesi(soru, set(TOOLS_BY_NAME))
-    cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(
-        [_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
-        + ([_KISA_CEVAP] if state["messages"] and state["messages"][-1].type == "tool" else [])
-    )
+    mesajlar = ([_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
+                + ([_KISA_CEVAP] if state["messages"] and state["messages"][-1].type == "tool" else []))
+    cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(mesajlar)
+
+    # Korkuluk: niyeti belli bir soruda (yönlendirici küme buldu) model bu turda hiç araç
+    # çağırmadan GERİ SORU yazdıysa ("Hangi işletmeye bakmamı istersin?"), aynı turu bir kez
+    # araç ZORUNLU tekrar et. Talimattaki "geri soru sorma" kuralı altın sette K06'da tutmadı.
+    # Yalnız bu durumda ek bir LLM çağrısı olur; akışta ilk metin `sifirla` ile silinir.
+    # Konumsuz "yakınımda" sorusunda semt sormak DOĞRU davranış: zorlanırsa model rastgele
+    # bir ilçe seçiyordu (altın set K02 → Kadıköy). Orada korkuluk devreye girmez.
+    konum_lazim = (bool(_YAKIN.search(soru.casefold()))
+                   and not (state.get("user_location") or {}).get("latitude"))
+    if kume and not konum_lazim and _geri_soru_mu(cevap, state["messages"]):
+        cevap = await _zorunlu_arac(frozenset(kume)).ainvoke(mesajlar + [_GERI_SORU_YOK])
 
     # Tool istemediyse sohbet burada biter; metni doğrudan kullan.
     if not cevap.tool_calls:
@@ -402,10 +454,32 @@ def _isareti_ayikla(metin: str) -> "tuple[str, bool]":
     return metin, False
 
 
+_MD_GORSEL = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_MD_BAGLANTI = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_MD_MADDE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+", re.MULTILINE)
+_MD_BASLIK = re.compile(r"^\s*#+\s*", re.MULTILINE)
+
+
+def _sade_metin(metin: str) -> str:
+    """Mobil metni düz yazı olarak çizer: model kuralı çiğneyip markdown yazarsa (`**ad**`,
+    `- madde`, görsel bağlantısı) ekranda ham işaretler görünüyordu. Liste satırları tek
+    paragrafa birleşir; içerik değişmez, yalnız biçim işaretleri atılır."""
+    if not metin:
+        return metin
+    m = _MD_GORSEL.sub("", metin)
+    m = _MD_BAGLANTI.sub(r"\1", m)
+    m = m.replace("**", "").replace("__", "")
+    m = _MD_BASLIK.sub("", m)
+    m = _MD_MADDE.sub("", m)
+    satirlar = [s.strip() for s in m.splitlines() if s.strip()]
+    return re.sub(r"\s{2,}", " ", " ".join(satirlar)).strip()
+
+
 def _son_cevap(durum: dict) -> FinalResponse:
     """Graph çıktısından son cevap. Metin yoksa (ör. tool turu sınırı doldu) yedek cümle."""
     cevap = dict(durum.get("final_response") or {"type": "text", "text": "Bir sorun oluştu."})
     cevap["text"], kapsam_disi = _isareti_ayikla(cevap.get("text") or "")
+    cevap["text"] = _sade_metin(cevap["text"])
     if kapsam_disi:
         cevap["durum"] = "kapsam_disi"
     elif durum.get("used_tools") and cevap.get("type") in _LISTE_TIPLERI and not cevap.get("data"):

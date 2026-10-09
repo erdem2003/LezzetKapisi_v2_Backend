@@ -77,9 +77,18 @@ async def get_category_id_by_name(name: str) -> dict:
     category_id vermeden önce bunu çağır. Kısmi eşleşme yeterlidir.
     """
     kayit = await menu_repo.category_by_name(db.menu_http(), name)
-    if not kayit:
-        return bos("category_list", f"'{name}' diye bir yemek kategorisi bulunamadı.")
-    return yanit("category_list", [kayit])
+    if kayit:
+        return yanit("category_list", [kayit])
+    # Kategori yok ("kebap" bir kategori değil; iskender/köfte var): YEMEK ADINDA ara ve gerçek
+    # veriyi dön. Önceden yalnız "bulunamadı" dönüyordu ve model boşluğu uyduruyordu
+    # ("Zaniolo'da beğenilen kebap çeşitleri var" — telefonda yakalandı, 2026-10-09).
+    adlar = await _liste(siralama="puan", text=name, limit=limitle(5))
+    if adlar.get("data"):
+        adlar["note"] = (f"'{name}' bir kategori değil; adında '{name}' geçen yemekler bunlar. "
+                         "Bunları kategori filtresi gibi kullanma, doğrudan bunlarla cevap ver.")
+        return adlar
+    return bos("food_list", f"'{name}' adında ne kategori ne yemek var. Kullanıcıya bulunmadığını "
+                            "söyle; işletme ya da yemek UYDURMA.")
 
 
 # ---------------------------------------------------------------------------

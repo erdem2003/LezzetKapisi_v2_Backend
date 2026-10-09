@@ -55,7 +55,8 @@ async def get_businesses_by_district(city: str, district: str, k: int = 5) -> di
     """Bir ilin belirli İLÇESİNDEKİ işletmeleri puana göre listeler.
 
     Örnek: "Çankaya'da nereye gidebilirim" → city="Ankara", district="Çankaya".
-    Kullanıcı yalnızca ilçe söylerse ve il belli değilse önce ili sor.
+    Bilinen bir ilçe adıysa ili KENDİN çıkar ve SORMA (Çankaya → Ankara, Kadıköy → İstanbul,
+    Bornova → İzmir). Yalnız aynı adlı ilçe birden çok ilde varsa ("Merkez") ili sor.
     """
     s = city.strip()
     plaka = s.zfill(2) if s.isdigit() else None

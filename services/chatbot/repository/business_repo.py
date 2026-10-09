@@ -105,7 +105,10 @@ async def nearby(client: httpx.AsyncClient, lat: float, lng: float, radius_m: in
         "lat": round(lat, 3), "lng": round(lng, 3), "radius_m": radius_m, "limit": limit,
     })
     for r in rows:
-        r["distance_m"] = r.pop("mesafe_m", None)
+        # TAM SAYI metre: mobil ChatBotItem.distance_m ilk sürümden beri Int; ondalıklı değer
+        # (185.68) Gson'da NumberFormatException → kullanıcı "bağlantı koptu" görüyordu.
+        m = r.pop("mesafe_m", None)
+        r["distance_m"] = round(m) if m is not None else None
     return rows
 
 

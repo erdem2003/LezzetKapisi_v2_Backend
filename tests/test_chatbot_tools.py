@@ -139,6 +139,8 @@ async def test_yakindakiler_mesafeye_gore_sirali(chatbot_veri):
     assert mesafeler == sorted(mesafeler)
     assert r["data"][0]["business_name"] == "Aspava"      # tam o noktada
     assert r["data"][0]["distance_m"] == 0
+    # Mobil ChatBotItem.distance_m Int: ondalıklı sayı Gson'u patlatıp "bağlantı koptu" gösteriyordu.
+    assert all(isinstance(m, int) for m in mesafeler)
 
 
 async def test_yaricap_disi_isletme_gelmez(chatbot_veri):
@@ -186,6 +188,17 @@ async def test_olmayan_kategori(chatbot_veri):
 
     assert r["count"] == 0
     assert "uzay yemegi" in r["note"]
+    assert "UYDURMA" in r["note"]
+
+
+async def test_kategori_degilse_yemek_adinda_arar(chatbot_veri):
+    """'kebap' kategori değil: araç boş dönünce model işletme/yemek uyduruyordu
+    (telefonda yakalandı). Artık adında 'kebap' geçen gerçek yemekler döner."""
+    r = await cagir("get_category_id_by_name", name="kebap")
+
+    assert r["type"] == "food_list" and r["data"]
+    assert all("kebap" in y["food_name"].casefold() for y in r["data"])
+    assert "kategori değil" in r["note"]
 
 
 async def test_en_yuksek_puanli_isletmeye_gore_filtrelenir(chatbot_veri):

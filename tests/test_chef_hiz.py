@@ -128,3 +128,74 @@ async def test_arac_sonrasi_kisa_cevap_hatirlatmasi_sonda_ve_statee_girmez(monke
 
     await agent.call_model_node({**durum, "messages": [soru]})
     assert agent._KISA_CEVAP not in gorulen[1], "araç yokken hatırlatma eklenmemeli"
+
+
+def test_markdown_yanit_duz_metne_cevrilir():
+    """Mobil düz metin çizer; model liste/kalın/görsel yazarsa ham işaretler ekranda görünüyordu."""
+    m = agent._sade_metin("Yakınındaki yerler:\n\n- **Zaniolo**, açık.\n- [Aspava](http://x) iyi ![r](http://y)")
+    assert m == "Yakınındaki yerler: Zaniolo, açık. Aspava iyi"
+    assert agent._sade_metin("Kordon Lezzet 4,3 yıldız.") == "Kordon Lezzet 4,3 yıldız."
+
+
+def test_yonlendirici_turkce_harfsiz_yazimi_tanir():
+    from services.chatbot.yonlendirici import niyetler
+
+    assert "konum" in niyetler("yakinimda nereye gidebilirim")
+    assert "yorum" in niyetler("sikayet var mi")
+    assert "yemek_fiyat" in niyetler("en ucuz yemek hangisi")
+
+
+def test_yorum_sorusunda_kimlik_araci_yok():
+    """I02: get_business_labels adı kendisi çözer; kimlik aracı kalınca bir tur kayboluyordu."""
+    from services.chatbot.tools import TOOLS_BY_NAME
+    from services.chatbot.yonlendirici import arac_kumesi
+
+    kume = arac_kumesi("Kordon Lezzet hakkında yorumlar ne diyor?", set(TOOLS_BY_NAME))
+    assert "get_business_labels" in kume and "get_business_id_by_name" not in kume
+
+
+async def test_geri_soru_yazarsa_arac_zorunlu_tekrar(monkeypatch):
+    """K06: niyeti belli soruda model araç çağırmadan "Hangi işletme?" diye sorarsa tur bir kez
+    araç zorunlu tekrarlanır; araç sonucu gelmiş turda ya da niyetsiz soruda tekrar YOK."""
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    cagrilar = []
+
+    class Sahte:
+        def __init__(self, ad, cevap):
+            self.ad, self.cevap = ad, cevap
+
+        async def ainvoke(self, mesajlar):
+            cagrilar.append(self.ad)
+            return self.cevap
+
+    soru_soran = Sahte("normal", AIMessage(content="Hangi şehirde arıyorsun? Böylece yardımcı olabilirim."))
+    arac_cagiran = Sahte("zorunlu", AIMessage(content="", tool_calls=[
+        {"name": "get_cheapest_foods", "args": {}, "id": "z1"}]))
+    monkeypatch.setattr(agent, "llm_with_tools", lambda kume=None: soru_soran)
+    monkeypatch.setattr(agent, "_zorunlu_arac", lambda kume: arac_cagiran)
+    durum = {"rag_context": None, "user_location": None,
+             "messages": [HumanMessage(content="En ucuz yemek hangisi?")]}
+
+    sonuc = await agent.call_model_node(durum)
+    assert cagrilar == ["normal", "zorunlu"]
+    assert sonuc["messages"][0].tool_calls
+
+    cagrilar.clear()                     # soru işaretsiz geri soru da yakalanır
+    soru_soran.cevap = AIMessage(content="Hangi işletmede aradığını belirtirsen yardımcı olabilirim.")
+    await agent.call_model_node({**durum, "messages": [HumanMessage(content="100 ile 200 TL arasındaki yemekler")]})
+    assert cagrilar == ["normal", "zorunlu"]
+
+    cagrilar.clear()                     # niyetsiz soru: dokunma
+    await agent.call_model_node({**durum, "messages": [HumanMessage(content="merhaba nasılsın")]})
+    assert cagrilar == ["normal"]
+
+    cagrilar.clear()                     # konumsuz "yakınımda": semt sorması doğru, dokunma
+    await agent.call_model_node({**durum, "messages": [HumanMessage(content="Yakınımda ne var?")]})
+    assert cagrilar == ["normal"]
+
+    cagrilar.clear()                     # araç sonucu gelmiş tur: dokunma
+    cagri = AIMessage(content="", tool_calls=[{"name": "get_cheapest_foods", "args": {}, "id": "c1"}])
+    await agent.call_model_node({**durum, "messages": [
+        HumanMessage(content="En ucuz yemek hangisi?"), cagri, ToolMessage(content="[]", tool_call_id="c1")]})
+    assert cagrilar == ["normal"]

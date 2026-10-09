@@ -304,6 +304,44 @@
    "kontrol": {
     "tek_isletme": "Kordon Lezzet"
    }
+  },
+  {
+   "id": "K05",
+   "kategori": "konum",
+   "soru": "yakinimda nereye gidebilirim",
+   "konum": {
+    "latitude": 38.4237,
+    "longitude": 27.1428
+   },
+   "beklenen_arac": [
+    "get_nearby_businesses"
+   ],
+   "not": "Türkçe harfsiz yazım; telefonda 'number error' / 'bağlantı koptu' veriyordu (distance_m ondalık)."
+  },
+  {
+   "id": "K06",
+   "kategori": "takip",
+   "devam": "K05",
+   "soru": "En ucuz yemek hangisi?",
+   "beklenen_arac": [
+    "get_cheapest_foods",
+    "get_foods_by_business"
+   ],
+   "not": "Yakın kartlarının ardından kapsamsız soru: o yerlerle sınırla, kapsamı söyle, geri soru SORMA."
+  },
+  {
+   "id": "Y08",
+   "kategori": "yemek",
+   "soru": "en iyi kebap",
+   "beklenen_arac": [
+    "get_category_id_by_name",
+    "search_foods_by_name",
+    "get_top_rated_foods"
+   ],
+   "not": "'kebap' kategori değil; model önceden uyduruyordu.",
+   "kontrol": {
+    "veri_var": true
+   }
   }
  ]
 }

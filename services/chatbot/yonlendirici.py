@@ -44,9 +44,23 @@ NIYETLER: list[tuple[str, re.Pattern, set]] = [
 ]
 
 
+# Türkçe harfsiz yazım ("yakinimda", "sikayet"): telefonda klavye/alışkanlık yüzünden sık.
+# Hem soru hem desen sadeleştirilip ikinci kez denenir; eşleşmezse tüm araçlara düşülüyordu.
+_SADE = str.maketrans("ıİşŞğĞüÜöÖçÇâÂ", "iissgguuooccaa")
+
+
+def _sadelestir(metin: str) -> str:
+    return metin.casefold().replace("i̇", "i").translate(_SADE)
+
+
+_SADE_DESENLER = [re.compile(_sadelestir(desen.pattern)) for _, desen, _ in NIYETLER]
+
+
 def niyetler(soru: str) -> list[str]:
     s = soru.casefold().replace("i̇", "i")
-    return [ad for ad, desen, _ in NIYETLER if desen.search(s)]
+    sade = _sadelestir(soru)
+    return [ad for (ad, desen, _), sade_desen in zip(NIYETLER, _SADE_DESENLER)
+            if desen.search(s) or sade_desen.search(sade)]
 
 
 def arac_kumesi(soru: str, tum: set[str]) -> "set[str] | None":
@@ -58,4 +72,8 @@ def arac_kumesi(soru: str, tum: set[str]) -> "set[str] | None":
     for ad, _, araclar in NIYETLER:
         if ad in bulunan:
             kume |= araclar
+    # Yorum sorusunda get_business_labels işletme ADINI kendisi çözer (business_names);
+    # kimlik aracı kümede kalınca model önce onu çağırıp bir tur kaybediyordu (altın set I02).
+    if "yorum" in bulunan and not ({"konum", "isletme_liste"} & set(bulunan)):
+        kume.discard("get_business_id_by_name")
     return kume & tum

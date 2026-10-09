@@ -470,3 +470,41 @@ Hepsi **isteğe bağlı alan**; eski mobil sürüm yok sayar.
 - **Temizlik:** docker-compose'da chatbot'un `postgres`/`migrate` bağımlılığı kaldırıldı.
 - **Testler:** `tests/test_chef_durum.py` (11).
 - **Mobil:** durum ekranları 27–30, 41–44 bu alanlarla çizilir (mobil repo, ayrı iş).
+
+## 20. Telefon testi ve v1 kapanışı (2026-10-09, Galaxy A13, `tests/olcum/20261009-1402-chef-bitis9.json`)
+
+Telefonda baştan sona denendi; bulunan hatalar ve çözümleri:
+
+| Belirti | Kök neden | Çözüm |
+|---|---|---|
+| "yakınımda" → "number error", "bağlantı koptu" | Mobil `ChatBotItem.distance_m` Int, sunucu 185.68 gönderiyor; Gson patlıyor, mobil bunu bağlantı hatası diye gösteriyor | Sunucu tam sayı metre (`repository/business_repo.nearby`); mobil `Double`; `sonuc` ayrıştırılamazsa metin yine gösterilir (`SseOkuyucu.sonucuCevir`) |
+| Türkçe harfsiz soru ("yakinimda") yavaş | Yönlendirici eşleşmiyor, 33 araç bağlanıyor | `yonlendirici._sadelestir`: soru ve desen ı/ş/ğ/ü/ö/ç sadeleştirilip ikinci kez denenir |
+| "en iyi kebap" → uydurma işletme | "kebap" kategori değil; araç boş dönünce model boşluğu uyduruyordu | `get_category_id_by_name` kategori yoksa yemek ADINDA arar, gerçek veriyi döner; o da yoksa "UYDURMA" notu |
+| Yanıtta `- madde`, `**kalın**` | Model kuralı çiğniyor, mobil düz metin çiziyor | `graph._sade_metin`: son metinden markdown işaretleri atılır |
+| "Hangi işletme / hangi şehir?" geri sorusu (K03, K06, Y02) | Talimat yetmiyor | Talimat + korkuluk: niyeti belli soruda araçsız geri soru → aynı tur `tool_choice="required"` ile bir kez. Konumsuz "yakınımda" hariç (semt sorması doğru; zorlanınca rastgele ilçe seçiyordu, K02) |
+| Yorum sorusu fazladan tur (I02) | Kimlik aracı kümede | "yorum" niyetinde `get_business_id_by_name` çıkarılır |
+| Enter göndermiyor | `imeAction` yok | `ImeAction.Send` + `onSend` (klavyede "Gönder") |
+| "Bana göre değil" nedenleri kesik | Liste kaymıyordu | Neden açılınca da en alta kayılır |
+| Ham araç adı / ölçüm hapı kullanıcıya görünür | — | Yalnız `BuildConfig.DEBUG` |
+| Sesli okuma | — | Hız 1×/1,25×/1,5× (yerel `PlaybackParams`, yeni TTS isteği yok) + karaoke (okunan cümle altı çizili, karakter oranıyla) |
+| Sekme değişince sohbet siliniyor | `ChatBotViewModel` nav girdisine bağlıydı; sekme geçişinde yok ediliyordu | `NavGraph`: Activity kapsamı (`key="chef"`); sohbet uygulama açık kaldıkça durur |
+
+**Ortam notları (koddan değil):**
+- **Kaspersky** Docker → OpenAI TLS'ini aralıklı bozuyor (6 bağlantıda 2). Telefonda "servis yoğun" /
+  "bağlantı koptu"nun bir kısmı ve ölçümdeki 13 sn p95 bundan; host'ta ölçülen p95 6,3 sn (§18.1).
+  Çözüm kullanıcıda: Kaspersky'de `api.openai.com` için şifreli bağlantı taraması istisnası.
+- USB kablo yeniden bağlanınca `adb reverse` silinir → uygulama gerçekten bağlanamaz ("bağlantı
+  koptu" doğru mesaj). `adb reverse tcp:8080 tcp:8080` yeniden çalıştırılır.
+
+**Altın set (37 soru, Docker yığını):** 36/37 doğru araç; tek hata Kaspersky kaynaklı bağlantı.
+Uydurma şüphesi yalnız R01 (RAG açıklaması, sezgisel kontrolün yanlış alarmı; önceki koşularda da var).
+
+**İkinci telefon turu (14:09–14:20):** yakınımda + otomatik yeniden deneme (servis yoğun, Kaspersky
+anında tetiklendi, geri sayım sonrası yanıt geldi) · "ikincisinin menüsü" (oturum hafızası) ·
+mikrofon izni reddi kartı · "Neden bunlar?" · sekme geçişinde sohbetin korunması — hepsi çalıştı.
+Kalan küçük kusur: sekmeye dönüşte liste en alta kaymıyor.
+
+**v1 durumu:** kapandı. Telefonda doğrulanan: öneri kartı + geri bildirim, akış/adım listesi, kapsam
+dışı, uzun sürüyor, kota uyarısı ve kota ekranı (ödül bonusuyla), "Tekrar dene", yakınımda, sesli
+okuma hız + karaoke. Doğrulanmayan: servis yoğun geri sayımı (yalnız Kaspersky anında tetiklenir),
+konum izni reddi kartı, ses anlaşılmadı kartı, Tadım animasyonları (yapılmadı, mevcut pozlar).
