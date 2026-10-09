@@ -76,9 +76,11 @@ def giris(auth_url: str, eposta: str, sifre: str) -> "str | None":
     return y.json()["access_token"] if y.status_code == 200 else None
 
 
-def sor(chat_url: str, jeton: str, soru: dict) -> dict:
+def sor(chat_url: str, jeton: str, soru: dict, sohbet_id: "str | None" = None) -> dict:
     """Tek soru: SSE akışını okur, zaman damgalarını tutar."""
     govde = {"prompt": soru["soru"]}
+    if sohbet_id:
+        govde["sohbet_id"] = sohbet_id
     if soru.get("konum"):
         govde.update(soru["konum"])
     olc = {"ilk_olay_ms": None, "ilk_kelime_ms": None, "toplam_ms": None, "durum_araclari": [],
@@ -107,6 +109,9 @@ def sor(chat_url: str, jeton: str, soru: dict) -> dict:
                         olc["tip"] = veri.get("type")
                         olc["metin"] = veri.get("text") or ""
                         olc["used_tools"] = veri.get("used_tools") or []
+                        olc["sohbet_id"] = veri.get("sohbet_id")
+                        olc["data_ozet"] = [x.get("business_name") for x in (veri.get("data") or [])
+                                            if isinstance(x, dict)][:5]
                         olc["veri_sayisi"] = len(veri.get("data") or [])
                         olc["fiyatlar"] = [x.get("food_price") for x in (veri.get("data") or [])
                                            if isinstance(x, dict) and x.get("food_price") is not None]
@@ -142,6 +147,10 @@ def degerlendir(soru: dict, olc: dict) -> dict:
         disari = [f for f in olc.get("fiyatlar", []) if not (alt <= float(f) <= ust)]
         if disari or not olc.get("fiyatlar"):
             veri_hatasi = f"aralik disi fiyat: {disari[:3]}" if disari else "fiyatli veri yok"
+    if "tek_isletme" in k:
+        disari = [x for x in olc.get("data_ozet", []) if x and x != k["tek_isletme"]]
+        if disari or not olc.get("data_ozet"):
+            veri_hatasi = f"baska isletme: {disari[:3]}" if disari else "kart yok"
     if k.get("veri_var") and not olc.get("veri_sayisi"):
         veri_hatasi = "veri bos"
     if veri_hatasi:
@@ -186,10 +195,14 @@ def main() -> int:
     if a.kota_sifirla:
         print(f"kota sayaci silindi: {kota_sifirla(a.chat, list(jetonlar.values()), a.redis)}")
 
-    sonuclar = []
+    sonuclar, onceki = [], {}
     for i, s in enumerate(sorular):
         kim = a.kisisel if s.get("kullanici") == "kisisel" else genel[i % len(genel)]
-        olc = sor(a.chat, jetonlar[kim], s)
+        sid = None
+        if s.get("devam") in onceki:           # takip sorusu: aynı hesap, aynı sohbet
+            kim, sid = onceki[s["devam"]]
+        olc = sor(a.chat, jetonlar[kim], s, sid)
+        onceki[s["id"]] = (kim, olc.get("sohbet_id"))
         sonuc = {"id": s["id"], "kategori": s["kategori"], "soru": s["soru"], "kullanici": kim.split("@")[0],
                  "beklenen_arac": s.get("beklenen_arac", []), **olc, **degerlendir(s, olc)}
         sonuclar.append(sonuc)

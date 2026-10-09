@@ -21,6 +21,10 @@ class PromptRequest(BaseModel):
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
+    # Chef v2 oturum hafızası: önceki yanıttaki `sohbet_id` geri gönderilirse aynı sohbet
+    # sürer. Gönderilmezse (eski istemci) yeni sohbet başlar — davranış eskisiyle aynı.
+    sohbet_id: Optional[str] = Field(default=None, max_length=64)
+
 
 class PromptResponse(BaseModel):
     """Mobil bu yanıta göre ekran çizer.
@@ -35,6 +39,8 @@ class PromptResponse(BaseModel):
     text: Optional[str] = None
     data: list[Any] = []
     used_tools: list[str] = []
+    # Sonraki soruda geri gönderilecek sohbet kimliği (isteğe bağlı alan; eski istemci yok sayar).
+    sohbet_id: Optional[str] = None
 
 
 class TranscribeResponse(BaseModel):

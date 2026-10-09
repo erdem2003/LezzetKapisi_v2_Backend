@@ -28,6 +28,7 @@ from services.chatbot.schemas import (
     PromptRequest, PromptResponse, SpeakRequest, TranscribeResponse,
 )
 from services.chatbot import kimlik
+from services.chatbot import oturum
 
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
@@ -61,9 +62,10 @@ async def send_prompt(
     # tool parametresi OLARAK GEÇİRİLMİYOR (gerekçe: services/chatbot/kimlik.py).
     # Model ne yazarsa yazsın bu değeri değiştiremez.
     kimlik.ayarla(user.user_id)
+    sohbet_id, gecmis = await _oturum_ac(user.user_id, body.sohbet_id)
 
     try:
-        cevap = await agent.sor(body.prompt, konum)
+        cevap = await agent.sor(body.prompt, konum, gecmis=gecmis)
     except RuntimeError as e:
         # OPENAI_API_KEY yok gibi yapılandırma hataları — 503, çünkü kullanıcının
         # isteğinde bir sorun yok, servis eksik yapılandırılmış.
@@ -73,12 +75,22 @@ async def send_prompt(
         log.exception("Chatbot akisi basarisiz: sub=%s", user.user_id)
         raise HTTPException(status_code=502, detail="Asistan yanıt üretemedi.") from e
 
+    await oturum.kaydet(user.user_id, sohbet_id, body.prompt, cevap)
     return PromptResponse(
         type=cevap.get("type", "text"),
         text=cevap.get("text"),
         data=cevap.get("data") or [],
         used_tools=cevap.get("used_tools") or [],
+        sohbet_id=sohbet_id,
     )
+
+
+async def _oturum_ac(kullanici: str, istenen: "str | None") -> "tuple[str, list]":
+    """Chef v2 oturum hafızası: geçerli bir sohbet_id geldiyse önceki turları yükler,
+    gelmediyse yeni sohbet kimliği üretir. Anahtar kullanıcıya özel (oturum.py)."""
+    if oturum.gecerli_mi(istenen):
+        return istenen, oturum.mesajlara_cevir(await oturum.yukle(kullanici, istenen))
+    return oturum.yeni_sohbet_id(), []
 
 
 # SSE nabzı: tool turunda ve LLM düşünürken dakikaya yakın hiç bayt akmayabiliyor.
@@ -119,13 +131,16 @@ async def send_prompt_stream(
         # İÇİNDE konuluyor: tool'lar contextvar'ı buradan görür (#14 — kimlik yalnızca JWT'den).
         kimlik.ayarla(user.user_id)
         try:
-            async for olay, veri in agent.sor_akis(body.prompt, konum):
+            sohbet_id, gecmis = await _oturum_ac(user.user_id, body.sohbet_id)
+            async for olay, veri in agent.sor_akis(body.prompt, konum, gecmis=gecmis):
                 if olay == "sonuc":
+                    await oturum.kaydet(user.user_id, sohbet_id, body.prompt, veri)
                     veri = PromptResponse(
                         type=veri.get("type", "text"),
                         text=veri.get("text"),
                         data=veri.get("data") or [],
                         used_tools=veri.get("used_tools") or [],
+                        sohbet_id=sohbet_id,
                     ).model_dump()
                 await kuyruk.put(_sse(olay, veri))
         except RuntimeError as e:

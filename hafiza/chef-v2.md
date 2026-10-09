@@ -352,3 +352,29 @@ dönen veriyi de denetliyor. Docstring düzeltmesinden sonra Y02 5/5 doğru.
 
 Ara ölçüm dosyaları (localhost gecikmeli ve deneme koşuları) silindi; kalanlar:
 başlangıç (localhost, §16), eski/yeni temiz karşılaştırma (§16.1), kapanış (bu bölüm).
+
+## 17. Oturum hafızası (v1, 2026-10-09) — kodlandı
+
+`services/chatbot/oturum.py` · `tests/test_chef_oturum.py` (8 test) · ölçüm `tests/olcum/20261009-1105-oturum2.json`
+
+- Depo `chef:oturum:{kullanıcı}:{sohbet_id}` (cache Redis, 24 sa), son 12 mesaj + taşanın arka
+  plan özeti. Anahtarda kullanıcı kimliği var: başka kullanıcı aynı sohbet_id ile okuyamaz (test).
+- `PromptRequest.sohbet_id` / `PromptResponse.sohbet_id` (isteğe bağlı). Sunucu üretir; istemci
+  geri yollamazsa her soru yeni sohbet — **mobil `sohbet_id`'yi göndermeye başlayana kadar hafıza
+  devrede değil** (eski davranış korunur).
+- Asistan turu geçmişe kart adları + işletme kimlikleriyle yazılır ("kullanıcıya gösterme" notuyla);
+  talimata TAKİP SORULARI kuralı eklendi. Testler bir hatayı yakaladı: kart özeti yemek kartında
+  işletme adını yazıyordu (ad önceliği düzeltildi).
+- Altın set 34 soru (T01–T04 takip senaryoları, `devam` alanı). Bulgu: T04 "bunların en ucuzu"
+  ilk denemede tüm işletmelerden en ucuzları getiriyordu (metin doğru, kartlar yanlış) →
+  `tek_isletme` veri kontrolü eklendi; işletme kimlikleri + kuralla düzeldi.
+
+| Ölçü | Hız kapanışı (30 soru) | Oturum (34 soru) | Hedef |
+|---|---|---|---|
+| İlk kelime p95 | 3,5 sn | 4,1 sn | < 5 ✅ |
+| Araçlı tam yanıt p95 | 5,8 sn | **8,9 sn** (önceki koşu 6,7) | < 7 ❌ |
+| İsabet (veri kontrolü dahil) | %100 | %100 | ≥ %90 ✅ |
+
+p95 açığının nedeni: OpenAI tur süresi bu koşuda %20 yüksek (1,42 → 1,70 sn) ve en yavaş sorular
+3 LLM turlu (ad → id → menü). **Öneri (sonraki iş):** `get_foods_by_business` / `get_cheapest_foods`
+işletme ADINI da kabul etsin, kimliği araç içinde çözsün → bu sorularda bir LLM turu (~1,5 sn) kalkar.

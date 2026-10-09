@@ -23,9 +23,10 @@ def sahte_agent(monkeypatch):
 
     kayit = {}
 
-    async def sahte(soru, konum=None):
+    async def sahte(soru, konum=None, gecmis=None):
         kayit["soru"] = soru
         kayit["konum"] = konum
+        kayit["gecmis"] = gecmis
         return {"type": "food_list", "text": "iki yemek buldum",
                 "data": [{"food_name": "Adana Kebap"}], "used_tools": ["get_cheapest_foods"]}
 
@@ -118,7 +119,7 @@ async def test_akis_patlarsa_502(chatbot_client, auth_header, monkeypatch):
     """OpenAI/akış hatası kullanıcıya 500 yığın izi olarak sızmamalı."""
     from services.chatbot import graph as agent
 
-    async def patla(soru, konum=None):
+    async def patla(soru, konum=None, gecmis=None):
         raise RuntimeError("openai erisilemez")
 
     monkeypatch.setattr(agent, "sor", patla)
@@ -286,7 +287,7 @@ async def test_stream_tokensiz_401(chatbot_client):
 async def test_stream_olay_sirasi_ve_bicimi(chatbot_client, auth_header, monkeypatch):
     from services.chatbot import graph as agent
 
-    async def sahte_akis(soru, konum=None):
+    async def sahte_akis(soru, konum=None, gecmis=None):
         yield "durum", {"asama": "arac", "tool": "get_cheapest_foods"}
         yield "token", {"t": "iki "}
         yield "token", {"t": "yemek"}
@@ -313,7 +314,7 @@ async def test_stream_akis_patlarsa_hata_olayi(chatbot_client, auth_header, monk
     """Başlık gitmiş olur (200); hata istemciye olay olarak, yığın izi sızmadan ulaşmalı."""
     from services.chatbot import graph as agent
 
-    async def patla(soru, konum=None):
+    async def patla(soru, konum=None, gecmis=None):
         yield "token", {"t": "ya"}
         raise ValueError("openai koptu")
 
@@ -334,7 +335,7 @@ async def test_stream_kimligi_tool_baglamina_koyar(chatbot_client, auth_header, 
     from services.chatbot import graph as agent
     from services.chatbot import kimlik
 
-    async def kim_soruyor(soru, konum=None):
+    async def kim_soruyor(soru, konum=None, gecmis=None):
         yield "sonuc", {"type": "text", "text": kimlik.kim()}
 
     monkeypatch.setattr(agent, "sor_akis", kim_soruyor)
@@ -415,7 +416,7 @@ async def test_stream_sessizken_nabiz_yollar(chatbot_client, auth_header, monkey
     from services.chatbot import graph as agent
     from services.chatbot.routers import chatbot as uc
 
-    async def yavas(soru, konum=None):
+    async def yavas(soru, konum=None, gecmis=None):
         await asyncio.sleep(0.2)
         yield "sonuc", {"type": "text", "text": "tamam"}
 

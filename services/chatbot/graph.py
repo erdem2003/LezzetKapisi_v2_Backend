@@ -183,6 +183,10 @@ KARŞILAŞTIRMA — İŞLETME:
 1. get_business_id_by_name(names=[...])
 2. compare_businesses(business_ids=[...]) → SON ADIM
 
+TAKİP SORULARI: "bunların", "ikincisi", "oradaki", "o işletmenin" gibi önceki kartlara atıf
+varsa geçmişteki "İşletme kimlikleri" notundaki id'leri business_ids olarak ver; aracı aynı
+işletmelerle SINIRLA, başka işletmelere kayma. Bu kimlikleri kullanıcıya yazma.
+
 ETİKETLER: get_business_labels şikâyet/övgü sayaçları verir (hijyen, kurye,
 kotu_lezzet, porsiyon, eksik_urun, fiyat_problemi, genel_olumlu, belirsiz).
 Sayı yüksekse o konuda çok yorum var demektir; kesin yargı gibi sunma.
@@ -276,7 +280,8 @@ async def rag_check_node(state: AgentState) -> dict:
 async def call_model_node(state: AgentState) -> dict:
     # Sıra önemli: sabit talimat → değişken bağlam → sohbet. Önek önbelleği ilk kısmı tutar.
     baglam = _baglam_mesaji(state)
-    soru = next((m.content for m in state["messages"] if m.type == "human"), "")
+    # Son insan mesajı = şimdiki soru (oturum hafızası açıkken öncesinde eski turlar var).
+    soru = next((m.content for m in reversed(state["messages"]) if m.type == "human"), "")
     kume = arac_kumesi(soru, set(TOOLS_BY_NAME))
     cevap: AIMessage = await llm_with_tools(frozenset(kume) if kume else None).ainvoke(
         [_SABIT_SISTEM] + ([baglam] if baglam else []) + state["messages"]
@@ -390,7 +395,7 @@ def _kur():
 graph = _kur()
 
 
-async def sor(soru: str, konum: "dict | None" = None) -> FinalResponse:
+async def sor(soru: str, konum: "dict | None" = None, gecmis: "list | None" = None) -> FinalResponse:
     """Dışarıya açılan tek giriş: soru → yapısal cevap.
 
     Router bunu çağırır; graph'ın iç detayları dışarı sızmaz.
@@ -398,7 +403,7 @@ async def sor(soru: str, konum: "dict | None" = None) -> FinalResponse:
     from langchain_core.messages import HumanMessage
 
     sonuc = await graph.ainvoke({
-        "messages": [HumanMessage(content=soru)],
+        "messages": list(gecmis or []) + [HumanMessage(content=soru)],
         "final_response": None,
         "used_tools": [],
         "rag_context": None,
@@ -414,7 +419,7 @@ async def sor(soru: str, konum: "dict | None" = None) -> FinalResponse:
 _METIN_DUGUMLERI = {"model"}
 
 
-async def sor_akis(soru: str, konum: "dict | None" = None):
+async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None" = None):
     """`sor`'un akışlı (SSE) karşılığı: aynı graph, olaylar geldikçe yield edilir.
 
     Olaylar (router bunları SSE `event:` adına çevirir):
@@ -434,7 +439,8 @@ async def sor_akis(soru: str, konum: "dict | None" = None):
     from langchain_core.messages import HumanMessage
 
     girdi = {
-        "messages": [HumanMessage(content=soru)],
+        # gecmis: oturum hafızasından önceki turlar (oturum.mesajlara_cevir) — yeni sorudan önce.
+        "messages": list(gecmis or []) + [HumanMessage(content=soru)],
         "final_response": None,
         "used_tools": [],
         "rag_context": None,

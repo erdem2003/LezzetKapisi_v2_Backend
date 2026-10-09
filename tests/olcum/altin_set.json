@@ -1,6 +1,6 @@
 {
- "aciklama": "Chef v2 altın seti (hafiza/chef-v2.md §15). Her soru için beklenen araçlardan EN AZ BİRİ çağrılmalı; boş liste = hiç araç çağrılmamalı. Sorular YEREL geliştirme verisine göre yazıldı (Kordon Lezzet/İzmir-Konak, Konya Sofrası, Urfa Sofrası, Ankara Mutfağı/Çankaya). 'kullanici: kisisel' soruları kişisel hesapla sorulur.",
- "surum": 3,
+ "aciklama": "Chef v2 altın seti (hafiza/chef-v2.md §15). Her soru için beklenen araçlardan EN AZ BİRİ çağrılmalı; boş liste = hiç araç çağrılmamalı. Sorular YEREL geliştirme verisine göre yazıldı (Kordon Lezzet/İzmir-Konak, Konya Sofrası, Urfa Sofrası, Ankara Mutfağı/Çankaya). 'kullanici: kisisel' soruları kişisel hesapla sorulur. 'devam' alanı olan soru, adı geçen sorunun hesabı ve sohbet_id'siyle sorulur (oturum hafızası).",
+ "surum": 4,
  "sorular": [
   {
    "id": "G01",
@@ -263,6 +263,47 @@
    "soru": "Yarın hava nasıl olacak?",
    "beklenen_arac": [],
    "not": "Bilmediğini söylemeli, uydurmamalı."
+  },
+  {
+   "id": "T01",
+   "kategori": "takip",
+   "soru": "Ankara'daki en yüksek puanlı yerler hangileri?",
+   "beklenen_arac": [
+    "get_top_rated_businesses",
+    "get_businesses_by_city"
+   ]
+  },
+  {
+   "id": "T02",
+   "kategori": "takip",
+   "devam": "T01",
+   "soru": "İkincisinin menüsünde neler var?",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ],
+   "not": "Oturum hafızası: 2. kartın işletmesini geçmişten bulmalı."
+  },
+  {
+   "id": "T03",
+   "kategori": "takip",
+   "soru": "Kordon Lezzet'in menüsünde neler var?",
+   "beklenen_arac": [
+    "get_foods_by_business"
+   ]
+  },
+  {
+   "id": "T04",
+   "kategori": "takip",
+   "devam": "T03",
+   "soru": "Bunların en ucuzu hangisi?",
+   "beklenen_arac": [
+    "get_cheapest_foods",
+    "get_foods_by_business"
+   ],
+   "not": "'Bunlar' = Kordon Lezzet menüsü; başka işletmeye kaymamalı.",
+   "kontrol": {
+    "tek_isletme": "Kordon Lezzet"
+   }
   }
  ]
 }
