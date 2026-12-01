@@ -1320,3 +1320,35 @@ async def pasaport(db: DB, user_id: UUID) -> list[asyncpg.Record]:
         """,
         user_id,
     )
+
+
+# --- 2026-12-01 — Menü yorum analizi (ödüllü reklamla açılır) ------------------
+# İşletme tarafındaki `businesses_repo.label_trend` ile AYNI etiket sırası (NLP'nin labels[8]'i).
+MENU_LABEL_ADLARI = (
+    "hijyen", "kurye", "kotu_lezzet", "porsiyon",
+    "eksik_urun", "fiyat_problemi", "genel_olumlu", "belirsiz",
+)
+
+
+async def menu_label_trend(db: DB, menu_id: UUID, weeks: int) -> list[asyncpg.Record]:
+    """Son `weeks` haftanın HAFTALIK etiket sayıları — işletme analiziyle aynı biçim, menü düzeyinde.
+
+    classified=false yorumlar sayılmaz (etiketi henüz yok); kaldırılmış yorumlar da sayılmaz."""
+    secimler = ",\n               ".join(
+        f"count(*) FILTER (WHERE {i} = ANY(labels)) AS {ad}"
+        for i, ad in enumerate(MENU_LABEL_ADLARI)
+    )
+    return await db.fetch(
+        f"""
+        SELECT date_trunc('week', created_at)::date AS hafta,
+               count(*) AS yorum_adet,
+               {secimler}
+        FROM menu_comments
+        WHERE menu_id = $1
+          AND classified = true
+          AND status = 'visible'
+          AND created_at > now() - make_interval(weeks => $2)
+        GROUP BY 1 ORDER BY 1
+        """,
+        menu_id, weeks,
+    )

@@ -73,6 +73,10 @@ async def test_durum_bos_hesapta_tam_haklar(user_client, auth_header, cache_acik
         "tts": {"bonus": 0, "gunluk_kalan": None},
         "yorum_analizi": {"gunluk_kalan": None},
         "gunluk_kasa": {"acilabilir": True},
+        "foto_ara": {"bonus": 0, "gunluk_kalan": None},
+        "karar": {"bonus": 0, "gunluk_kalan": None},
+        "menu_analizi": {"gunluk_kalan": None},
+        "bugun_toplam": 0,
         "istemci_talebi": False,                 # varsayılan KAPALI (canlı güvenliği)
     }
 

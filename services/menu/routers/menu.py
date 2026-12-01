@@ -20,7 +20,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from shared import cache, event_bus
+from shared import cache, event_bus, odul
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.idempotency import Idem, idempotent
 from shared.internal_auth import internal_headers, require_internal_token
@@ -48,6 +48,7 @@ from services.menu.schemas import (
     MenuItemCreate,
     MenuItemOut,
     MenuItemUpdate,
+    MenuYorumAnaliziOut,
     MyPricePerformanceOut,
     MyStarOut,
     PriceChangeOut,
@@ -905,6 +906,38 @@ async def menu_by_diet(
 
     rows = await menu_repo.list_by_diet(pool, istenen, limit, offset, bids, exclude=haric)
     return await _attach_stats(pool, [_to_json(r) for r in rows])
+
+
+_MENU_ANALIZ_HAFTA = 8
+
+
+@router.get("/menu/{menu_id}/yorum-analizi", response_model=MenuYorumAnaliziOut)
+async def menu_yorum_analizi(menu_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    """2026-12-01 — Menünün haftalık şikâyet/övgü trendi; ödüllü reklamla 24 saat açılır.
+
+    İşletme `/businesses/{id}/yorum-analizi` ile aynı kurallar: önce menü var mı (404),
+    sonra kilit (403 + X-Odul-Gerekli). Kilit `odul:menu_analiz:{sub}:{menu_id}`
+    anahtarında; user servisi yazar (SSV/talep), burası okur."""
+    pool = get_pool()
+    if await menu_repo.get_menu_item(pool, menu_id) is None:
+        raise HTTPException(status_code=404, detail="Menü öğesi bulunamadı.")
+    try:
+        bitis = await odul.menu_analiz_bitisi(user.user_id, str(menu_id))
+    except odul.OdulSistemiYok:
+        raise HTTPException(status_code=503, detail="Ödül sistemi şu an kullanılamıyor, biraz sonra tekrar dene.")
+    if bitis is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Bu analizi görmek için kısa bir reklam izle.",
+            headers={"X-Odul-Gerekli": "menu_analizi"},
+        )
+    trend = await menu_repo.menu_label_trend(pool, menu_id, _MENU_ANALIZ_HAFTA)
+    return MenuYorumAnaliziOut(
+        menu_id=menu_id,
+        label_trend=[dict(r) for r in trend],
+        hafta=_MENU_ANALIZ_HAFTA,
+        acik_bitis=bitis,
+    )
 
 
 @router.get("/menu/{menu_id}", response_model=MenuItemOut)

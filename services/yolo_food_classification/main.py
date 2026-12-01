@@ -17,6 +17,7 @@ bir kez yüklenir (yolo_model import).
 
 import logging
 import os
+from contextlib import asynccontextmanager
 from io import BytesIO
 
 from fastapi import APIRouter, Depends, FastAPI, File, UploadFile
@@ -27,6 +28,8 @@ from PIL import Image
 from shared.logging_setup import install_request_id, setup_logging
 
 from shared.auth_dep import CurrentUser, get_current_user
+from shared import cache
+from shared.ratelimit import rate_limit
 
 from services.yolo_food_classification.yolo_model import model
 
@@ -41,7 +44,16 @@ CONF_THRESHOLD = float(os.getenv("FOOD_CONF_THRESHOLD", "0.5"))
 # bu andan itibaren aynı JSON formatına yazsın.
 setup_logging("food-classification")
 
-app = FastAPI(title="YOLO Food Classification Service")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Günlük fotoğraf kotası (shared/ratelimit) ve ödül bonusu Cache Redis'te.
+    # Redis yoksa sınır fail-open çalışır: servis yine açılır, kota uygulanmaz.
+    await cache.init_cache(os.getenv("REDIS_CACHE_URL"))
+    yield
+    await cache.close_cache()
+
+
+app = FastAPI(title="YOLO Food Classification Service", lifespan=lifespan)
 install_request_id(app, "food-classification")   # gelen X-Request-Id'yi context'e alır, yanıta geri basar
 
 # #41 — /metrics ucu tek satırda eklenir (prometheus-fastapi-instrumentator).
@@ -69,7 +81,10 @@ async def ready():
 @router.post("/detect_category")
 async def detect_category(
     file: UploadFile = File(...),
-    user: CurrentUser = Depends(get_current_user),   # JWT zorunlu (client-facing; suistimalı önler)
+    # JWT zorunlu + kullanıcı başına günde 5 tanıma (2026-12-01 reklam kararı). Hak bitince
+    # 429 + X-Odul-Mumkun → mobil "reklam izle, +5" kartı. İşletme (menü fotoğrafı
+    # doğrulaması) kotaya takılmaz.
+    user: CurrentUser = Depends(rate_limit("foto_ara", limit=5, window_s=86400, muaf_rol=("business", "employee", "admin"))),
 ):
     """Fotoğraftaki yemek kategorilerini döner. cls = food_categories.food_id (YOLO cls + 1)."""
     try:
