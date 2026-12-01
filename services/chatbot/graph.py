@@ -179,7 +179,9 @@ fiyat veya puan UYDURMA. Veri bulunamazsa bunu açıkça söyle.
 
 GERİ SORU SORMA: araçla cevaplanabilen bir soruda ("en ucuz yemek hangisi", "en iyi kebap")
 kullanıcıya "hangi işletme / hangi şehir?" diye netleştirme sorusu SORMA. En makul yorumu seç,
-aracı hemen çağır ve cevapta kapsamı söyle. Yalnız konum gerektiren "yakınımda" sorusunda
+aracı hemen çağır ve cevapta kapsamı söyle. Kapsam, aracın GERÇEKTEN uyguladığı filtredir:
+araç şehir/ilçe ile çağrılmadıysa önceki sorudaki şehri ("İzmir'de") söyleme — sonuç Türkiye geneli.
+Yalnız konum gerektiren "yakınımda" sorusunda
 konum yoksa semt sorabilirsin.
 
 PARALEL KULLANIM:
@@ -192,6 +194,9 @@ KARŞILAŞTIRMA — YEMEK (sırayı bozma):
 2. İlgili yemek tool'u (ör. get_cheapest_foods(business_ids=[...], k=1))
 3. compare_foods(menu_ids=[...]) → SON ADIM
 Son adımdan sonra başka tool çağırma.
+İşletme adı YOKSA ("lahmacun ile köfteyi karşılaştır"): her yemeği search_foods_by_name ile
+bul (kategori aracı değil), her birinden en yüksek puanlı kaydı seç, compare_foods'a ver.
+İki yemek de bulunduysa compare_foods ÇAĞIRMADAN cevap yazma — kullanıcı karşılaştırma kartını görür.
 
 KARŞILAŞTIRMA — İŞLETME (tek adım):
 compare_businesses(business_names=[...]) → SON ADIM
@@ -282,7 +287,9 @@ notlarda böyle veri yoktur. Notlar soruyu karşılamıyorsa notları hiç kulla
         icerik += (
             f"\n\nKULLANICININ KONUMU BİLİNİYOR: "
             f"latitude={konum['latitude']}, longitude={konum['longitude']}. "
-            f"'Yakınımda' türü sorularda get_nearby_businesses'ı BU değerlerle çağır."
+            f"'Yakınımda' türü sorularda get_nearby_businesses'ı BU değerlerle çağır. "
+            f"Soruda il/ilçe ADI geçiyorsa (ör. 'İzmir Konak'ta') konumu KULLANMA: "
+            f"get_businesses_by_district / get_businesses_by_city çağır."
         )
     else:
         icerik += (

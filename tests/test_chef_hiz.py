@@ -199,3 +199,13 @@ async def test_geri_soru_yazarsa_arac_zorunlu_tekrar(monkeypatch):
     await agent.call_model_node({**durum, "messages": [
         HumanMessage(content="En ucuz yemek hangisi?"), cagri, ToolMessage(content="[]", tool_call_id="c1")]})
     assert cagrilar == ["normal"]
+
+
+def test_konum_niyeti_kesmesiz_ve_il_adiyla_taninir():
+    """Telefon testi: "Izmir Konak ta" konum sayılmadı, ilçe aracı bağlanmadı ve model başka
+    illerdeki yerleri Konak'ta diye sundu. İl kökü kelime başında tek başına eşleşmemeli
+    ("kars" ≠ "karsilastir")."""
+    from services.chatbot.yonlendirici import niyetler
+    for soru in ("Izmir Konak ta ne yesem", "konakta ne yesem", "Ankarada ne yenir", "izmirde kebap"):
+        assert "konum" in niyetler(soru), soru
+    assert "konum" not in niyetler("lahmacun ile kofteyi karsilastir")

@@ -16,6 +16,15 @@ import re
 TEMEL = {"get_business_id_by_name", "search_businesses_by_name", "search_foods_by_name",
          "get_category_id_by_name"}
 
+# 81 il (kök): "izmirde", "ankara'da" — il adı geçen soru konum sorusudur.
+_ILLER = r"\b(" + "|".join("""adana adıyaman afyon ağrı amasya ankara antalya artvin aydın balıkesir
+    bilecik bingöl bitlis bolu burdur bursa çanakkale çankırı çorum denizli diyarbakır edirne elazığ
+    erzincan erzurum eskişehir gaziantep giresun gümüşhane hakkari hatay ısparta mersin istanbul izmir
+    kars kastamonu kayseri kırklareli kırşehir kocaeli konya kütahya malatya manisa kahramanmaraş
+    mardin muğla muş nevşehir niğde ordu rize sakarya samsun siirt sinop sivas tekirdağ tokat trabzon
+    tunceli şanlıurfa urfa uşak van yozgat zonguldak aksaray bayburt karaman kırıkkale batman şırnak
+    bartın ardahan ığdır yalova karabük kilis osmaniye düzce""".split()) + r")('?(da|de|ta|te|dan|den|tan|ten|daki|deki|taki|teki))?\b"
+
 NIYETLER: list[tuple[str, re.Pattern, set]] = [
     ("kisisel", re.compile(r"bana (özel|göre|uygun)|benim|damak|zevk|dene(di|me)|seveceğ|profil|tarzım|alışkanlı|neden (bunlar|bunu|onu)|önerdi"),
      {"get_my_taste_profile", "get_my_tried_foods", "recommend_for_me", "get_best_price_performance_foods"}),
@@ -32,7 +41,11 @@ NIYETLER: list[tuple[str, re.Pattern, set]] = [
     ("isletme_liste", re.compile(r"puanlı|yorum alan|yeni (katılan|açılan)|popüler|en iyi|işletme|mekan|mekân|restoran|lokanta|yerler|yer var|bir yer"),
      {"get_top_rated_businesses", "get_most_starred_businesses", "get_most_commented_businesses",
       "get_new_businesses", "get_businesses_by_city", "get_businesses_by_category", "get_businesses_by_id"}),
-    ("konum", re.compile(r"yakın|ilçe|şehir|\bil\b|semt|nerede|konum|\w+'(da|de|ta|te)(ki)?\b|\w+(da|de)ki\b"),
+    # Kesmesiz yer eki ("konakta", "Konak ta") ve il adı da konumdur. Telefon testi: "Izmir Konak ta"
+    # konum sayılmadı, ilçe aracı bağlanmadı, model başka illerdeki yerleri "Konak'ta" diye sundu.
+    ("konum", re.compile(r"yakın|ilçe|şehir|\bil\b|semt|nerede|konum|\w+'(da|de|ta|te)(ki)?\b|\w+(da|de)ki\b"
+                         r"|\b\w{3,} (da|de|ta|te)\b|\b\w{3,}(kta|rda|rde|lda|zda|zde)\b|"
+                         + _ILLER),
      {"get_nearby_businesses", "get_businesses_by_district", "get_districts_by_city", "get_all_cities",
       "get_businesses_by_city", "get_businesses_by_id"}),
     ("karsilastirma", re.compile(r"karşılaştır|kıyasla| mı yoksa |hangisi daha|farkı ne| vs "),
