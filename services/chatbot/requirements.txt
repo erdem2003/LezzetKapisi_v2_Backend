@@ -16,6 +16,7 @@ httpx==0.28.1               # business/menu internal HTTP çağrıları (asyncpg
 langgraph==1.0.8           # agent akışı (rag_check → model → tools → response)
 langchain-core==1.5.3      # @tool, mesaj tipleri
 langchain-openai==1.4.3    # ChatOpenAI + OpenAIEmbeddings
+langchain-google-genai==4.3.3  # Chef model sırası: Gemini (thought_signature'ı taşır; saglayici.py)
 langchain-chroma==1.1.0    # RAG vektör deposu
 chromadb==1.5.9            # Chroma'nın kendisi (kalıcı klasör)
 openai==2.53.0             # Whisper (ses→metin) için doğrudan istemci

@@ -43,7 +43,9 @@ import re
 from typing import Annotated, Literal, Optional, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
-from langchain_openai import ChatOpenAI
+from langchain_openai import ChatOpenAI  # noqa: F401  (tip ipuçları / eski içe aktarımlar)
+
+from services.chatbot import saglayici
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.message import add_messages
@@ -109,30 +111,30 @@ _vectorstore = None
 _vectorstore_denendi = False
 
 
-def llm() -> ChatOpenAI:
-    global _llm
-    if _llm is None:
-        if not settings.openai_api_key:
-            raise RuntimeError("OPENAI_API_KEY tanımlı değil; chatbot çalışamaz.")
-        # Aralıklı OpenAI/ağ hataları (bağlantı kopması, 429, 5xx) kullanıcıya "cevap veremiyorum"
-        # diye düşüyordu: 4 yeniden deneme (üstel bekleme kütüphanede) + istek başına 45 sn tavan.
-        # stream_usage: akışta da token sayısı gelsin (ölçüm için; cevabı değiştirmez).
-        _llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key,
-                          max_retries=4, timeout=45, stream_usage=True)
-    return _llm
+def llm():
+    """Araçsız sohbet modeli — sağlayıcı sırası (Gemini → Groq → GPT) ile, saglayici.py.
+
+    Aralıklı ağ/kota hatalarında sıradaki sağlayıcıya geçilir; GPT son halkada eskisi gibi
+    4 kez yeniden dener (45 sn tavan). Önbellek anahtarı o anki uygun sağlayıcı sırasıdır:
+    bir sağlayıcının kotası dolunca zincir onsuz yeniden kurulur."""
+    sira = saglayici.mevcut()
+    if sira not in _llm_sirali:
+        _llm_sirali[sira] = saglayici.zincir(None, sira)
+    return _llm_sirali[sira]
 
 
 def llm_with_tools(kume: "frozenset[str] | None" = None):
     """Araçlara bağlı model. `kume` verilirse yalnız o araçlar bağlanır (niyet
-    yönlendirici, yonlendirici.py); her küme için bağlı model bir kez kurulur."""
-    global _llm_tools
-    if kume is None:
-        if _llm_tools is None:
-            _llm_tools = llm().bind_tools(TOOLS_LIST)
-        return _llm_tools
-    if kume not in _llm_kume:
-        _llm_kume[kume] = llm().bind_tools([t for t in TOOLS_LIST if t.name in kume])
-    return _llm_kume[kume]
+    yönlendirici, yonlendirici.py); her (küme, sağlayıcı sırası) için bir kez kurulur."""
+    araclar = TOOLS_LIST if kume is None else [t for t in TOOLS_LIST if t.name in kume]
+    sira = saglayici.mevcut()
+    anahtar = (kume, sira)
+    if anahtar not in _llm_kume:
+        _llm_kume[anahtar] = saglayici.zincir(lambda m: m.bind_tools(araclar), sira)
+    return _llm_kume[anahtar]
+
+
+_llm_sirali: dict = {}
 
 
 _llm_kume: dict = {}
@@ -353,10 +355,13 @@ _YAKIN = re.compile(r"yak[ıi]n")
 
 
 def _zorunlu_arac(kume: frozenset):
-    if kume not in _llm_zorunlu:
-        _llm_zorunlu[kume] = llm().bind_tools([t for t in TOOLS_LIST if t.name in kume],
-                                              tool_choice="required")
-    return _llm_zorunlu[kume]
+    sira = saglayici.mevcut()
+    anahtar = (kume, sira)
+    if anahtar not in _llm_zorunlu:
+        araclar = [t for t in TOOLS_LIST if t.name in kume]
+        _llm_zorunlu[anahtar] = saglayici.zincir(
+            lambda m: m.bind_tools(araclar, tool_choice="required"), sira)
+    return _llm_zorunlu[anahtar]
 
 
 def _geri_soru_mu(cevap: AIMessage, mesajlar: list) -> bool:
@@ -574,6 +579,7 @@ async def sor(soru: str, konum: "dict | None" = None, gecmis: "list | None" = No
     """
     from langchain_core.messages import HumanMessage
 
+    saglayici.soru_basladi()
     sonuc = await graph.ainvoke({
         "messages": list(gecmis or []) + [HumanMessage(content=soru)],
         "final_response": None,
@@ -582,6 +588,7 @@ async def sor(soru: str, konum: "dict | None" = None, gecmis: "list | None" = No
         "user_location": konum,
         "tool_turu": 0,
     })
+    await saglayici.soru_bitti()
     return _son_cevap(sonuc)
 
 
@@ -635,6 +642,7 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
     # ~3,7 sn sonra geliyordu). Eski istemci bilinmeyen `asama`yı "yazıyor" gibi ele alır.
     yield "durum", {"asama": "dusunuyor", "tool": None}
 
+    saglayici.soru_basladi()
     async for olay in graph.astream_events(girdi, version="v2"):
         tur = olay["event"]
         dugum = (olay.get("metadata") or {}).get("langgraph_node")
@@ -654,7 +662,7 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
                 olcum["token"]["onbellek"] += (kul.get("input_token_details") or {}).get("cache_read", 0)
 
         if tur == "on_chat_model_stream" and dugum in _METIN_DUGUMLERI:
-            parca = getattr(olay["data"].get("chunk"), "content", "")
+            parca = saglayici.metin(getattr(olay["data"].get("chunk"), "content", ""))   # Gemini: parça listesi
             if isinstance(parca, str) and parca:
                 # Başka bir düğümün metni akmışsa önce onu sildir (iki metin yapışmasın).
                 if metin_dugumu is not None and metin_dugumu != dugum:
@@ -693,6 +701,7 @@ async def sor_akis(soru: str, konum: "dict | None" = None, gecmis: "list | None"
             if isinstance(cikti, dict):
                 son_durum = cikti
 
+    await saglayici.soru_bitti()
     yield "sonuc", _son_cevap(son_durum)
     if settings.olcum:
         yield "olcum", olcum

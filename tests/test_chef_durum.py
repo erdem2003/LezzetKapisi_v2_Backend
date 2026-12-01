@@ -58,7 +58,7 @@ async def test_yanit_kota_bilgisi_tasir(chatbot_client, auth_header, cevap_ver, 
                                   headers=auth_header(str(uuid4())))
     assert r.status_code == 200, r.text
     kota = r.json()["kota"]
-    assert kota["limit"] == 30 and kota["kalan"] == 29
+    assert kota["limit"] == 10 and kota["kalan"] == 9   # 2026-12-01: saatte 10 soru
     assert 0 < kota["yenilenme_s"] <= 3600
 
 
@@ -67,7 +67,7 @@ async def test_kota_dolunca_429_kod_ve_gercek_bekleme(chatbot_client, auth_heade
     diye pencerenin gerçek kalan süresi dönmeli."""
     cevap_ver({"type": "text", "text": "x"})
     sub = str(uuid4())
-    await cache_acik.set(f"rl:chatbot:{sub}", 30, ex=120)
+    await cache_acik.set(f"rl:chatbot:{sub}", 10, ex=120)
 
     resp = await chatbot_client.post("/chatbot/send_prompt", json={"prompt": "x"},
                                      headers=auth_header(sub))

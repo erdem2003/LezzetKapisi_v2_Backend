@@ -31,6 +31,14 @@ class ChatbotConfig(BaseConfig):
     # --- OpenAI ---
     openai_api_key = os.getenv("OPENAI_API_KEY")
     chat_model = os.getenv("CHATBOT_MODEL", "gpt-4o-mini")
+
+    # --- Ücretsiz sohbet sağlayıcıları (2026-12-01; services/chatbot/saglayici.py) ---
+    # Sıra: Gemini → Groq → GPT. Anahtarı boş olan sıraya girmez. Model adları sağlayıcıların
+    # ücretsiz kataloğu sık değiştiği için ortamdan ayarlanır.
+    gemini_api_key = os.getenv("GEMINI_API_KEY") or None
+    groq_api_key = os.getenv("GROQ_API_KEY") or None
+    gemini_model = os.getenv("CHATBOT_GEMINI_MODEL", "gemini-flash-lite-latest")
+    groq_model = os.getenv("CHATBOT_GROQ_MODEL", "openai/gpt-oss-120b")
     embedding_model = os.getenv("CHATBOT_EMBEDDING_MODEL", "text-embedding-3-small")
     transcribe_model = os.getenv("CHATBOT_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
     tts_model = os.getenv("CHATBOT_TTS_MODEL", "gpt-4o-mini-tts")   # #62 — Whisper'ın (STT) tersi
