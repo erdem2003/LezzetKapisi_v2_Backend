@@ -1,0 +1,708 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1956" height="3049" viewBox="0 0 1956 3049" font-family="Consolas, 'IBM Plex Mono', monospace">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="many-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="one-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="start-fk" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="many-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="one-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="start-same" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="many-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="one-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="start-cross" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+</defs>
+<text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="600" fill="#1c1e22">business_db · business servisi</text>
+<text x="20" y="48" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" fill="#5d636d">düz yeşil: FOREIGN KEY · kesik sarı: aynı DB, kısıt yok · kesik mavi: başka servisin DB'si · kaz ayağı: çok tarafı</text>
+<g transform="translate(20,56)">
+<path d="M737.0 1592.0L759.0 1592.0L759.0 146.0L861.0 146.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M737.0 1614.0L769.0 1614.0L769.0 290.0L1251.0 290.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1154.3 400.0L1203.0 400.0L1203.0 361.0L1251.0 361.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1636.0L779.0 1636.0L779.0 300.0L1213.0 300.0L1213.0 572.0L1270.5 572.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1154.3 490.0L1203.0 490.0L1203.0 686.0L1270.5 686.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M165.0 61.0L235.0 61.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1522.5 572.0L1612.0 572.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1522.5 686.0L1564.0 686.0L1564.0 733.0L1612.0 733.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1658.0L789.0 1658.0L789.0 445.0L914.3 445.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1681.0L799.0 1681.0L799.0 692.0L861.0 692.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1703.0L809.0 1703.0L809.0 872.0L861.0 872.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M737.0 1725.0L819.0 1725.0L819.0 1042.0L916.5 1042.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1125.5 1042.0L1251.0 1042.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1747.0L829.0 1747.0L829.0 1203.0L861.0 1203.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1769.0L839.0 1769.0L839.0 1488.0L908.3 1488.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1165.3 1387.0L1203.0 1387.0L1203.0 1365.0L1251.0 1365.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M1165.3 1488.0L1251.0 1488.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1165.3 1588.0L1203.0 1588.0L1203.0 1668.0L1251.0 1668.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1791.0L861.0 1791.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1835.0L819.0 1835.0L819.0 1966.0L861.0 1966.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M737.0 1902.0L789.0 1902.0L789.0 2630.0L935.0 2630.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1946.0L769.0 1946.0L769.0 2887.0L1203.0 2887.0L1203.0 2772.0L1271.5 2772.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1107.0 2630.0L1203.0 2630.0L1203.0 2658.0L1271.5 2658.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1968.0L759.0 1968.0L759.0 2897.0L1612.0 2897.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1924.0L779.0 1924.0L779.0 2819.0L861.0 2819.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1879.0L799.0 1879.0L799.0 2412.0L861.0 2412.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M737.0 1857.0L809.0 1857.0L809.0 2184.0L861.0 2184.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M737.0 1813.0L829.0 1813.0L829.0 1878.0L1612.0 1878.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1521.5 2658.0L1564.0 2658.0L1564.0 1968.0L1612.0 1968.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1521.5 2772.0L1564.0 2772.0L1564.0 2833.0L1612.0 2833.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<g transform="translate(467.0,1570.0)">
+<rect width="270" height="420" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H266a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">businesses</text>
+<text x="260" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="260" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_name</text>
+<text x="260" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_name_lower</text>
+<text x="260" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">description</text>
+<text x="260" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">city</text>
+<text x="260" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">district</text>
+<text x="260" y="142" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">address</text>
+<text x="260" y="161" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">latitude</text>
+<text x="260" y="180" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">longitude</text>
+<text x="260" y="199" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">location</text>
+<text x="260" y="218" font-size="11" fill="#5d636d" text-anchor="end">geography</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">profile_photo</text>
+<text x="260" y="237" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">created_at</text>
+<text x="260" y="256" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="275" font-size="12" fill="#1c1e22">phone</text>
+<text x="260" y="275" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="294" font-size="12" fill="#1c1e22">website</text>
+<text x="260" y="294" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="313" font-size="12" fill="#1c1e22">price_level</text>
+<text x="260" y="313" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="332" font-size="12" fill="#1c1e22">opening_hours</text>
+<text x="260" y="332" font-size="11" fill="#5d636d" text-anchor="end">jsonb</text>
+<text x="36" y="351" font-size="12" fill="#1c1e22">amenities</text>
+<text x="260" y="351" font-size="11" fill="#5d636d" text-anchor="end">text[]</text>
+<text x="36" y="370" font-size="12" fill="#1c1e22">verified_at</text>
+<text x="260" y="370" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="389" font-size="12" fill="#1c1e22">verify_method</text>
+<text x="260" y="389" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="408" font-size="12" fill="#1c1e22">messaging_enabled</text>
+<text x="260" y="408" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+</g>
+<g transform="translate(861.0,12.0)">
+<rect width="320" height="268" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H316a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_stats</text>
+<text x="310" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="310" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">average_star</text>
+<text x="310" y="66" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">total_star</text>
+<text x="310" y="85" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">count_star</text>
+<text x="310" y="104" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">count_comments</text>
+<text x="310" y="123" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">count_clicks</text>
+<text x="310" y="142" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">labels</text>
+<text x="310" y="161" font-size="11" fill="#5d636d" text-anchor="end">integer[]</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">updated_at</text>
+<text x="310" y="180" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">average_star_verified</text>
+<text x="310" y="199" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">total_star_verified</text>
+<text x="310" y="218" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">count_star_verified</text>
+<text x="310" y="237" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">count_comments_verified</text>
+<text x="310" y="256" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+</g>
+<g transform="translate(1251.0,220.0)">
+<rect width="245" height="211" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H241a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_stars</text>
+<text x="235" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">star_id</text>
+<text x="235" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="235" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="235" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">star_value</text>
+<text x="235" y="104" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">created_at</text>
+<text x="235" y="123" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">updated_at</text>
+<text x="235" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">verification_level</text>
+<text x="235" y="161" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="10" y="180" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="235" y="180" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">promosyon_ziyareti</text>
+<text x="235" y="199" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+</g>
+<g transform="translate(1270.5,457.0)">
+<rect width="252" height="344" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H248a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comments</text>
+<text x="242" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="242" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="242" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="242" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">comment</text>
+<text x="242" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">labels</text>
+<text x="242" y="123" font-size="11" fill="#5d636d" text-anchor="end">integer[]</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">classified</text>
+<text x="242" y="142" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">created_at</text>
+<text x="242" y="161" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">status</text>
+<text x="242" y="180" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">reply</text>
+<text x="242" y="199" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">replied_at</text>
+<text x="242" y="218" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">verified_at_location</text>
+<text x="242" y="237" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="10" y="256" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="242" y="256" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="275" font-size="12" fill="#1c1e22">verification_level</text>
+<text x="242" y="275" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="294" font-size="12" fill="#1c1e22">photo_urls</text>
+<text x="242" y="294" font-size="11" fill="#5d636d" text-anchor="end">text[]</text>
+<text x="36" y="313" font-size="12" fill="#1c1e22">edited_at</text>
+<text x="242" y="313" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="332" font-size="12" fill="#1c1e22">promosyon_ziyareti</text>
+<text x="242" y="332" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+</g>
+<g transform="translate(12.0,22.0)">
+<rect width="153" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H149a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cities</text>
+<text x="143" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">plate</text>
+<text x="143" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">city_name</text>
+<text x="143" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(235.0,12.0)">
+<rect width="182" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H178a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">districts</text>
+<text x="172" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">district_id</text>
+<text x="172" y="47" font-size="11" fill="#5d636d" text-anchor="end">serial</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">city_plate</text>
+<text x="172" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">district_name</text>
+<text x="172" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(1612.0,514.0)">
+<rect width="232" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H228a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comment_votes</text>
+<text x="222" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="222" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">voter_id</text>
+<text x="222" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">vote</text>
+<text x="222" y="85" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">created_at</text>
+<text x="222" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(1612.0,656.0)">
+<rect width="248" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H244a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comment_reports</text>
+<text x="238" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">report_id</text>
+<text x="238" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="238" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">reporter_id</text>
+<text x="238" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">reason</text>
+<text x="238" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">status</text>
+<text x="238" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">created_at</text>
+<text x="238" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(914.3,311.0)">
+<rect width="240" height="268" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H236a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">check_ins</text>
+<text x="230" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">check_in_id</text>
+<text x="230" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">user_id</text>
+<text x="230" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="230" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">level</text>
+<text x="230" y="104" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">latitude</text>
+<text x="230" y="123" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">longitude</text>
+<text x="230" y="142" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">distance_m</text>
+<text x="230" y="161" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">accuracy_m</text>
+<text x="230" y="180" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">created_at</text>
+<text x="230" y="199" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">usable_from</text>
+<text x="230" y="218" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">expires_at</text>
+<text x="230" y="237" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">promosyon</text>
+<text x="230" y="256" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+</g>
+<g transform="translate(861.0,605.0)">
+<rect width="207" height="173" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">campaigns</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">campaign_id</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="197" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">title</text>
+<text x="197" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">body</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">starts_at</text>
+<text x="197" y="123" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">expires_at</text>
+<text x="197" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="161" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,804.0)">
+<rect width="232" height="135" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H228a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_verifications</text>
+<text x="222" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="222" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">code_hash</text>
+<text x="222" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">expires_at</text>
+<text x="222" y="85" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">attempts</text>
+<text x="222" y="104" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">created_at</text>
+<text x="222" y="123" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(916.5,965.0)">
+<rect width="209" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_questions</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">question_id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">asker_id</text>
+<text x="199" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">question</text>
+<text x="199" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">status</text>
+<text x="199" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">created_at</text>
+<text x="199" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(1251.0,965.0)">
+<rect width="270" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H266a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_answers</text>
+<text x="260" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">answer_id</text>
+<text x="260" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">question_id</text>
+<text x="260" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">answerer_id</text>
+<text x="260" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">is_owner</text>
+<text x="260" y="104" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">answer</text>
+<text x="260" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">created_at</text>
+<text x="260" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,1145.0)">
+<rect width="209" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_view_stats</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">dow</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">hour</text>
+<text x="199" y="85" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">views</text>
+<text x="199" y="104" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+</g>
+<g transform="translate(908.3,1287.0)">
+<rect width="257" height="401" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H253a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilisler</text>
+<text x="247" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="247" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="247" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="247" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ menu_items (menu)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">odul_adi</text>
+<text x="247" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">odul_adet</text>
+<text x="247" y="123" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">durum</text>
+<text x="247" y="142" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">taahhut</text>
+<text x="247" y="161" font-size="11" fill="#5d636d" text-anchor="end">char</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">seed_aciklandi</text>
+<text x="247" y="180" font-size="11" fill="#5d636d" text-anchor="end">char</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">katilim_baslangic</text>
+<text x="247" y="199" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">katilim_bitis</text>
+<text x="247" y="218" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">kupon_gecerlilik_gun</text>
+<text x="247" y="237" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">katilim_yaricap_m</text>
+<text x="247" y="256" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="275" font-size="12" fill="#1c1e22">created_at</text>
+<text x="247" y="275" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="294" font-size="12" fill="#1c1e22">drand_round</text>
+<text x="247" y="294" font-size="11" fill="#5d636d" text-anchor="end">bigint</text>
+<text x="36" y="313" font-size="12" fill="#1c1e22">drand_kullanildi</text>
+<text x="247" y="313" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="332" font-size="12" fill="#1c1e22">iptal_sebebi</text>
+<text x="247" y="332" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="351" font-size="12" fill="#1c1e22">iptal_edildi_at</text>
+<text x="247" y="351" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="370" font-size="12" fill="#1c1e22">erken_cekildi</text>
+<text x="247" y="370" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="389" font-size="12" fill="#1c1e22">odul_foto</text>
+<text x="247" y="389" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(1251.0,1326.0)">
+<rect width="162" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H158a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_gizli</text>
+<text x="152" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="152" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">seed</text>
+<text x="152" y="66" font-size="11" fill="#5d636d" text-anchor="end">bytea</text>
+</g>
+<g transform="translate(1251.0,1430.0)">
+<rect width="226" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H222a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_katilimlar</text>
+<text x="216" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="216" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="216" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">mesafe_m</text>
+<text x="216" y="85" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">created_at</text>
+<text x="216" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(1251.0,1572.0)">
+<rect width="291" height="192" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H287a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_kuponlar</text>
+<text x="281" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">kupon_id</text>
+<text x="281" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="281" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">user_id</text>
+<text x="281" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">durum</text>
+<text x="281" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">gecerli_bitis</text>
+<text x="281" y="123" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">kullanildi_at</text>
+<text x="281" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">kullanim_mesafe_m</text>
+<text x="281" y="161" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">created_at</text>
+<text x="281" y="180" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,1714.0)">
+<rect width="207" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">calisanlar</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">calisan_id</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="197" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">ad</text>
+<text x="197" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">email</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">yetkiler</text>
+<text x="197" y="123" font-size="11" fill="#5d636d" text-anchor="end">text[]</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,1889.0)">
+<rect width="236" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H232a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_anlik</text>
+<text x="226" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="226" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">iceride</text>
+<text x="226" y="66" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">kuyruk</text>
+<text x="226" y="85" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">kapasite_elle</text>
+<text x="226" y="104" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">gun</text>
+<text x="226" y="123" font-size="11" fill="#5d636d" text-anchor="end">date</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">guncellendi_at</text>
+<text x="226" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(935.0,2524.0)">
+<rect width="172" height="211" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H168a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">salon_alanlari</text>
+<text x="162" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">alan_id</text>
+<text x="162" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="162" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">ad</text>
+<text x="162" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">tur</text>
+<text x="162" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">sira</text>
+<text x="162" y="123" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">ortam</text>
+<text x="162" y="142" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">manzara</text>
+<text x="162" y="161" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">genislik</text>
+<text x="162" y="180" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">derinlik</text>
+<text x="162" y="199" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+</g>
+<g transform="translate(1271.5,2543.0)">
+<rect width="250" height="344" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H246a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">salon_masalar</text>
+<text x="240" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">masa_id</text>
+<text x="240" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="240" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">alan_id</text>
+<text x="240" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">ad</text>
+<text x="240" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">koltuk</text>
+<text x="240" y="123" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">x</text>
+<text x="240" y="142" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">y</text>
+<text x="240" y="161" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">genislik</text>
+<text x="240" y="180" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">derinlik</text>
+<text x="240" y="199" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">yon</text>
+<text x="240" y="218" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">sekil</text>
+<text x="240" y="237" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">oturma</text>
+<text x="240" y="256" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="275" font-size="12" fill="#1c1e22">manzarali</text>
+<text x="240" y="275" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="294" font-size="12" fill="#1c1e22">durum</text>
+<text x="240" y="294" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="313" font-size="12" fill="#1c1e22">dolu_koltuk</text>
+<text x="240" y="313" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="332" font-size="12" fill="#1c1e22">durum_degisti_at</text>
+<text x="240" y="332" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(1612.0,2769.0)">
+<rect width="248" height="192" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H244a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_olaylari</text>
+<text x="238" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">olay_id</text>
+<text x="238" y="47" font-size="11" fill="#5d636d" text-anchor="end">bigserial</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="238" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">yapan_id</text>
+<text x="238" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">tur</text>
+<text x="238" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">adet</text>
+<text x="238" y="123" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="238" y="142" font-size="10.5" fill="#96700f" text-anchor="end">→ salon_masalar</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">sure_dk</text>
+<text x="238" y="161" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">created_at</text>
+<text x="238" y="180" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,2761.0)">
+<rect width="207" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_abonelik</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="197" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">esik</text>
+<text x="197" y="85" font-size="11" fill="#5d636d" text-anchor="end">real</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(861.0,2325.0)">
+<rect width="247" height="173" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H243a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_saatlik</text>
+<text x="237" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="237" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">dow</text>
+<text x="237" y="66" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">hour</text>
+<text x="237" y="85" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">toplam_oran</text>
+<text x="237" y="104" font-size="11" fill="#5d636d" text-anchor="end">double precision</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">ornek</text>
+<text x="237" y="123" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">gun_sayisi</text>
+<text x="237" y="142" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">son_gun</text>
+<text x="237" y="161" font-size="11" fill="#5d636d" text-anchor="end">date</text>
+</g>
+<g transform="translate(861.0,2069.0)">
+<rect width="236" height="230" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H232a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">rezervasyon_ayar</text>
+<text x="226" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="226" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">aktif</text>
+<text x="226" y="66" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">otomatik_onay</text>
+<text x="226" y="85" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">slot_dk</text>
+<text x="226" y="104" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">sure_dk</text>
+<text x="226" y="123" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">min_onceden_dk</text>
+<text x="226" y="142" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">max_gun</text>
+<text x="226" y="161" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">iptal_son_dk</text>
+<text x="226" y="180" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">max_kisi</text>
+<text x="226" y="199" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">guncellendi_at</text>
+<text x="226" y="218" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(1612.0,1789.0)">
+<rect width="292" height="268" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H288a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">rezervasyonlar</text>
+<text x="282" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">rez_id</text>
+<text x="282" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="282" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="282" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">user_id</text>
+<text x="282" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">ad</text>
+<text x="282" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">kisi</text>
+<text x="282" y="142" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">zaman</text>
+<text x="282" y="161" font-size="11" fill="#5d636d" text-anchor="end">tstzrange</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">durum</text>
+<text x="282" y="180" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">notu</text>
+<text x="282" y="199" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">created_at</text>
+<text x="282" y="218" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">karar_veren_id</text>
+<text x="282" y="237" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">karar_at</text>
+<text x="282" y="256" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+</g></svg>

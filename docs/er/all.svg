@@ -1,0 +1,930 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2858" height="2907" viewBox="0 0 2858 2907" font-family="Consolas, 'IBM Plex Mono', monospace">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="many-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="one-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="start-fk" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="many-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="one-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="start-same" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="many-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="one-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="start-cross" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+</defs>
+<text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="600" fill="#1c1e22">Lezzet Kapısı · tüm veritabanları</text>
+<text x="20" y="48" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" fill="#5d636d">düz yeşil: FOREIGN KEY · kesik sarı: aynı DB, kısıt yok · kesik mavi: başka servisin DB'si · kaz ayağı: çok tarafı</text>
+<g transform="translate(20,56)">
+<path d="M622.0 2729.0L644.0 2729.0L644.0 51.0L726.0 51.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M622.0 2735.0L654.0 2735.0L654.0 155.0L726.0 155.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M622.0 2741.0L664.0 2741.0L664.0 259.0L726.0 259.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1475.0 739.0L1700.0 739.0L1700.0 1552.0L1942.0 1552.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1462.5 173.0L1942.0 173.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2133.0L1108.0 2133.0L1108.0 1511.0L1210.0 1511.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M996.0 2129.0L1088.0 2129.0L1088.0 1366.0L1770.0 1366.0L1770.0 711.0L1942.0 711.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1516.3 836.0L1760.0 836.0L1760.0 682.0L1942.0 682.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2127.0L1078.0 2127.0L1078.0 1356.0L1750.0 1356.0L1750.0 569.0L2022.4 569.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1516.3 820.0L1730.0 820.0L1730.0 540.0L2022.4 540.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M162.0 51.0L232.0 51.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2239.4 521.0L2402.0 521.0L2402.0 228.0L2514.0 228.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2239.4 559.0L2412.0 559.0L2412.0 345.0L2514.0 345.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2120.0L1028.0 2120.0L1028.0 869.0L1314.3 869.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2138.0L1128.0 2138.0L1128.0 1728.0L1210.0 1728.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2155.0L1108.0 2155.0L1108.0 2277.0L1210.0 2277.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M996.0 2149.0L1178.0 2149.0L1178.0 2109.0L1256.3 2109.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1465.3 2093.0L1580.0 2093.0L1580.0 2686.0L1942.0 2686.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2162.0L1078.0 2162.0L1078.0 2386.0L1210.0 2386.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2157.0L1098.0 2157.0L1098.0 2316.0L1880.0 2316.0L1880.0 2028.0L2051.8 2028.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2286.8 2036.0L2514.0 2036.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M2286.8 1987.0L2452.0 1987.0L2452.0 682.0L2514.0 682.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2286.8 2012.0L2472.0 2012.0L2472.0 922.0L2514.0 922.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2144.0L1158.0 2144.0L1158.0 1837.0L1210.0 1837.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2153.0L1118.0 2153.0L1118.0 2192.0L1210.0 2192.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M996.0 2164.0L1068.0 2164.0L1068.0 2499.0L1299.0 2499.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2168.0L1048.0 2168.0L1048.0 2633.0L1920.0 2633.0L1920.0 2596.0L2067.5 2596.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1469.0 2499.0L1920.0 2499.0L1920.0 2563.0L2067.5 2563.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2175.0L1018.0 2175.0L1018.0 2761.0L2514.0 2761.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2122.0L1058.0 2122.0L1058.0 1202.0L1210.0 1202.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2170.0L1038.0 2170.0L1038.0 2693.0L1210.0 2693.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M996.0 2166.0L1058.0 2166.0L1058.0 2594.0L1210.0 2594.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M996.0 2160.0L1088.0 2160.0L1088.0 2326.0L2514.0 2326.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2234.5 2563.0L2382.0 2563.0L2382.0 2353.0L2514.0 2353.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1548.3 1628.0L1640.0 1628.0L1640.0 1804.0L1942.0 1804.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#one-fk)"/>
+<path d="M1548.3 1584.0L1800.0 1584.0L1800.0 1099.0L1942.0 1099.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1548.3 1575.0L1790.0 1575.0L1790.0 853.0L1996.0 853.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1548.3 1592.0L1810.0 1592.0L1810.0 1241.0L1942.0 1241.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2279.0 805.0L2432.0 805.0L2432.0 455.0L2514.0 455.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2279.0 843.0L2442.0 843.0L2442.0 572.0L2514.0 572.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1548.3 1637.0L1630.0 1637.0L1630.0 1898.0L1942.0 1898.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1548.3 1601.0L1820.0 1601.0L1820.0 1353.0L1942.0 1353.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1529.0 1941.0L1600.0 1941.0L1600.0 2246.0L1946.4 2246.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1529.0 1979.0L1590.0 1979.0L1590.0 2453.0L1942.0 2453.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2342.4 2258.0L2482.0 2258.0L2482.0 1323.0L2514.0 1323.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1558.0 1281.0L1590.0 1281.0L1590.0 960.0L1942.0 960.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M1558.0 1314.0L1650.0 1314.0L1650.0 1700.0L1974.0 1700.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M2264.0 1700.0L2462.0 1700.0L2462.0 799.0L2514.0 799.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M622.0 2747.0L674.0 2747.0L674.0 363.0L726.0 363.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M622.0 2753.0L684.0 2753.0L684.0 467.0L726.0 467.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M622.0 2759.0L694.0 2759.0L694.0 562.0L754.1 562.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#one-cross)"/>
+<path d="M995.1 566.0L1168.0 566.0L1168.0 689.0L1720.0 689.0L1720.0 1429.0L1942.0 1429.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M996.0 2140.0L1138.0 2140.0L1138.0 1777.0L1840.0 1777.0L1840.0 1478.0L1942.0 1478.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1548.3 1610.0L1830.0 1610.0L1830.0 1454.0L1942.0 1454.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 568.0L1158.0 568.0L1158.0 739.0L1293.0 739.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M996.0 2142.0L1148.0 2142.0L1148.0 1787.0L1860.0 1787.0L1860.0 1601.0L1942.0 1601.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1548.3 1619.0L1850.0 1619.0L1850.0 1577.0L1942.0 1577.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 553.0L1128.0 553.0L1128.0 492.0L1210.0 492.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#one-same)"/>
+<path d="M995.1 545.0L1078.0 545.0L1078.0 372.0L1210.0 372.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M995.1 534.0L1018.0 534.0L1018.0 173.0L1305.5 173.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M995.1 539.0L1048.0 539.0L1048.0 273.0L1210.0 273.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#one-same)"/>
+<path d="M622.0 2765.0L704.0 2765.0L704.0 2148.0L726.0 2148.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#one-cross)"/>
+<path d="M995.1 546.0L1088.0 546.0L1088.0 421.0L1840.0 421.0L1840.0 653.0L1942.0 653.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 537.0L1038.0 537.0L1038.0 232.0L1850.0 232.0L1850.0 511.0L2022.4 511.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 536.0L1028.0 536.0L1028.0 222.0L2382.0 222.0L2382.0 202.0L2514.0 202.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 541.0L1058.0 541.0L1058.0 312.0L2514.0 312.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 570.0L1148.0 570.0L1148.0 836.0L1314.3 836.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 589.0L1018.0 589.0L1018.0 2076.0L1256.3 2076.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M622.0 2783.0L664.0 2783.0L664.0 2791.0L1920.0 2791.0L1920.0 2719.0L1942.0 2719.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1548.3 1645.0L1620.0 1645.0L1620.0 1995.0L2051.8 1995.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 552.0L1118.0 552.0L1118.0 451.0L2422.0 451.0L2422.0 656.0L2514.0 656.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 555.0L1138.0 555.0L1138.0 531.0L1580.0 531.0L1580.0 461.0L2382.0 461.0L2382.0 889.0L2514.0 889.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M622.0 2795.0L644.0 2795.0L644.0 2811.0L2382.0 2811.0L2382.0 2790.0L2514.0 2790.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M2234.5 2596.0L2402.0 2596.0L2402.0 2732.0L2514.0 2732.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M995.1 580.0L1088.0 580.0L1088.0 1176.0L1210.0 1176.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 577.0L1108.0 577.0L1108.0 1035.0L1670.0 1035.0L1670.0 1280.0L2492.0 1280.0L2492.0 2299.0L2514.0 2299.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M622.0 2771.0L2392.0 2771.0L2392.0 2380.0L2514.0 2380.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2135.0L1118.0 2135.0L1118.0 1631.0L1258.3 1631.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 1598.0L1258.3 1598.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M995.1 559.0L1158.0 559.0L1158.0 551.0L1820.0 551.0L1820.0 1041.0L1942.0 1041.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1516.3 869.0L1710.0 869.0L1710.0 1070.0L1942.0 1070.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 550.0L1108.0 550.0L1108.0 441.0L1830.0 441.0L1830.0 795.0L1996.0 795.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1516.3 853.0L1780.0 853.0L1780.0 824.0L1996.0 824.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 561.0L1810.0 561.0L1810.0 1183.0L1942.0 1183.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1516.3 885.0L1690.0 885.0L1690.0 1212.0L1942.0 1212.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 543.0L1068.0 543.0L1068.0 322.0L2452.0 322.0L2452.0 429.0L2514.0 429.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 548.0L1098.0 548.0L1098.0 431.0L2442.0 431.0L2442.0 539.0L2514.0 539.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 573.0L1128.0 573.0L1128.0 1015.0L1680.0 1015.0L1680.0 1327.0L1942.0 1327.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 562.0L1188.0 562.0L1188.0 621.0L1210.0 621.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 571.0L1138.0 571.0L1138.0 966.0L1210.0 966.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 578.0L1098.0 578.0L1098.0 1085.0L1210.0 1085.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 587.0L1038.0 587.0L1038.0 1941.0L1239.0 1941.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2146.0L1168.0 2146.0L1168.0 1979.0L1239.0 1979.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M622.0 2789.0L654.0 2789.0L654.0 2801.0L1910.0 2801.0L1910.0 2293.0L1946.4 2293.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2173.0L1028.0 2173.0L1028.0 2751.0L1890.0 2751.0L1890.0 2270.0L1946.4 2270.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M1548.3 1654.0L1610.0 1654.0L1610.0 2223.0L1946.4 2223.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M622.0 2777.0L674.0 2777.0L674.0 2781.0L1900.0 2781.0L1900.0 2479.0L1942.0 2479.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2131.0L1098.0 2131.0L1098.0 1429.0L1210.0 1429.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 586.0L1048.0 586.0L1048.0 1403.0L1210.0 1403.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 582.0L1078.0 582.0L1078.0 1238.0L1580.0 1238.0L1580.0 1290.0L2514.0 1290.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 584.0L1068.0 584.0L1068.0 1281.0L1210.0 1281.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2125.0L1068.0 2125.0L1068.0 1314.0L1210.0 1314.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 564.0L1178.0 564.0L1178.0 679.0L1740.0 679.0L1740.0 934.0L1942.0 934.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M996.0 2151.0L1870.0 2151.0L1870.0 1724.0L1974.0 1724.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 575.0L1118.0 575.0L1118.0 1025.0L1660.0 1025.0L1660.0 1675.0L1974.0 1675.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<path d="M995.1 557.0L1148.0 557.0L1148.0 541.0L1590.0 541.0L1590.0 471.0L2392.0 471.0L2392.0 766.0L2514.0 766.0" fill="none" stroke="#3b5bab" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-cross)" marker-end="url(#many-cross)"/>
+<g transform="translate(462.0,2723.0)">
+<rect width="160" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H156a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">credentials</text>
+<text x="150" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="150" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">isletme_id</text>
+<text x="150" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(726.0,12.0)">
+<rect width="170" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H166a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">refresh_tokens</text>
+<text x="160" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="160" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">subject_id</text>
+<text x="160" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(726.0,116.0)">
+<rect width="209" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">email_verifications</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">credential_id</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(726.0,220.0)">
+<rect width="162" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H158a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">device_tokens</text>
+<text x="152" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">token</text>
+<text x="152" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">subject_id</text>
+<text x="152" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(726.0,324.0)">
+<rect width="203" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H199a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">admin_denetim</text>
+<text x="193" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">kayit_id</text>
+<text x="193" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">admin_id</text>
+<text x="193" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ credentials</text>
+</g>
+<g transform="translate(726.0,428.0)">
+<rect width="203" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H199a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">admin_uyari_karar</text>
+<text x="193" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">anahtar</text>
+<text x="193" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">admin_id</text>
+<text x="193" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ credentials</text>
+</g>
+<g transform="translate(754.1,532.0)">
+<rect width="241" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H237a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">users</text>
+<text x="231" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="231" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+</g>
+<g transform="translate(1942.0,1405.0)">
+<rect width="418" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H414a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">favorites</text>
+<text x="408" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="408" y="47" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">target_type</text>
+<text x="408" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">target_id</text>
+<text x="408" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business) | → menu_items (menu)</text>
+</g>
+<g transform="translate(1293.0,700.0)">
+<rect width="182" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H178a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">collections</text>
+<text x="172" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">collection_id</text>
+<text x="172" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">owner_id</text>
+<text x="172" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+</g>
+<g transform="translate(1942.0,1528.0)">
+<rect width="418" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H414a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">collection_items</text>
+<text x="408" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">collection_id</text>
+<text x="408" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">target_type</text>
+<text x="408" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">target_id</text>
+<text x="408" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business) | → menu_items (menu)</text>
+</g>
+<g transform="translate(1210.0,462.0)">
+<rect width="157" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H153a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">chef_hafiza</text>
+<text x="147" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="147" y="47" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+</g>
+<g transform="translate(1210.0,333.0)">
+<rect width="157" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H153a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">chef_defter</text>
+<text x="147" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">bilgi_id</text>
+<text x="147" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">user_id</text>
+<text x="147" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+</g>
+<g transform="translate(1305.5,134.0)">
+<rect width="157" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H153a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">chef_sohbet</text>
+<text x="147" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">sohbet_id</text>
+<text x="147" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">user_id</text>
+<text x="147" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+</g>
+<g transform="translate(1942.0,134.0)">
+<rect width="179" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H175a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">chef_mesaj</text>
+<text x="169" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">mesaj_id</text>
+<text x="169" y="47" font-size="11" fill="#5d636d" text-anchor="end">bigserial</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sohbet_id</text>
+<text x="169" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(1210.0,243.0)">
+<rect width="157" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H153a4 4 0 0 1 4 4V28Z" fill="#2a7f8c"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">butce_modu</text>
+<text x="147" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">user</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="147" y="47" font-size="10.5" fill="#96700f" text-anchor="end">→ users</text>
+</g>
+<g transform="translate(726.0,2118.0)">
+<rect width="270" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H266a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">businesses</text>
+<text x="260" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="260" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+</g>
+<g transform="translate(1210.0,1481.0)">
+<rect width="170" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H166a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_stats</text>
+<text x="160" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="160" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1942.0,624.0)">
+<rect width="217" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H213a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_stars</text>
+<text x="207" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">star_id</text>
+<text x="207" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="207" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="207" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="104" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="207" y="104" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(2022.4,482.0)">
+<rect width="217" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H213a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comments</text>
+<text x="207" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="207" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="207" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="207" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="104" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="207" y="104" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(12.0,21.0)">
+<rect width="150" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H146a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cities</text>
+<text x="140" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">plate</text>
+<text x="140" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(232.0,12.0)">
+<rect width="180" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H176a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">districts</text>
+<text x="170" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">district_id</text>
+<text x="170" y="47" font-size="11" fill="#5d636d" text-anchor="end">serial</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">city_plate</text>
+<text x="170" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+</g>
+<g transform="translate(2514.0,176.0)">
+<rect width="232" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H228a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comment_votes</text>
+<text x="222" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="222" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">voter_id</text>
+<text x="222" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(2514.0,280.0)">
+<rect width="248" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H244a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_comment_reports</text>
+<text x="238" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">report_id</text>
+<text x="238" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="238" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">reporter_id</text>
+<text x="238" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1314.3,804.0)">
+<rect width="202" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">check_ins</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">check_in_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">user_id</text>
+<text x="192" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">business_id</text>
+<text x="192" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1210.0,1689.0)">
+<rect width="167" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H163a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">campaigns</text>
+<text x="157" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">campaign_id</text>
+<text x="157" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="157" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1210.0,2247.0)">
+<rect width="232" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H228a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_verifications</text>
+<text x="222" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="222" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1256.3,2044.0)">
+<rect width="209" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_questions</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">question_id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">asker_id</text>
+<text x="199" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1942.0,2654.0)">
+<rect width="270" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H266a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_answers</text>
+<text x="260" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">answer_id</text>
+<text x="260" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">question_id</text>
+<text x="260" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">answerer_id</text>
+<text x="260" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+</g>
+<g transform="translate(1210.0,2337.0)">
+<rect width="209" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_view_stats</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">dow</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">hour</text>
+<text x="199" y="85" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+</g>
+<g transform="translate(2051.8,1963.0)">
+<rect width="235" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H231a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilisler</text>
+<text x="225" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="225" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="225" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="225" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ menu_items (menu)</text>
+</g>
+<g transform="translate(2514.0,2006.0)">
+<rect width="162" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H158a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_gizli</text>
+<text x="152" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="152" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(2514.0,630.0)">
+<rect width="202" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_katilimlar</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">cekilis_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="192" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(2514.0,857.0)">
+<rect width="202" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">cekilis_kuponlar</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">kupon_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="192" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">user_id</text>
+<text x="192" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1210.0,1798.0)">
+<rect width="167" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H163a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">calisanlar</text>
+<text x="157" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">calisan_id</text>
+<text x="157" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="157" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1210.0,2162.0)">
+<rect width="167" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H163a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_anlik</text>
+<text x="157" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="157" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1299.0,2460.0)">
+<rect width="170" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H166a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">salon_alanlari</text>
+<text x="160" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">alan_id</text>
+<text x="160" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="160" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(2067.5,2531.0)">
+<rect width="167" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H163a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">salon_masalar</text>
+<text x="157" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">masa_id</text>
+<text x="157" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="157" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">alan_id</text>
+<text x="157" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(2514.0,2703.0)">
+<rect width="248" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H244a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_olaylari</text>
+<text x="238" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">olay_id</text>
+<text x="238" y="47" font-size="11" fill="#5d636d" text-anchor="end">bigserial</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="238" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">yapan_id</text>
+<text x="238" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="238" y="104" font-size="10.5" fill="#96700f" text-anchor="end">→ salon_masalar</text>
+</g>
+<g transform="translate(1210.0,1150.0)">
+<rect width="202" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_abonelik</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="192" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1210.0,2644.0)">
+<rect width="177" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H173a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">doluluk_saatlik</text>
+<text x="167" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="167" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">dow</text>
+<text x="167" y="66" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">hour</text>
+<text x="167" y="85" font-size="11" fill="#5d636d" text-anchor="end">smallint</text>
+</g>
+<g transform="translate(1210.0,2564.0)">
+<rect width="185" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H181a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">rezervasyon_ayar</text>
+<text x="175" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="175" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(2514.0,2272.0)">
+<rect width="292" height="135" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H288a4 4 0 0 1 4 4V28Z" fill="#b4532a"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">rezervasyonlar</text>
+<text x="282" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">business</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">rez_id</text>
+<text x="282" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="282" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="282" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">user_id</text>
+<text x="282" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">karar_veren_id</text>
+<text x="282" y="123" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+</g>
+<g transform="translate(819.0,1568.0)">
+<rect width="177" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H173a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">food_categories</text>
+<text x="167" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">food_id</text>
+<text x="167" y="47" font-size="11" fill="#5d636d" text-anchor="end">integer</text>
+</g>
+<g transform="translate(1258.3,1566.0)">
+<rect width="290" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H286a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_items</text>
+<text x="280" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">menu_id</text>
+<text x="280" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">business_id</text>
+<text x="280" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">category_ids</text>
+<text x="280" y="85" font-size="10.5" fill="#96700f" text-anchor="end">→ food_categories</text>
+</g>
+<g transform="translate(1942.0,1774.0)">
+<rect width="150" height="59" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H146a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_stats</text>
+<text x="140" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">menu_id</text>
+<text x="140" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1942.0,1012.0)">
+<rect width="283" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H279a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_stars</text>
+<text x="273" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">star_id</text>
+<text x="273" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="273" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="273" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="273" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ check_ins (business)</text>
+</g>
+<g transform="translate(1996.0,766.0)">
+<rect width="283" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H279a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_comments</text>
+<text x="273" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="273" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="273" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="273" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="273" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ check_ins (business)</text>
+</g>
+<g transform="translate(1942.0,1154.0)">
+<rect width="283" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H279a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">price_performance</text>
+<text x="273" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">price_performance_id</text>
+<text x="273" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="273" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="273" y="85" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="273" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ check_ins (business)</text>
+</g>
+<g transform="translate(2514.0,403.0)">
+<rect width="209" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_comment_votes</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">comment_id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">voter_id</text>
+<text x="199" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(2514.0,507.0)">
+<rect width="231" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H227a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">menu_comment_reports</text>
+<text x="221" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">report_id</text>
+<text x="221" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="221" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">reporter_id</text>
+<text x="221" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1942.0,1859.0)">
+<rect width="162" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H158a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">price_history</text>
+<text x="152" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">history_id</text>
+<text x="152" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="152" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1942.0,1301.0)">
+<rect width="209" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#4f7a28"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">oneri_geri_bildirim</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">menu</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="199" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">menu_id</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+</g>
+<g transform="translate(1210.0,572.0)">
+<rect width="217" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H213a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">friend_requests</text>
+<text x="207" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">request_id</text>
+<text x="207" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">from_user</text>
+<text x="207" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">to_user</text>
+<text x="207" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1210.0,927.0)">
+<rect width="217" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H213a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">friendships</text>
+<text x="207" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">user_low</text>
+<text x="207" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_high</text>
+<text x="207" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1210.0,1046.0)">
+<rect width="224" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H220a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">ignored_requesters</text>
+<text x="214" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">owner_id</text>
+<text x="214" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">ignored_id</text>
+<text x="214" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1239.0,1902.0)">
+<rect width="290" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H286a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">conversations</text>
+<text x="280" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">conversation_id</text>
+<text x="280" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">user_low</text>
+<text x="280" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">user_high</text>
+<text x="280" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">business_id</text>
+<text x="280" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business)</text>
+</g>
+<g transform="translate(1946.4,2200.0)">
+<rect width="396" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H392a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">messages</text>
+<text x="386" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">message_id</text>
+<text x="386" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">conversation_id</text>
+<text x="386" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="386" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">ref_id</text>
+<text x="386" y="104" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business) | → menu_items (menu)</text>
+</g>
+<g transform="translate(1942.0,2427.0)">
+<rect width="256" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H252a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">conversation_reads</text>
+<text x="246" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">conversation_id</text>
+<text x="246" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">reader_id</text>
+<text x="246" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ credentials (auth)</text>
+</g>
+<g transform="translate(1210.0,1377.0)">
+<rect width="290" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H286a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">business_blocks</text>
+<text x="280" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="280" y="47" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business)</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="280" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(2514.0,1258.0)">
+<rect width="231" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H227a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">message_reports</text>
+<text x="221" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">report_id</text>
+<text x="221" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">message_id</text>
+<text x="221" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">reporter_id</text>
+<text x="221" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1210.0,1249.0)">
+<rect width="348" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H344a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">kararlar</text>
+<text x="338" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">karar_id</text>
+<text x="338" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">kuran_id</text>
+<text x="338" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">kazanan_business_id</text>
+<text x="338" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business)</text>
+</g>
+<g transform="translate(1942.0,908.0)">
+<rect width="202" height="78" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">karar_uyeler</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">karar_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="192" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(1974.0,1651.0)">
+<rect width="290" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H286a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">karar_adaylar</text>
+<text x="280" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">karar_id</text>
+<text x="280" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="280" y="66" font-size="10.5" fill="#3b5bab" text-anchor="end">→ businesses (business)</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">ekleyen_id</text>
+<text x="280" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<g transform="translate(2514.0,734.0)">
+<rect width="202" height="97" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H198a4 4 0 0 1 4 4V28Z" fill="#3b5bab"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">karar_oylar</text>
+<text x="192" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">message</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">karar_id</text>
+<text x="192" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">PF</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22" font-weight="700">business_id</text>
+<text x="192" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="85" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22" font-weight="700">user_id</text>
+<text x="192" y="85" font-size="10.5" fill="#3b5bab" text-anchor="end">→ users (user)</text>
+</g>
+<path d="M622 2735h22v26h-22" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-end="url(#many-fk)"/>
+</g></svg>

@@ -1,0 +1,581 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1130" height="3034" viewBox="0 0 1130 3034" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="24" y="34" font-size="20" font-weight="600" fill="#1c1e22">business_db · tablo ilişkileri</text>
+<text x="24" y="54" font-size="12.5" fill="#5d636d">→ bu tablonun kolonu başka tabloya işaret ediyor · ← başka tablo bu tabloya işaret ediyor · 27 tablo</text>
+<text x="24" y="86" font-size="10.5" font-weight="600" letter-spacing=".5" fill="#5d636d">BU TABLODAKI KOLON</text>
+<text x="250" y="86" font-size="10.5" font-weight="600" letter-spacing=".5" fill="#5d636d">BAĞLI TABLO . KOLON</text>
+<text x="830" y="86" font-size="10.5" font-weight="600" letter-spacing=".5" fill="#5d636d">TÜR</text>
+<text x="1010" y="86" font-size="10.5" font-weight="600" letter-spacing=".5" fill="#5d636d">ON DELETE</text>
+<rect x="16" y="96" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="115" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">businesses</text>
+<text x="1106" y="115" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">27 ilişki</text>
+<text x="24" y="139" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="139" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="139" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">credentials (auth).id</text>
+<text x="830" y="139" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="139" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="146" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="161" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="161" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="161" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_stats.business_id</text>
+<text x="830" y="161" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="161" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="183" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="183" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="183" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_stars.business_id</text>
+<text x="830" y="183" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="183" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="190" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="205" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="205" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="205" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comments.business_id</text>
+<text x="830" y="205" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="205" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="227" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="227" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="227" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_ins.business_id</text>
+<text x="830" y="227" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="227" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="234" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="249" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="249" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="249" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">campaigns.business_id</text>
+<text x="830" y="249" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="249" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="271" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="271" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="271" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_verifications.business_id</text>
+<text x="830" y="271" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="271" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="278" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="293" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="293" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="293" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_questions.business_id</text>
+<text x="830" y="293" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="293" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="315" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="315" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="315" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_view_stats.business_id</text>
+<text x="830" y="315" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="315" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="322" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="337" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="337" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="337" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilisler.business_id</text>
+<text x="830" y="337" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="337" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="359" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="359" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="359" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">calisanlar.business_id</text>
+<text x="830" y="359" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="359" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="366" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="381" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="381" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="381" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">doluluk_anlik.business_id</text>
+<text x="830" y="381" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="381" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="403" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="403" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="403" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_alanlari.business_id</text>
+<text x="830" y="403" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="403" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="410" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="425" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="425" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="425" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_masalar.business_id</text>
+<text x="830" y="425" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="425" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="447" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="447" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="447" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">doluluk_olaylari.business_id</text>
+<text x="830" y="447" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="447" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="454" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="469" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="469" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="469" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">doluluk_abonelik.business_id</text>
+<text x="830" y="469" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="469" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="491" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="491" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="491" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">doluluk_saatlik.business_id</text>
+<text x="830" y="491" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="491" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="498" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="513" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="513" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="513" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">rezervasyon_ayar.business_id</text>
+<text x="830" y="513" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="513" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="535" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="535" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="535" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">rezervasyonlar.business_id</text>
+<text x="830" y="535" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="535" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="542" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="557" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="557" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="557" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">favorites (user).target_id</text>
+<text x="830" y="557" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="557" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="579" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="579" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="579" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">collection_items (user).target_id</text>
+<text x="830" y="579" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="579" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="586" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="601" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="601" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="601" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">menu_items (menu).business_id</text>
+<text x="830" y="601" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="601" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="623" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="623" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="623" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">conversations (message).business_id</text>
+<text x="830" y="623" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="623" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="630" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="645" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="645" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="645" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">messages (message).ref_id</text>
+<text x="830" y="645" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="645" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="667" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="667" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="667" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_blocks (message).business_id</text>
+<text x="830" y="667" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="667" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="674" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="689" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="689" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="689" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">kararlar (message).kazanan_business_id</text>
+<text x="830" y="689" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="689" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="711" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="711" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="711" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">karar_adaylar (message).business_id</text>
+<text x="830" y="711" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="711" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="718" y2="718" stroke="#dcdcd6"/>
+<rect x="16" y="728" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="747" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_stats</text>
+<text x="1106" y="747" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="771" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="771" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="771" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="771" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="771" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="778" y2="778" stroke="#dcdcd6"/>
+<rect x="16" y="788" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="807" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_stars</text>
+<text x="1106" y="807" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">3 ilişki</text>
+<text x="24" y="831" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="831" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="831" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="831" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="831" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="838" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="853" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="853" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="853" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_ins.check_in_id</text>
+<text x="830" y="853" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="853" font-size="11.5" fill="#5d636d">SET NULL</text>
+<text x="24" y="875" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="220" y="875" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="875" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="875" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="875" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="882" y2="882" stroke="#dcdcd6"/>
+<rect x="16" y="892" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="911" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_comments</text>
+<text x="1106" y="911" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">5 ilişki</text>
+<text x="24" y="935" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="935" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="935" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="935" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="935" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="942" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="957" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="957" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="957" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_ins.check_in_id</text>
+<text x="830" y="957" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="957" font-size="11.5" fill="#5d636d">SET NULL</text>
+<text x="24" y="979" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">sender_id</text>
+<text x="220" y="979" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="979" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="979" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="979" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="986" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1001" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="220" y="1001" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1001" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comment_votes.comment_id</text>
+<text x="830" y="1001" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1001" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="1023" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="220" y="1023" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1023" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comment_reports.comment_id</text>
+<text x="830" y="1023" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1023" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1030" y2="1030" stroke="#dcdcd6"/>
+<rect x="16" y="1040" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1059" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">cities</text>
+<text x="1106" y="1059" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="1083" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">plate</text>
+<text x="220" y="1083" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1083" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">districts.city_plate</text>
+<text x="830" y="1083" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1083" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1090" y2="1090" stroke="#dcdcd6"/>
+<rect x="16" y="1100" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1119" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">districts</text>
+<text x="1106" y="1119" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="1143" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">city_plate</text>
+<text x="220" y="1143" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1143" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cities.plate</text>
+<text x="830" y="1143" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1143" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1150" y2="1150" stroke="#dcdcd6"/>
+<rect x="16" y="1160" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1179" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_comment_votes</text>
+<text x="1106" y="1179" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="1203" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="220" y="1203" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1203" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comments.comment_id</text>
+<text x="830" y="1203" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1203" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1210" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1225" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">voter_id</text>
+<text x="220" y="1225" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1225" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="1225" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1225" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="1232" y2="1232" stroke="#dcdcd6"/>
+<rect x="16" y="1242" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1261" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_comment_reports</text>
+<text x="1106" y="1261" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="1285" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">comment_id</text>
+<text x="220" y="1285" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1285" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comments.comment_id</text>
+<text x="830" y="1285" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1285" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1292" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1307" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">reporter_id</text>
+<text x="220" y="1307" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1307" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="1307" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1307" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="1314" y2="1314" stroke="#dcdcd6"/>
+<rect x="16" y="1324" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1343" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">check_ins</text>
+<text x="1106" y="1343" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">7 ilişki</text>
+<text x="24" y="1367" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1367" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1367" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1367" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1367" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1374" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1389" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">user_id</text>
+<text x="220" y="1389" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1389" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="1389" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1389" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="1411" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="1411" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1411" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_stars.check_in_id</text>
+<text x="830" y="1411" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1411" font-size="11.5" fill="#5d636d">SET NULL</text>
+<rect x="16" y="1418" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1433" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="1433" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1433" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_comments.check_in_id</text>
+<text x="830" y="1433" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1433" font-size="11.5" fill="#5d636d">SET NULL</text>
+<text x="24" y="1455" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="1455" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="1455" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">menu_stars (menu).check_in_id</text>
+<text x="830" y="1455" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1455" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="1462" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1477" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="1477" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="1477" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">menu_comments (menu).check_in_id</text>
+<text x="830" y="1477" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1477" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="1499" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">check_in_id</text>
+<text x="220" y="1499" font-size="14" font-weight="700" fill="#3b5bab">←</text>
+<text x="250" y="1499" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">price_performance (menu).check_in_id</text>
+<text x="830" y="1499" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1499" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="1506" y2="1506" stroke="#dcdcd6"/>
+<rect x="16" y="1516" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1535" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">campaigns</text>
+<text x="1106" y="1535" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="1559" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1559" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1559" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1559" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1559" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1566" y2="1566" stroke="#dcdcd6"/>
+<rect x="16" y="1576" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1595" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_verifications</text>
+<text x="1106" y="1595" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="1619" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1619" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1619" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1619" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1619" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1626" y2="1626" stroke="#dcdcd6"/>
+<rect x="16" y="1636" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1655" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_questions</text>
+<text x="1106" y="1655" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">3 ilişki</text>
+<text x="24" y="1679" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1679" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1679" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1679" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1679" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1686" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1701" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">asker_id</text>
+<text x="220" y="1701" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1701" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="1701" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1701" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="1723" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">question_id</text>
+<text x="220" y="1723" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1723" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_answers.question_id</text>
+<text x="830" y="1723" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1723" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1730" y2="1730" stroke="#dcdcd6"/>
+<rect x="16" y="1740" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1759" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_answers</text>
+<text x="1106" y="1759" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="1783" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">question_id</text>
+<text x="220" y="1783" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1783" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_questions.question_id</text>
+<text x="830" y="1783" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1783" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1790" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1805" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">answerer_id</text>
+<text x="220" y="1805" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1805" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">credentials (auth).id</text>
+<text x="830" y="1805" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1805" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="1812" y2="1812" stroke="#dcdcd6"/>
+<rect x="16" y="1822" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1841" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">business_view_stats</text>
+<text x="1106" y="1841" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="1865" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1865" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1865" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1865" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1865" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="1872" y2="1872" stroke="#dcdcd6"/>
+<rect x="16" y="1882" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="1901" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">cekilisler</text>
+<text x="1106" y="1901" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">5 ilişki</text>
+<text x="24" y="1925" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="1925" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="1925" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="1925" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1925" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1932" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1947" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">menu_id</text>
+<text x="220" y="1947" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="1947" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">menu_items (menu).menu_id</text>
+<text x="830" y="1947" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="1947" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="1969" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="1969" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1969" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_gizli.cekilis_id</text>
+<text x="830" y="1969" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1969" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="1976" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="1991" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="1991" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="1991" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_katilimlar.cekilis_id</text>
+<text x="830" y="1991" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="1991" font-size="11.5" fill="#5d636d">CASCADE</text>
+<text x="24" y="2013" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="2013" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="2013" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_kuponlar.cekilis_id</text>
+<text x="830" y="2013" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2013" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2020" y2="2020" stroke="#dcdcd6"/>
+<rect x="16" y="2030" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2049" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">cekilis_gizli</text>
+<text x="1106" y="2049" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="2073" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="2073" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2073" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilisler.cekilis_id</text>
+<text x="830" y="2073" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2073" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2080" y2="2080" stroke="#dcdcd6"/>
+<rect x="16" y="2090" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2109" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">cekilis_katilimlar</text>
+<text x="1106" y="2109" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="2133" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="2133" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2133" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilisler.cekilis_id</text>
+<text x="830" y="2133" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2133" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2140" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2155" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">user_id</text>
+<text x="220" y="2155" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2155" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="2155" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2155" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="2162" y2="2162" stroke="#dcdcd6"/>
+<rect x="16" y="2172" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2191" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">cekilis_kuponlar</text>
+<text x="1106" y="2191" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="2215" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilis_id</text>
+<text x="220" y="2215" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2215" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">cekilisler.cekilis_id</text>
+<text x="830" y="2215" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2215" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2222" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2237" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">user_id</text>
+<text x="220" y="2237" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2237" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="2237" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2237" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="2244" y2="2244" stroke="#dcdcd6"/>
+<rect x="16" y="2254" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2273" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">calisanlar</text>
+<text x="1106" y="2273" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="2297" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2297" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2297" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2297" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2297" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2304" y2="2304" stroke="#dcdcd6"/>
+<rect x="16" y="2314" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2333" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">doluluk_anlik</text>
+<text x="1106" y="2333" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="2357" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2357" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2357" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2357" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2357" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2364" y2="2364" stroke="#dcdcd6"/>
+<rect x="16" y="2374" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2393" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">salon_alanlari</text>
+<text x="1106" y="2393" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="2417" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2417" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2417" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2417" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2417" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2424" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2439" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">alan_id</text>
+<text x="220" y="2439" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="2439" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_masalar.alan_id</text>
+<text x="830" y="2439" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2439" font-size="11.5" fill="#5d636d">NO ACTION</text>
+<line x1="16" x2="1114" y1="2446" y2="2446" stroke="#dcdcd6"/>
+<rect x="16" y="2456" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2475" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">salon_masalar</text>
+<text x="1106" y="2475" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">4 ilişki</text>
+<text x="24" y="2499" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2499" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2499" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2499" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2499" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2506" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2521" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">alan_id</text>
+<text x="220" y="2521" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2521" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_alanlari.alan_id</text>
+<text x="830" y="2521" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2521" font-size="11.5" fill="#5d636d">NO ACTION</text>
+<text x="24" y="2543" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="220" y="2543" font-size="14" font-weight="700" fill="#2d6b4c">←</text>
+<text x="250" y="2543" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">rezervasyonlar.masa_id</text>
+<text x="830" y="2543" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2543" font-size="11.5" fill="#5d636d">SET NULL</text>
+<rect x="16" y="2550" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2565" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="220" y="2565" font-size="14" font-weight="700" fill="#96700f">←</text>
+<text x="250" y="2565" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">doluluk_olaylari.masa_id</text>
+<text x="830" y="2565" font-size="11.5" font-weight="600" fill="#96700f">FK yok · aynı DB</text>
+<text x="1010" y="2565" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="2572" y2="2572" stroke="#dcdcd6"/>
+<rect x="16" y="2582" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2601" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">doluluk_olaylari</text>
+<text x="1106" y="2601" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">3 ilişki</text>
+<text x="24" y="2625" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2625" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2625" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2625" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2625" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2632" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2647" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">yapan_id</text>
+<text x="220" y="2647" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2647" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">credentials (auth).id</text>
+<text x="830" y="2647" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2647" font-size="11.5" fill="#5d636d">—</text>
+<text x="24" y="2669" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="220" y="2669" font-size="14" font-weight="700" fill="#96700f">→</text>
+<text x="250" y="2669" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_masalar.masa_id</text>
+<text x="830" y="2669" font-size="11.5" font-weight="600" fill="#96700f">FK yok · aynı DB</text>
+<text x="1010" y="2669" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="2676" y2="2676" stroke="#dcdcd6"/>
+<rect x="16" y="2686" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2705" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">doluluk_abonelik</text>
+<text x="1106" y="2705" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">2 ilişki</text>
+<text x="24" y="2729" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2729" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2729" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2729" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2729" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2736" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2751" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">user_id</text>
+<text x="220" y="2751" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2751" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="2751" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2751" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="2758" y2="2758" stroke="#dcdcd6"/>
+<rect x="16" y="2768" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2787" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">doluluk_saatlik</text>
+<text x="1106" y="2787" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="2811" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2811" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2811" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2811" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2811" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2818" y2="2818" stroke="#dcdcd6"/>
+<rect x="16" y="2828" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2847" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">rezervasyon_ayar</text>
+<text x="1106" y="2847" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">1 ilişki</text>
+<text x="24" y="2871" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2871" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2871" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2871" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2871" font-size="11.5" fill="#5d636d">CASCADE</text>
+<line x1="16" x2="1114" y1="2878" y2="2878" stroke="#dcdcd6"/>
+<rect x="16" y="2888" width="1098" height="28" rx="3" fill="#b4532a"/>
+<text x="24" y="2907" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#fff">rezervasyonlar</text>
+<text x="1106" y="2907" font-size="11" fill="#fff" fill-opacity=".85" text-anchor="end">4 ilişki</text>
+<text x="24" y="2931" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">business_id</text>
+<text x="220" y="2931" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2931" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">businesses.business_id</text>
+<text x="830" y="2931" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2931" font-size="11.5" fill="#5d636d">CASCADE</text>
+<rect x="16" y="2938" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2953" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">masa_id</text>
+<text x="220" y="2953" font-size="14" font-weight="700" fill="#2d6b4c">→</text>
+<text x="250" y="2953" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">salon_masalar.masa_id</text>
+<text x="830" y="2953" font-size="11.5" font-weight="600" fill="#2d6b4c">FOREIGN KEY</text>
+<text x="1010" y="2953" font-size="11.5" fill="#5d636d">SET NULL</text>
+<text x="24" y="2975" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">user_id</text>
+<text x="220" y="2975" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2975" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">users (user).user_id</text>
+<text x="830" y="2975" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2975" font-size="11.5" fill="#5d636d">—</text>
+<rect x="16" y="2982" width="1098" height="22" fill="#f3f3ef"/>
+<text x="24" y="2997" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">karar_veren_id</text>
+<text x="220" y="2997" font-size="14" font-weight="700" fill="#3b5bab">→</text>
+<text x="250" y="2997" font-family="Consolas, monospace" font-size="12" fill="#1c1e22">credentials (auth).id</text>
+<text x="830" y="2997" font-size="11.5" font-weight="600" fill="#3b5bab">FK yok · başka DB</text>
+<text x="1010" y="2997" font-size="11.5" fill="#5d636d">—</text>
+<line x1="16" x2="1114" y1="3004" y2="3004" stroke="#dcdcd6"/>
+</svg>

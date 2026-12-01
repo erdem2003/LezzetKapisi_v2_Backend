@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="955" viewBox="0 0 576 955" font-family="Consolas, 'IBM Plex Mono', monospace">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="many-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="one-fk" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="start-fk" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#2d6b4c" stroke-width="1.4"/></marker>
+<marker id="many-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="one-same" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="start-same" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#96700f" stroke-width="1.4"/></marker>
+<marker id="many-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L13 7L1 13M1 7H13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="one-cross" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M8 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+<marker id="start-cross" viewBox="0 0 14 14" refX="1" refY="7" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M5 1V13" fill="none" stroke="#3b5bab" stroke-width="1.4"/></marker>
+</defs>
+<text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="600" fill="#1c1e22">auth_db · auth servisi</text>
+<text x="20" y="48" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" fill="#5d636d">düz yeşil: FOREIGN KEY · kesik sarı: aynı DB, kısıt yok · kesik mavi: başka servisin DB'si · kaz ayağı: çok tarafı</text>
+<g transform="translate(20,56)">
+<path d="M233.0 363.0L255.0 363.0L255.0 89.0L303.0 89.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M233.0 411.0L265.0 411.0L265.0 279.0L303.0 279.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M233.0 459.0L303.0 459.0" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-start="url(#start-fk)" marker-end="url(#many-fk)"/>
+<path d="M233.0 506.0L265.0 506.0L265.0 639.0L303.0 639.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<path d="M233.0 554.0L255.0 554.0L255.0 809.0L303.0 809.0" fill="none" stroke="#96700f" stroke-width="1.4" stroke-dasharray="5 4" marker-start="url(#start-same)" marker-end="url(#many-same)"/>
+<g transform="translate(12.0,315.0)">
+<rect width="221" height="287" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H217a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">credentials</text>
+<text x="211" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="211" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">email</text>
+<text x="211" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">password_hash</text>
+<text x="211" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">role</text>
+<text x="211" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">email_verified</text>
+<text x="211" y="123" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">verified_at</text>
+<text x="211" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">created_at</text>
+<text x="211" y="161" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="180" font-size="12" fill="#1c1e22">askiya_bitis</text>
+<text x="211" y="180" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="199" font-size="12" fill="#1c1e22">askiya_sebebi</text>
+<text x="211" y="199" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="218" font-size="12" fill="#1c1e22">kayit_ip_hash</text>
+<text x="211" y="218" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="237" font-size="12" fill="#1c1e22">kayit_ip_at</text>
+<text x="211" y="237" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="10" y="256" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="256" font-size="12" fill="#1c1e22">isletme_id</text>
+<text x="211" y="256" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="275" font-size="12" fill="#1c1e22">sifre_degismeli</text>
+<text x="211" y="275" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+</g>
+<g transform="translate(303.0,12.0)">
+<rect width="207" height="154" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">refresh_tokens</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">subject_id</text>
+<text x="197" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">token_hash</text>
+<text x="197" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">expires_at</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">revoked</text>
+<text x="197" y="123" font-size="11" fill="#5d636d" text-anchor="end">boolean</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(303.0,192.0)">
+<rect width="209" height="173" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H205a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">email_verifications</text>
+<text x="199" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">id</text>
+<text x="199" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">credential_id</text>
+<text x="199" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">code_hash</text>
+<text x="199" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">attempts</text>
+<text x="199" y="104" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">resend_count</text>
+<text x="199" y="123" font-size="11" fill="#5d636d" text-anchor="end">int</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">expires_at</text>
+<text x="199" y="142" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">created_at</text>
+<text x="199" y="161" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(303.0,391.0)">
+<rect width="221" height="135" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H217a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">device_tokens</text>
+<text x="211" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">token</text>
+<text x="211" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="10" y="66" font-size="10" font-weight="700" fill="#2d6b4c">FK</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">subject_id</text>
+<text x="211" y="66" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">platform</text>
+<text x="211" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">created_at</text>
+<text x="211" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">last_seen_at</text>
+<text x="211" y="123" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(303.0,552.0)">
+<rect width="207" height="173" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">admin_denetim</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">kayit_id</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">uuid</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">admin_id</text>
+<text x="197" y="66" font-size="10.5" fill="#96700f" text-anchor="end">→ credentials</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">islem</text>
+<text x="197" y="85" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">hedef_tur</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="123" font-size="12" fill="#1c1e22">hedef_id</text>
+<text x="197" y="123" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="142" font-size="12" fill="#1c1e22">ayrinti</text>
+<text x="197" y="142" font-size="11" fill="#5d636d" text-anchor="end">jsonb</text>
+<text x="36" y="161" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="161" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<g transform="translate(303.0,751.0)">
+<rect width="207" height="116" rx="4" fill="#ffffff" stroke="#d4d4cd"/>
+<path d="M0 28V4a4 4 0 0 1 4-4H203a4 4 0 0 1 4 4V28Z" fill="#8a4fa8"/>
+<text x="10" y="18" font-size="12.5" font-weight="700" fill="#fff">admin_uyari_karar</text>
+<text x="197" y="18" font-size="10.5" fill="#fff" fill-opacity=".8" text-anchor="end">auth</text>
+<text x="10" y="47" font-size="10" font-weight="700" fill="#b4532a">PK</text>
+<text x="36" y="47" font-size="12" fill="#1c1e22" font-weight="700">anahtar</text>
+<text x="197" y="47" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="66" font-size="12" fill="#1c1e22">karar</text>
+<text x="197" y="66" font-size="11" fill="#5d636d" text-anchor="end">text</text>
+<text x="36" y="85" font-size="12" fill="#1c1e22">admin_id</text>
+<text x="197" y="85" font-size="10.5" fill="#96700f" text-anchor="end">→ credentials</text>
+<text x="36" y="104" font-size="12" fill="#1c1e22">created_at</text>
+<text x="197" y="104" font-size="11" fill="#5d636d" text-anchor="end">timestamptz</text>
+</g>
+<path d="M233 327h22v26h-22" fill="none" stroke="#2d6b4c" stroke-width="1.4" marker-end="url(#many-fk)"/>
+</g></svg>
