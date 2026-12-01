@@ -17,7 +17,7 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
-from shared.auth_dep import CurrentUser, get_current_user
+from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.internal_auth import require_internal_token
 from shared.ratelimit import kota_durumu, rate_limit
 
@@ -29,6 +29,7 @@ from services.chatbot.schemas import (
 )
 from services.chatbot import kimlik
 from services.chatbot import hafiza, oturum
+from services.chatbot import saglayici
 
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
@@ -422,3 +423,17 @@ async def acilis(
         except Exception as e:  # noqa: BLE001 — açılış mesajı best-effort
             log.warning("acilis baglami alinamadi: %s", e)
     return {"selam": selam, "alt": alt, "ogun": ogun, "cipler": cipler[:4]}
+
+
+# ---------------------------------------------------------------------------
+# Admin — sohbet modeli kullanımı (2026-12-01). Hangi soruyu hangi sağlayıcı cevapladı,
+# kaç çağrı/hata/kota hatası oldu; günlük kırılım. Veri Cache Redis sayaçlarından.
+# ---------------------------------------------------------------------------
+@router.get("/admin/llm-istatistik")
+async def admin_llm_istatistik(
+    gun: int = 7,
+    admin: CurrentUser = Depends(require_role("admin")),
+):
+    if gun < 1 or gun > 90:
+        raise HTTPException(status_code=422, detail="gun 1 ile 90 arasında olmalı.")
+    return await saglayici.istatistik(gun)
