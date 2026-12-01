@@ -193,6 +193,10 @@ class OdulDurumOut(BaseModel):
     tts: OdulKrediDurum
     yorum_analizi: OdulAnalizDurum
     gunluk_kasa: OdulKasaDurum
+    foto_ara: OdulKrediDurum
+    karar: OdulKrediDurum
+    menu_analizi: OdulAnalizDurum
+    bugun_toplam: int
     # Sunucu istemci talebini kabul ediyor mu? true ise mobil SSV'yi beklemeden
     # /odul/talep çağırır; false ise ödül yalnız Google'ın callback'iyle gelir.
     istemci_talebi: bool
@@ -200,7 +204,7 @@ class OdulDurumOut(BaseModel):
 
 class OdulTalepRequest(BaseModel):
     """POST /user-api/odul/talep. Kimlik gövdede YOK — ödül token'daki sub'a yazılır."""
-    tur: Literal["chatbot", "tts", "gunluk_kasa", "yorum_analizi"]
+    tur: Literal["chatbot", "tts", "gunluk_kasa", "yorum_analizi", "foto_ara", "karar", "menu_analizi"]
     hedef_id: UUID | None = None
     # İstemcinin reklam gösterimi başına ürettiği anahtar: aynı gösterim iki kez
     # ödül vermesin (idempotentlik). Uzunluk sınırı Redis anahtarını sınırlı tutar.
@@ -209,8 +213,8 @@ class OdulTalepRequest(BaseModel):
     @model_validator(mode="after")
     def _hedef_zorunlu(self):
         # 422: hedefsiz bir analiz kilidi hangi işletmeyi açacağını bilemez.
-        if self.tur == "yorum_analizi" and self.hedef_id is None:
-            raise ValueError("yorum_analizi için hedef_id zorunlu.")
+        if self.tur in ("yorum_analizi", "menu_analizi") and self.hedef_id is None:
+            raise ValueError(f"{self.tur} için hedef_id zorunlu.")
         return self
 
 

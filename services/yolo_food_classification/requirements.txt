@@ -9,3 +9,4 @@ opencv-python-headless==4.13.0.92   # sunucu için headless (GUI'siz)
 torch==2.8.0
 torchvision==0.23.0
 ultralytics==8.4.49
+redis==5.2.1               # cache Redis — kullanıcı başına günlük fotoğraf kotası (shared/ratelimit)

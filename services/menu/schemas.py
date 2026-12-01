@@ -6,7 +6,7 @@ NOT: business_id İSTEKTE ALINMAZ — kimin menüsü olduğu token'daki sub'dan 
 modellerde YOK — onlar menu_stats tablosunda; menu_items yalnızca SABİT veriyi taşır.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -350,3 +350,25 @@ class InternalRecommendationOut(BaseModel):
     # Chef v2 — öneri skoru ve gerekçe maddeleri (Chef "Neden bunlar?" bunları cümleye çevirir).
     skor: float | None = None
     gerekce: list[str] = []
+
+
+class MenuLabelTrendPoint(BaseModel):
+    """Bir haftanın etiket sayıları (işletme `LabelTrendPoint` ile birebir aynı alanlar)."""
+    hafta: date
+    yorum_adet: int
+    hijyen: int
+    kurye: int
+    kotu_lezzet: int
+    porsiyon: int
+    eksik_urun: int
+    fiyat_problemi: int
+    genel_olumlu: int
+    belirsiz: int
+
+
+class MenuYorumAnaliziOut(BaseModel):
+    """Ödüllü reklamla 24 saat açılan menü yorum analizi (işletme `YorumAnaliziOut`'un menü karşılığı)."""
+    menu_id: UUID
+    label_trend: list[MenuLabelTrendPoint]
+    hafta: int
+    acik_bitis: datetime

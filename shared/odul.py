@@ -45,18 +45,24 @@ from shared import cache
 log = logging.getLogger("odul")
 
 # --- Ödül tanımları ----------------------------------------------------------
-TURLER = ("chatbot", "tts", "gunluk_kasa", "yorum_analizi")
+TURLER = ("chatbot", "tts", "gunluk_kasa", "yorum_analizi",
+          # 2026-12-01 reklam genişletmesi: fotoğrafla arama, karar turu, menü yorum analizi.
+          "foto_ara", "karar", "menu_analizi")
+# Hedef kimliği isteyen (24 saatlik kilit açan) türler.
+KILIT_TURLERI = ("yorum_analizi", "menu_analizi")
 
 # rate_limit'in bonusla aşılabilen scope'ları. Adlar services/chatbot/routers/chatbot.py'deki
 # SOHBET_LIMITI="chatbot" ve TTS_LIMITI="tts" ile BİREBİR aynı olmak zorunda: ratelimit
 # bonusu `odul:bonus:{scope}:{sub}` ile arar.
-BONUS_KAPSAMLARI = ("chatbot", "tts")
+BONUS_KAPSAMLARI = ("chatbot", "tts", "foto_ara", "karar_create")
 
 # Hangi tür hangi kapsama kaç kredi yükler.
 _BONUS_MIKTARI: dict[str, dict[str, int]] = {
     "chatbot": {"chatbot": 10},
     "tts": {"tts": 10},
     "gunluk_kasa": {"chatbot": 5, "tts": 5},
+    "foto_ara": {"foto_ara": 5},          # fotoğrafla yemek tanıma: +5 deneme
+    "karar": {"karar_create": 10},        # "Nerede yesek?": +10 tur
 }
 
 # Tür başına günlük en fazla kaç ödül — None: SINIRSIZ.
@@ -70,6 +76,9 @@ GUNLUK_SINIR: dict[str, int | None] = {
     "tts": None,
     "gunluk_kasa": None,
     "yorum_analizi": None,
+    "foto_ara": None,
+    "karar": None,
+    "menu_analizi": None,
 }
 
 BONUS_TTL = 24 * 60 * 60
@@ -103,6 +112,14 @@ def gun_key(tur: str, sub: str, gun: str | None = None) -> str:
 
 def analiz_key(sub: str, business_id: str) -> str:
     return f"odul:analiz:{sub}:{business_id}"
+
+
+def menu_analiz_key(sub: str, menu_id: str) -> str:
+    return f"odul:menu_analiz:{sub}:{menu_id}"
+
+
+def _kilit_key(tur: str, sub: str, hedef_id: str) -> str:
+    return analiz_key(sub, hedef_id) if tur == "yorum_analizi" else menu_analiz_key(sub, hedef_id)
 
 
 def islem_key(transaction_id: str) -> str:
@@ -166,10 +183,10 @@ async def hak_ver(sub: str, tur: str, hedef_id: str | None, islem_id: str) -> bo
         raise ValueError(f"tanimsiz odul turu: {tur}")
 
     hedefler: list[tuple[str, int, int]] = []     # (anahtar, miktar, ttl)
-    if tur == "yorum_analizi":
+    if tur in KILIT_TURLERI:
         if not hedef_id:
-            raise ValueError("yorum_analizi icin hedef_id zorunlu")
-        hedefler.append((analiz_key(sub, str(hedef_id)), 0, ANALIZ_TTL))
+            raise ValueError(f"{tur} icin hedef_id zorunlu")
+        hedefler.append((_kilit_key(tur, sub, str(hedef_id)), 0, ANALIZ_TTL))
     else:
         for scope, miktar in _BONUS_MIKTARI[tur].items():
             hedefler.append((bonus_key(scope, sub), miktar, BONUS_TTL))
@@ -233,13 +250,19 @@ async def durum(sub: str) -> dict:
         gun_key("tts", sub, gun),
         gun_key("yorum_analizi", sub, gun),
         gun_key("gunluk_kasa", sub, gun),
+        bonus_key("foto_ara", sub),
+        bonus_key("karar_create", sub),
+        gun_key("foto_ara", sub, gun),
+        gun_key("karar", sub, gun),
+        gun_key("menu_analizi", sub, gun),
     ]
     try:
         degerler = await client.mget(keys)
     except Exception as e:
         log.warning("odul durumu okunamadi: %s", e)
         raise OdulSistemiYok(str(e)) from e
-    b_chat, b_tts, g_chat, g_tts, g_analiz, g_kasa = (int(v or 0) for v in degerler)
+    (b_chat, b_tts, g_chat, g_tts, g_analiz, g_kasa,
+     b_foto, b_karar, g_foto, g_karar, g_menu) = (int(v or 0) for v in degerler)
 
     def kalan(tur: str, kullanilan: int) -> "int | None":
         sinir = GUNLUK_SINIR[tur]
@@ -251,7 +274,18 @@ async def durum(sub: str) -> dict:
         "yorum_analizi": {"gunluk_kalan": kalan("yorum_analizi", g_analiz)},
         "gunluk_kasa": {"acilabilir": GUNLUK_SINIR["gunluk_kasa"] is None
                         or g_kasa < GUNLUK_SINIR["gunluk_kasa"]},
+        "foto_ara": {"bonus": max(b_foto, 0), "gunluk_kalan": kalan("foto_ara", g_foto)},
+        "karar": {"bonus": max(b_karar, 0), "gunluk_kalan": kalan("karar", g_karar)},
+        "menu_analizi": {"gunluk_kalan": kalan("menu_analizi", g_menu)},
+        # Bugün alınan ödül sayısı (tüm türler). Mobil SSV'yi bu sayının artmasından anlar:
+        # sınırsız türlerde (gunluk_kalan=None) ve kilit açan türlerde başka alan değişmiyordu.
+        "bugun_toplam": g_chat + g_tts + g_analiz + g_kasa + g_foto + g_karar + g_menu,
     }
+
+
+async def menu_analiz_bitisi(sub: str, menu_id: str) -> datetime | None:
+    """Menü yorum analizi bu kullanıcıya açıksa bitiş anı, değilse None (analiz_bitisi ile aynı kural)."""
+    return await _kilit_bitisi(menu_analiz_key(sub, menu_id))
 
 
 async def analiz_bitisi(sub: str, business_id: str) -> datetime | None:
@@ -259,9 +293,13 @@ async def analiz_bitisi(sub: str, business_id: str) -> datetime | None:
 
     TTL okunur (anahtarın değeri değil): bitiş zamanını ayrıca saklamak, TTL ile
     çelişebilecek ikinci bir doğruluk kaynağı yaratırdı."""
+    return await _kilit_bitisi(analiz_key(sub, business_id))
+
+
+async def _kilit_bitisi(anahtar: str) -> datetime | None:
     client = _istemci()
     try:
-        ttl = await client.ttl(analiz_key(sub, business_id))
+        ttl = await client.ttl(anahtar)
     except Exception as e:
         log.warning("analiz kilidi okunamadi: %s", e)
         raise OdulSistemiYok(str(e)) from e
@@ -358,7 +396,7 @@ def custom_data_coz(custom_data: str) -> tuple[str, str | None] | None:
     tur, _, hedef = (custom_data or "").partition(":")
     if tur not in TURLER:
         return None
-    if tur == "yorum_analizi":
+    if tur in KILIT_TURLERI:
         try:
             return tur, str(UUID(hedef))
         except ValueError:

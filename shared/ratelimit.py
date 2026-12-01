@@ -103,7 +103,8 @@ async def _kalan_sure(scope: str, sub: str, window_s: int) -> int:
     return ttl if ttl and ttl > 0 else window_s
 
 
-def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
+def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None,
+               muaf_rol: tuple[str, ...] = ()):
     """Bir uca hesap bazlı hız sınırı takan FastAPI dependency üretir.
 
     scope : sayaç adı ("comment", "star", "report", "chatbot"...). Uçlar birbirinin
@@ -111,6 +112,8 @@ def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
     limit : pencere başına izin verilen istek sayısı.
     window_s: pencere uzunluğu (saniye).
     role  : verilirse rol de zorunlu kılınır (require_role'ün yaptığı iş).
+    muaf_rol: bu rollerdeki hesaplar sayılmaz (ör. işletmenin menü fotoğrafı doğrulaması
+            kullanıcı kotasına takılmasın).
 
     NEDEN ROL DE BURADA: bu dependency `get_current_user`ın YERİNE geçiyor; rol kontrolü
     ayrı bir dependency olarak kalsaydı uçta iki kimlik parametresi olur, biri unutulunca
@@ -125,6 +128,8 @@ def rate_limit(scope: str, limit: int, window_s: int, role: str | None = None):
     ) -> CurrentUser:
         if role is not None and user.role != role:
             raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
+        if user.role in muaf_rol:
+            return user
         izin, kalan = await hit(scope, user.user_id, limit, window_s)
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(kalan)
