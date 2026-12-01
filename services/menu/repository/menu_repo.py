@@ -30,6 +30,13 @@ GECERLI_DIYET_ETIKETLERI = frozenset({
 })
 
 
+_TR, _SADE = "ıİIşŞğĞüÜöÖçÇâÂ", "iiissgguuooccaa"
+
+
+def _sadelestir(metin: str) -> str:
+    return metin.translate(str.maketrans(_TR, _SADE)).lower()
+
+
 async def create_menu_item(
     pool: asyncpg.Pool,
     business_id: UUID,
@@ -427,7 +434,10 @@ async def user_activity(db: DB, user_id: UUID) -> dict:
             (SELECT count(*) FROM menu_stars    WHERE sender_id = $1)      AS oy,
             (SELECT count(*) FROM price_performance WHERE sender_id = $1)  AS fp,
             (SELECT round(avg(star_value)::numeric, 2) FROM menu_stars
-              WHERE sender_id = $1)                                        AS ort_oy
+              WHERE sender_id = $1)                                        AS ort_oy,
+            -- Test raporu #14: profildeki "Doğrulanmış oy" yalnız işletme oylarını sayıyordu.
+            (SELECT count(*) FROM menu_stars
+              WHERE sender_id = $1 AND verification_level > 0)              AS dogrulanmis_oy
         """,
         user_id,
     )
@@ -452,6 +462,7 @@ async def user_activity(db: DB, user_id: UUID) -> dict:
         "fiyat_performans": int(row["fp"]),
         "ortalama_verilen_puan": float(row["ort_oy"]) if row["ort_oy"] is not None else None,
         "en_cok_puanlanan_kategori": kat["food_name"] if kat else None,
+        "dogrulanmis_oy": int(row["dogrulanmis_oy"]),
     }
 
 
@@ -1054,14 +1065,23 @@ async def delete_menu_data(pool: asyncpg.Pool, sub_id: UUID, anonim_id: UUID) ->
     Kullanıcı hesabıysa: verdiği yıldız/fiyat-performans/oy SİLİNİR, yazdığı yorumlar
     ANONİMLEŞTİRİLİR (silmek menü ortalamalarını geriye dönük bozardı — faz1.md #18).
 
-    ⚠️ Silinen öğelerin ortalamaları yeniden hesaplanmaz: kaynak satırlar gittiği için
-    bir sonraki recompute doğru sonucu zaten üretir; burada senkron hesap yapmak
-    event-driven akışı ikiye bölerdi."""
+    Oy verilen öğelerin menu_stats'ı AYNI transaction'da yeniden hesaplanır. Eskiden "bir
+    sonraki recompute düzeltir" varsayılıyordu; ama o recompute ancak öğe YENİ bir oy
+    alınca tetikleniyor → oy almayan öğede silinen kişinin oyu süresiz ortalamada
+    kalıyordu (test raporu 2026-11-24 #0). recompute_stats idempotent, kaynak tablodan üretir."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("DELETE FROM menu_stars WHERE sender_id = $1", sub_id)
+            etkilenen = {
+                r["menu_id"] for r in await conn.fetch(
+                    "DELETE FROM menu_stars WHERE sender_id = $1 RETURNING menu_id", sub_id,
+                )
+            }
             await conn.execute("DELETE FROM oneri_geri_bildirim WHERE user_id = $1", sub_id)   # KVKK
-            await conn.execute("DELETE FROM price_performance WHERE sender_id = $1", sub_id)
+            etkilenen |= {
+                r["menu_id"] for r in await conn.fetch(
+                    "DELETE FROM price_performance WHERE sender_id = $1 RETURNING menu_id", sub_id,
+                )
+            }
             await conn.execute("DELETE FROM menu_comment_votes WHERE voter_id = $1", sub_id)
             await conn.execute("DELETE FROM menu_comment_reports WHERE reporter_id = $1", sub_id)
             await conn.execute(
@@ -1070,6 +1090,9 @@ async def delete_menu_data(pool: asyncpg.Pool, sub_id: UUID, anonim_id: UUID) ->
             rows = await conn.fetch(
                 "DELETE FROM menu_items WHERE business_id = $1 RETURNING menu_id", sub_id,
             )
+            silinen = {r["menu_id"] for r in rows}
+            for mid in etkilenen - silinen:
+                await recompute_stats(conn, mid)
     return [r["menu_id"] for r in rows]
 
 
@@ -1146,7 +1169,8 @@ async def list_foods_internal(
     if max_price is not None:
         kosullar.append(f"m.food_price <= {bagla(max_price)}")
     if text:
-        kosullar.append(f"m.food_name ILIKE {bagla(f'%{text}%')}")
+        # Türkçe harfsiz yazım ("kofte") da bulsun: iki taraf da aynı biçimde sadeleştirilir.
+        kosullar.append(f"lower(translate(m.food_name, '{_TR}', '{_SADE}')) LIKE {bagla(f'%{_sadelestir(text)}%')}")
 
     sql = (
         f"{_INTERNAL_FOOD_SELECT} WHERE {' AND '.join(kosullar)} "
@@ -1237,20 +1261,24 @@ async def user_tried_foods_internal(db: DB, user_id: UUID, limit: int = 10) -> l
 
 
 def _menu_dagilim(labels: list[int]) -> list[int]:
-    """Bir yorumun menu_statistic = [kötü, iyi, belirsiz] katkısı. Gruplama ESKİ
-    Menu_Cronjob mantığının birebir aynısı: ilk sorun etiketi (0–5) → kötü (yorumda 1 kez);
-    genel_olumlu (6) → iyi; diğer (7 ya da fazladan sorun etiketleri) → belirsiz."""
-    fark = [0, 0, 0]
-    ilk_sorun = True
-    for label in labels:
-        if ilk_sorun and label < 6:
-            ilk_sorun = False
-            fark[0] += 1
-        elif label == 6:
-            fark[1] += 1
-        else:
-            fark[2] += 1
-    return fark
+    """Bir yorumun menu_statistic = [kötü, iyi, belirsiz] katkısı — yorum başına en fazla 1'er.
+
+      herhangi bir sorun etiketi (0–5) → kötü +1 (kaç sorun olursa olsun bir kez)
+      genel_olumlu (6)                → iyi +1
+      belirsiz (7)                    → belirsiz +1, YALNIZ başka etiket yoksa
+
+    Test raporu #5 (2026-11-26): eski Menu_Cronjob mantığı FAZLADAN sorun etiketlerini
+    "belirsiz" sayıyordu. NLP artık çok-konulu yorumda tüm şikâyetleri yakaladığı için
+    [2,3,5] gibi bir yorum "1 kötü + 2 belirsiz" görünürdü. Yorum karışıksa ("lezzetli ama
+    pahalı" → [5,6]) hem kötü hem iyi sayılır — eskisi gibi.
+
+    Not: bu değişiklikten ÖNCE çok-sorunlu sınıflandırılmış bir yorum silinirse, eski kuralla
+    eklenen fazladan "belirsiz" düşülmez (0'ın altına inmez; GREATEST korur). Eski eşikte
+    (0.5) çok-sorunlu yorum çok nadirdi."""
+    sorun = any(0 <= l <= 5 for l in labels)
+    olumlu = 6 in labels
+    belirsiz = not sorun and not olumlu and 7 in labels
+    return [int(sorun), int(olumlu), int(belirsiz)]
 
 
 async def _menu_istatistik_kaydir(conn, menu_id: UUID, labels: list[int], yon: int) -> None:

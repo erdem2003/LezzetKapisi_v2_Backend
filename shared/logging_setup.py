@@ -145,6 +145,24 @@ def setup_logging(service: str, level: "str | None" = None) -> None:
         lg = logging.getLogger(ad)
         lg.handlers = []
         lg.propagate = True
+    erisim = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _SorguDizesiniSil) for f in erisim.filters):
+        erisim.addFilter(_SorguDizesiniSil())
+
+
+class _SorguDizesiniSil(logging.Filter):
+    """uvicorn erişim logundan ?sorgu dizesini çıkarır (KVKK, test raporu 2026-11-24).
+
+    "Yakınımdaki" uçları konumu sorguda taşıyor (?lat=..&lng=..); uvicorn tam yolu yazdığı
+    için her arama kullanıcının koordinatını loga düşürüyordu. uvicorn.access kaydının
+    argümanları: (istemci, metot, tam_yol, http_sürümü, durum) — üçüncüsünü kırpıyoruz.
+    Kendi "http" erişim logumuz (RequestIdMiddleware) zaten yalnız scope["path"] yazar."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "?" in args[2]:
+            record.args = args[:2] + (args[2].split("?", 1)[0],) + args[3:]
+        return True
 
 
 class RequestIdMiddleware:

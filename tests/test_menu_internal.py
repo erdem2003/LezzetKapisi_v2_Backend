@@ -216,3 +216,12 @@ async def test_internal_taste_profile_oy_vermeyen_kullanici_bos_doner(menu_clien
     assert d["toplam_oy"] == 0
     assert d["ortalama_verilen_puan"] is None
     assert d["begendigi_kategoriler"] == []
+
+
+async def test_yemek_aramasi_turkce_harfsiz_yazimi_bulur(menu_client, auth_header, internal_headers):
+    """Telefon testi: "kofteyi karsilastir" yazınca Chef "Köfte"yi bulamıyordu (ILIKE harf katlamaz)."""
+    bid = uuid4()
+    await urun_ekle(menu_client, auth_header, bid, ad="İzmir Köfte", fiyat=150, kategori=KOFTE)
+    for sorgu in ("kofte", "KÖFTE", "izmir kofte"):
+        r = await menu_client.get("/menu-api/internal/foods", params={"text": sorgu}, headers=internal_headers)
+        assert [y["food_name"] for y in r.json()] == ["İzmir Köfte"], sorgu

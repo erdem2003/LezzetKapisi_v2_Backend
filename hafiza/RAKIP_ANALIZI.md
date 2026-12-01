@@ -60,7 +60,7 @@ devam eder). Eski kimlikler (`M1–M6`, `G1–G18`, `A/B/C/D` havuz kodları, `F
 > boşluklarındaki `G1` (zengin profil) / `G2` (güven katmanı) **farklı şeylerdi**. Artık kritik
 > yol `#F1–#F6`, özellikler `#1–#55`.
 
-**Son güncelleme:** 2026-10-09 — Chef v1 kapandı (hız, oturum hafızası, öneri motoru, durum ekranları; telefonda doğrulandı, `chef-v2.md` §15–§20). Faz 12 #30 ✅ (bkz. `faz12.md`). Kalan her şey için Faz 13 eklendi.
+**Son güncelleme:** 2026-10-13 — Faz 13 backend+mobil commit edildi (5102324 · 29da09d), 631 test. Yasal metinler + kamerayla profil foto eklendi. Önceki: 2026-10-09 — Chef v1 kapandı (hız, oturum hafızası, öneri motoru, durum ekranları; telefonda doğrulandı, `chef-v2.md` §15–§20). Faz 12 #30 ✅ (bkz. `faz12.md`). Kalan her şey için Faz 13 eklendi.
 Önceki: 2026-09-26 — Faz 10: #76–#82 tamamlandı — çalışan hesapları, anlık doluluk +
 kuyruk + bekleme, izometrik salon (kat/bölüm, manzara, düzenleyici), haber ver, gerçek popüler
 saatler, keşif rozeti + "şimdi sakin"/manzara filtresi, günlük rapor. Bkz. `faz10.md`.
@@ -123,7 +123,7 @@ Faz 6 (#56/#57/#58/#59) tamamlandı, bkz. faz6.md; Faz 7 (#60/#61/#62) tamamland
 | **#28** | İşletmeye haftalık aksiyon kartı | YENİ | 🟡⭐ | ✅ | Veri veriyorlar; **ne yapması gerektiğini söylemiyorlar** |
 | **#31** | Gastro-pasaport / ilçe fethi | YENİ | 🟢 | ✅ | Beli · Foursquare oyunlaştırıyor; coğrafi+kategorik ikisi birden yok |
 | **#33** | Bütçe modu ("öğrenci modu") | YENİ | 🟢 | ✅ | Fiyat filtresi var; **kalıcı mod** olarak yok |
-| **#30** | "Nerede yesek?" grup kararı | YENİ | 🟡 | 🔄 Faz 12 | **Yok** |
+| **#30** | "Nerede yesek?" grup kararı | YENİ | 🟡 | ✅ Faz 12 | **Yok** |
 
 ### Faz 2.5 — Kademeli güven: ziyaret doğrulaması → `faz2.md`
 
@@ -385,11 +385,11 @@ kendi LLM'ini eğitmek. **Gerekçeler §5'te.**
 | **F13.1** | Tadım animasyonları (Figma 569:39/153) · AdMob test cihazı · liste kaydırma | ✅ (cihaz doğrulaması bekliyor) |
 | **#38** | BERT ölçümü (F1 / precision / recall) — eşik 0.5→0.2, mikro F1 0,70→0,81 | ✅ |
 | **#88** | Chef eylemleri: rezervasyon taslağı + mobil onay (interrupt gerekmedi), saat doldu, iptal, çekiliş sonucu, fırsatlar | ✅ backend · mobil ✅ |
-| **F13.4** | Chef kalıcı hafıza: Defter, sohbet geçmişi, hafızayı sil, hafıza kapalı (KVKK açık rıza) | ✅ backend · mobil 🔄 |
-| **F13.5** | Chef bağlamı: fotoğrafla sor, akşam planı, bağlamsal/bildirimden açılış, Tadım'a sor, paylaş, yemek karşılaştırma, şehir/ilçe, misafir | ✅ backend · mobil 🔄 |
-| **#28** | İşletme Chef'i (5 ekran) + haftalık aksiyon kartı | ✅ backend · mobil 🔄 |
-| **F13.7** | Chef'te grup oylaması (Faz 12'ye bağlı) | ✅ backend · mobil 🔄 |
-| **#31 · #33** | Gastro-pasaport (damga defteri) · bütçe modu (Keşfet anahtarı) — seçildi | ✅ backend · mobil ⬜ |
+| **F13.4** | Chef kalıcı hafıza: Defter, sohbet geçmişi, hafızayı sil, hafıza kapalı (KVKK açık rıza) | ✅ (telefonda doğrulandı) |
+| **F13.5** | Chef bağlamı: akşam planı, bağlamsal açılış, Tadım'a sor, paylaş, foto, karşılaştırma, şehir/ilçe | ✅ (akşam planı + açılış telefonda doğrulandı; diğerleri cihaz testi bekliyor) |
+| **#28** | İşletme Chef'i (5 ekran) + haftalık aksiyon kartı | ✅ backend · mobil ✅ (cihaz testi bekliyor) |
+| **F13.7** | Chef'te grup oylaması (Faz 12'ye bağlı) | ✅ backend · mobil ✅ (cihaz testi bekliyor) |
+| **#31 · #33** | Gastro-pasaport (damga defteri) · bütçe modu (Keşfet anahtarı) | ✅ (telefonda doğrulandı) |
 | **#54 · #55** | #54 native özet zaten bitmişti (pano güncel değildi) · #55 OTel + Jaeger (`--profile tracing`), uçtan uca doğrulandı | ✅ |
 
 ---

@@ -62,10 +62,41 @@ async def mark_rotated(db: DB, token_hash: str) -> bool:
     # revoked=false görüyordu ve İKİ geçerli zincir doğuyordu (çalıntı tespiti atlanıyordu).
     # Şimdi yalnız BİRİ satırı çevirir; diğerine False döner ve yeniden kullanım sayılır.
     return await db.fetchval(
-        "UPDATE refresh_tokens SET revoked = true WHERE token_hash = $1 AND revoked = false "
-        "RETURNING true",
+        "UPDATE refresh_tokens SET revoked = true, rotated_at = now() "
+        "WHERE token_hash = $1 AND revoked = false RETURNING true",
         token_hash,
     ) is True
+
+
+async def set_replaced_by(db: DB, token_hash: str, ardil_id: UUID) -> None:
+    """Rotasyonda yakılan token'a yerine basılanı bağlar (#20 — tekrar denemesini tanımak için)."""
+    await db.execute(
+        "UPDATE refresh_tokens SET replaced_by = $2 WHERE token_hash = $1", token_hash, ardil_id,
+    )
+
+
+async def get_unused_successor(db: DB, token_hash: str, pencere_sn: int) -> asyncpg.Record | None:
+    """#20 — Yakılmış token'ın tekrarı bir "kaybolan yanıt" tekrarı mı?
+
+    Ardılı döndürür YALNIZ şu üçü birden doğruysa:
+      1. token son `pencere_sn` saniye içinde rotasyonla yakılmış,
+      2. ardılı hâlâ duruyor (logout/hepsini kapat silmemiş),
+      3. ardılı HİÇ KULLANILMAMIŞ (revoked=false) ve süresi dolmamış.
+    Ardıl kullanılmışsa aynı zincirin iki sahibi var demektir → None (çağıran oturumları kapatır).
+    """
+    return await db.fetchrow(
+        """
+        SELECT s.id, s.token_hash, s.expires_at
+        FROM refresh_tokens r
+        JOIN refresh_tokens s ON s.id = r.replaced_by
+        WHERE r.token_hash = $1
+          AND r.revoked
+          AND r.rotated_at > now() - make_interval(secs => $2)
+          AND NOT s.revoked
+          AND s.expires_at > now()
+        """,
+        token_hash, pencere_sn,
+    )
 
 
 async def delete_refresh_token(db: DB, token_hash: str) -> None:

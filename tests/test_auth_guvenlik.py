@@ -131,5 +131,7 @@ async def test_eszamanli_ayni_refresh_iki_zincir_dogurmaz(auth_client, sent_mail
         auth_client.post("/auth/refresh", json={"refresh_token": tok["refresh_token"]}),
         auth_client.post("/auth/refresh", json={"refresh_token": tok["refresh_token"]}),
     )
-    # En fazla BİRİ yeni token alabilir; eskiden ikisi de 200 alabiliyordu.
-    assert sorted([a.status_code, b.status_code]).count(200) <= 1
+    # Asıl değişmez: İKİ AYRI zincir doğmamalı. #20'den sonra ikinci istek (istemcinin
+    # bağlantı tekrarı) da 200 alabilir, ama YALNIZ aynı ardılı — yani tek zincir.
+    basarili = [r.json()["refresh_token"] for r in (a, b) if r.status_code == 200]
+    assert len(set(basarili)) <= 1

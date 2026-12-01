@@ -13,7 +13,7 @@ Bu dosyanın sınadığı şey "uç 200 dönüyor mu" değil, faz dosyalarındak
         konum göndermeyen istemci hata almıyor
 """
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -481,3 +481,39 @@ async def test_hesap_bazli_hiz_siniri_429(business_client, auth_header, cache_ac
         json={"comment": "ben yeni geldim"}, headers=auth_header(uuid4(), "user"),
     )
     assert baskasi.status_code == 201
+
+
+# ---------------------------------------------------------------------------
+# Ana sayfa "Herkesin konuştuğu yerler" balonu (2026-12-01) — olumlu=true süzgeci
+# ---------------------------------------------------------------------------
+async def test_olumlu_suzgeci_yalniz_tamamen_olumlu_yorumu_dondurur(business_client, auth_header):
+    """Balonda şikâyetli ya da henüz sınıflanmamış yorum çıkmamalı; etiketler dışarı verilmez."""
+    from services.business import db
+    from services.business.repository import businesses_repo as br
+
+    bid = uuid4()
+    await isletme_olustur(business_client, auth_header, bid)
+    idler = {}
+    for metin in ("levrek ızgara tam kıvamında", "manzara güzel ama garson kaba", "henüz sınıflanmadı"):
+        r = await business_client.post(
+            f"/business-api/businesses/{bid}/comment",
+            json={"comment": metin}, headers=auth_header(uuid4(), "user"),
+        )
+        assert r.status_code == 201, r.text
+        idler[metin] = r.json()["comment_id"]
+    await br.classify_comment(db.get_pool(), UUID(idler["levrek ızgara tam kıvamında"]), [6])
+    await br.classify_comment(db.get_pool(), UUID(idler["manzara güzel ama garson kaba"]), [6, 2])
+
+    tumu = await business_client.get(
+        f"/business-api/businesses/{bid}/comments", headers=auth_header(uuid4(), "user"),
+    )
+    assert len(tumu.json()) == 3                                   # varsayılan davranış değişmedi
+
+    olumlu = await business_client.get(
+        f"/business-api/businesses/{bid}/comments",
+        params={"olumlu": "true", "sort": "helpful", "limit": 3},
+        headers=auth_header(uuid4(), "user"),
+    )
+    assert olumlu.status_code == 200, olumlu.text
+    assert [y["comment"] for y in olumlu.json()] == ["levrek ızgara tam kıvamında"]
+    assert "labels" not in olumlu.json()[0]

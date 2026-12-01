@@ -157,7 +157,8 @@ async def my_stats(user: CurrentUser = Depends(get_current_user)):
         "toplam_fiyat_performans": menu.get("fiyat_performans", 0),
         "ortalama_verilen_puan": agirlikli,
         "farkli_ilce": isletme.get("farkli_ilce", 0),
-        "dogrulanmis_oy": isletme.get("dogrulanmis_oy", 0),
+        # #14 — işletme + menü yıldızları (eskiden yalnız işletme; "Değerlendirme" ikisini sayarken).
+        "dogrulanmis_oy": isletme.get("dogrulanmis_oy", 0) + menu.get("dogrulanmis_oy", 0),
         "en_cok_puanlanan_kategori": menu.get("en_cok_puanlanan_kategori"),
         "eksik_kaynak": eksik,
     }
@@ -291,6 +292,31 @@ async def search_users(
     icin bir sebep yok."""
     rows = await ur.search_users(get_pool(), q, UUID(user.user_id), limit)
     return [dict(r) for r in rows]
+
+
+@router.get("/users/batch")
+async def users_batch(
+    ids: str = Query(..., max_length=2000),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Birden çok kullanıcının herkese açık özeti (kullanıcı adı + avatar) — tek istekte.
+
+    Test raporu #15: işletme sayfası her yorum yazarını ayrı `/users/{id}` ile çekiyordu
+    (N+1; 10 dakikada 28 istek, çoğu 404). Dönen alanlar `/users/{id}` ile aynı herkese
+    açık bilgi; yeni bir veri açılmıyor. En fazla 50 id; bulunamayanlar sessizce atlanır
+    (işletme hesabı ya da silinmiş hesap) — istemci onları "Kullanıcı" gösterir.
+
+    NOT: `/users/{user_id}`'den ÖNCE tanımlı olmalı, yoksa "batch" UUID sanılıp 422 olur."""
+    parcalar = [p.strip() for p in ids.split(",") if p.strip()][:50]
+    try:
+        uuidler = [UUID(p) for p in parcalar]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Geçersiz kullanıcı kimliği.")
+    rows = await ur.get_users_by_ids(get_pool(), uuidler)
+    return [
+        {"user_id": str(r["user_id"]), "username": r["username"], "profile_photo": r["profile_photo"]}
+        for r in rows
+    ]
 
 
 @router.get("/users/{user_id}", response_model=UserOut)

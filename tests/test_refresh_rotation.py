@@ -3,7 +3,9 @@ C4 — refresh token rotation + yeniden kullanım (çalıntı) tespiti.
 
 Sınanan davranışlar:
   - her yenilemede YENİ refresh token gelir ve eskisi geçersizleşir
-  - harcanmış token ikinci kez gelirse TÜM oturumlar kapanır
+  - harcanmış token, ardılı KULLANILDIKTAN sonra gelirse TÜM oturumlar kapanır
+  - #20: harcanmış token kısa pencerede ve ardılı kullanılmadan gelirse (kaybolan yanıt
+    tekrarı) AYNI ardıl döner, oturumlar kapanmaz
   - normal çıkış bu alarmı TETİKLEMEZ (kritik ayrım)
   - /auth/logout-all tüm cihazları düşürür
 """
@@ -40,10 +42,16 @@ async def test_refresh_yeni_refresh_token_da_doner(auth_client, sent_mails):
 
 
 async def test_eski_refresh_token_gecersizlesir(auth_client, sent_mails):
+    """Ardıl kullanıldıktan sonra öncül artık hiçbir şey açamaz.
+
+    (#20'den önce bu test öncülü HEMEN tekrar gönderiyordu; o artık kaybolan yanıt
+    tekrarı sayılıyor ve aynı ardılı döndürüyor — bkz. test_kayip_yanit_* testleri.)
+    """
     tokens = await kayit_ol_ve_giris_yap(auth_client, sent_mails, "rot2@ornek.com")
     eski = tokens["refresh_token"]
 
-    await auth_client.post("/auth/refresh", json={"refresh_token": eski})
+    ardil = (await auth_client.post("/auth/refresh", json={"refresh_token": eski})).json()["refresh_token"]
+    await auth_client.post("/auth/refresh", json={"refresh_token": ardil})     # ardıl kullanıldı
     tekrar = await auth_client.post("/auth/refresh", json={"refresh_token": eski})
 
     assert tekrar.status_code == 401
@@ -73,9 +81,13 @@ async def test_harcanmis_token_tekrar_gelirse_tum_oturumlar_kapanir(auth_client,
     tokens = await kayit_ol_ve_giris_yap(auth_client, sent_mails, "calinti@ornek.com")
     calinan = tokens["refresh_token"]
 
-    # meşru kullanıcı yeniler → yeni token alır, çalınan kopya harcanır
-    mesru = (await auth_client.post(
+    # meşru kullanıcı yeniler → yeni token alır, çalınan kopya harcanır; bir sonraki
+    # yenilemede ardılı da kullanır (uygulamanın normal 15 dk'lık döngüsü)
+    ara = (await auth_client.post(
         "/auth/refresh", json={"refresh_token": calinan}
+    )).json()["refresh_token"]
+    mesru = (await auth_client.post(
+        "/auth/refresh", json={"refresh_token": ara}
     )).json()["refresh_token"]
 
     # hırsız harcanmış kopyayla dener
@@ -145,3 +157,53 @@ async def test_logout_all_token_ister(auth_client):
     """Kimliksiz çağrılamaz — başkasının oturumlarını kapatmak mümkün olmamalı."""
     resp = await auth_client.post("/auth/logout-all")
     assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# #20 — kaybolan yanıt tekrarı (test raporu 2026-11-24)
+# ---------------------------------------------------------------------------
+async def test_kayip_yanit_tekrari_ayni_ardili_doner(auth_client, sent_mails):
+    """Rotasyon sunucuda oldu ama yanıt istemciye ulaşmadı; istemci aynı öncülü tekrarlar.
+    Oturumlar KAPANMAZ ve dönen token ilk denemedekiyle AYNIDIR (yeni zincir açılmaz)."""
+    tokens = await kayit_ol_ve_giris_yap(auth_client, sent_mails, "kayip1@ornek.com")
+    oncul = tokens["refresh_token"]
+
+    ilk = await auth_client.post("/auth/refresh", json={"refresh_token": oncul})   # yanıt "kayboldu"
+    tekrar = await auth_client.post("/auth/refresh", json={"refresh_token": oncul})
+
+    assert ilk.status_code == 200 and tekrar.status_code == 200
+    assert tekrar.json()["refresh_token"] == ilk.json()["refresh_token"]
+
+    # istemci dönen ardılla normal devam edebilir
+    devam = await auth_client.post("/auth/refresh", json={"refresh_token": tekrar.json()["refresh_token"]})
+    assert devam.status_code == 200
+
+
+async def test_kayip_yanit_tekrari_pencere_disinda_calinti_sayilir(auth_client, sent_mails):
+    from services.auth import db
+    from services.auth.security import hash_token
+
+    tokens = await kayit_ol_ve_giris_yap(auth_client, sent_mails, "kayip2@ornek.com")
+    oncul = tokens["refresh_token"]
+    ardil = (await auth_client.post("/auth/refresh", json={"refresh_token": oncul})).json()["refresh_token"]
+
+    # rotasyon 10 dk önce olmuş gibi
+    await db.get_pool().execute(
+        "UPDATE refresh_tokens SET rotated_at = now() - interval '10 minutes' WHERE token_hash = $1",
+        hash_token(oncul),
+    )
+    tekrar = await auth_client.post("/auth/refresh", json={"refresh_token": oncul})
+    assert tekrar.status_code == 401
+    # tüm oturumlar kapandı → ardıl da geçersiz
+    assert (await auth_client.post("/auth/refresh", json={"refresh_token": ardil})).status_code == 401
+
+
+async def test_kayip_yanit_tekrari_logout_sonrasi_calismaz(auth_client, sent_mails):
+    """Ardıl çıkışla silindiyse öncülün tekrarı yeni oturum açamaz."""
+    tokens = await kayit_ol_ve_giris_yap(auth_client, sent_mails, "kayip3@ornek.com")
+    oncul = tokens["refresh_token"]
+    ardil = (await auth_client.post("/auth/refresh", json={"refresh_token": oncul})).json()["refresh_token"]
+    await auth_client.post("/auth/logout", json={"refresh_token": ardil})
+
+    tekrar = await auth_client.post("/auth/refresh", json={"refresh_token": oncul})
+    assert tekrar.status_code == 401

@@ -13,10 +13,19 @@ from uuid import UUID
 
 # ---- İstekler --------------------------------------------------------------
 
+class YasalOnay(BaseModel):
+    """Kayıtta onaylanan yasal metin ve SÜRÜMÜ (mobilde metnin 'Son güncelleme' tarihi)."""
+    belge: Literal["kvkk", "kullanim"]
+    surum: str = Field(min_length=1, max_length=32)
+
+
 class RegisterRequest(BaseModel):
     email: EmailStr                                      # geçerli e-posta formatı zorunlu
     password: str = Field(min_length=6, max_length=128)  # en az 6 karakter
     role: Literal["user", "business"] = "user"           # sadece bu iki rol; varsayılan user
+    # Test raporu 2026-11-24 #4 — onay sunucuda kayıt altına alınır (yasal_onaylar).
+    # Varsayılan boş liste: alanı göndermeyen eski APK'lar kırılmasın; yeni APK her zaman gönderir.
+    onaylar: list[YasalOnay] = Field(default_factory=list, max_length=4)
 
 
 class VerifyRequest(BaseModel):

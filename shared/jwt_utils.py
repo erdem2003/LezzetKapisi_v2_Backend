@@ -25,20 +25,26 @@ def create_access_token(user_id: str, role: str, settings: BaseConfig,
 
 
 
-def create_refresh_token(user_id: str, role: str, settings: BaseConfig) -> str:
+def create_refresh_token(user_id: str, role: str, settings: BaseConfig, *,
+                         jti: str | None = None, expire: datetime | None = None) -> str:
     """Uzun ömürlü refresh token.
 
     `jti` (rastgele kimlik) ROTASYON İÇİN ŞART (C4): payload'ın geri kalanı (sub, role,
     type, exp) aynı saniye içinde birebir aynı olur ve jti olmasaydı iki token AYNI
     string çıkardı. O zaman "eskisini iptal et, yenisini bas" işlemi kendi yeni
     token'ını iptal ederdi — kullanıcı anında dışarı düşerdi.
+
+    `jti` / `expire` verilirse token DETERMİNİSTİKTİR (payload'da iat yok): rotasyon,
+    kaybolan bir yanıtın tekrarına AYNI token'ı yeniden üretebilsin diye (test raporu
+    2026-11-24 #20). Verilmezse eskisi gibi rastgele jti + şimdi+TTL.
     """
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_ttl_days)
+    if expire is None:
+        expire = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_ttl_days)
     payload = {
         "sub": str(user_id),
         "role": str(role),
         "type": "refresh",
-        "jti": uuid4().hex,
+        "jti": jti or uuid4().hex,
         "exp": expire,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)

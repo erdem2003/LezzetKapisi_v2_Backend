@@ -435,8 +435,14 @@ async def list_comments(
     offset: int,
     sort: str = "new",
     viewer_id: UUID | None = None,
+    olumlu: bool = False,
 ) -> list[asyncpg.Record]:
     """Bir işletmenin GÖRÜNÜR yorumları + oy sayaçları (+ isteyenin kendi oyu).
+
+    - olumlu=True: yalnız NLP'nin sınıflandırıp YALNIZ "genel_olumlu" (6) bulduğu yorumlar
+      (ana sayfa "Herkesin konuştuğu yerler" balonu, 2026-12-01). Karışık yorum ("manzara
+      güzel ama garson kaba") bilerek dışarıda: balonda şikâyet içeren bir alıntı çıkmasın.
+      Etiketler yine dışarı VERİLMEZ; yalnız süzgeç olarak kullanılır.
 
     - status='removed' (moderasyon, #3) olanlar listeye GİRMEZ.
     - helpful_score / helpful_up / helpful_down alt sorgudan gelir; `viewer_id` verilirse
@@ -462,10 +468,11 @@ async def list_comments(
         LEFT JOIN business_comment_votes mv
                ON mv.comment_id = c.comment_id AND mv.voter_id = $4
         WHERE c.business_id = $1 AND c.status = 'visible'
+          AND ($5::boolean IS FALSE OR (c.classified AND c.labels = ARRAY[6]))
         ORDER BY {order}
         LIMIT $2 OFFSET $3
         """,
-        business_id, limit, offset, viewer_id,
+        business_id, limit, offset, viewer_id, olumlu,
     )
 
 
@@ -1364,7 +1371,16 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
     Sıra önemli: önce başkasına verilen oy/yorum, sonra kendi profili (CASCADE)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("DELETE FROM business_stars WHERE sender_id = $1", business_id)
+            # Oy verdiği işletmeler RETURNING ile toplanır: business_stats bir ÖNBELLEK, oy
+            # satırı silinince kendiliğinden düzelmez. Yeniden hesaplanmazsa silinen kişinin
+            # oyu, o işletmeye biri yeni oy verene kadar ortalamada "hayalet" olarak kalır
+            # (test raporu 2026-11-24 #0). Kendi işletmesi aşağıdaki CASCADE ile gider.
+            oy_verilenler = {
+                r["business_id"] for r in await conn.fetch(
+                    "DELETE FROM business_stars WHERE sender_id = $1 RETURNING business_id",
+                    business_id,
+                )
+            }
             # #46 KVKK — kişinin BAŞKA işletmelere yaptığı check-in'ler de kişisel veridir
             # (konum + zaman geçmişi). Kendi işletmesininkiler aşağıdaki CASCADE ile gider.
             # Bu satır atlanırsa hesap silinmiş olmasına rağmen konum geçmişi sistemde kalır.
@@ -1410,6 +1426,10 @@ async def delete_business_data(pool: asyncpg.Pool, business_id: UUID, anonim_id:
             )
             # Kendi profili (varsa): stats/stars/comments CASCADE ile birlikte gider.
             await conn.execute("DELETE FROM businesses WHERE business_id = $1", business_id)
+            # Aynı transaction'da: ya oylar silinir VE ortalamalar düzelir, ya hiçbiri.
+            # recompute_stats idempotent ve kaynak tablodan baştan üretir.
+            for bid in oy_verilenler - {business_id}:
+                await recompute_stats(conn, bid)
 
 
 # ---------------------------------------------------------------------------

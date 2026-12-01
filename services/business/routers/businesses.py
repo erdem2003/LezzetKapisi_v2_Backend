@@ -1168,6 +1168,7 @@ async def list_business_comments(
     offset: int = Query(0, ge=0),
     sort: str = Query("new", pattern="^(new|helpful|trusted)$",
                       description="new = en yeni · helpful = faydalı bulunan (#2) · trusted = yerinde yazılan (#23)"),
+    olumlu: bool = Query(False, description="Yalnız NLP'nin tamamen olumlu bulduğu yorumlar (ana sayfa balonu)"),
     user: CurrentUser = Depends(get_current_user),
 ):
     """İşletmenin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları
@@ -1175,6 +1176,7 @@ async def list_business_comments(
     sender_id ile çözülür (database-per-service — burada yalnızca sender_id döner)."""
     rows = await br.list_comments(
         get_pool(), business_id, limit, offset, sort=sort, viewer_id=UUID(user.user_id),
+        olumlu=olumlu,
     )
     return [dict(r) for r in rows]
 

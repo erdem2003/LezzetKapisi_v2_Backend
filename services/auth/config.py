@@ -30,6 +30,12 @@ class AuthConfig(BaseConfig):
     # IP özeti (kayıt) için HMAC anahtarı; boşsa JWT sırrından türetilir (auth.py::_ip_ozeti).
     ip_hash_secret = os.getenv("IP_HASH_SECRET", "")
 
+    # #20 — yakılmış refresh token bu kadar saniye içinde tekrar gelirse ve ardılı hiç
+    # kullanılmamışsa "kaybolan yanıt tekrarı" sayılır; aynı ardıl döner, oturumlar kapanmaz.
+    # Kısa tutulur: pencere, çalınmış bir kopyanın yeni zincire ortak olabileceği süredir.
+    # (Cihaz testinde kayıp yanıt ile tekrar arası 37 sn ölçüldü.)
+    refresh_tekrar_penceresi_sn = int(os.getenv("REFRESH_TEKRAR_PENCERESI_SN", "120"))
+
     # Faz 9 · F4 — şüpheli etkinlik eşikleri (hafiza/faz9.md). Sınıf özniteliği: testte
     # monkeypatch ile düşürülebilir.
     uyari_yildiz_esik = 10          # 24 saatte ≤1 yıldız sayısı

@@ -71,6 +71,14 @@ class PricePerformanceRequest(BaseModel):
     0–10 arası (price_performance CHECK ile aynı)."""
     price_performance_value: float = Field(ge=0, le=10)
 
+    @field_validator("price_performance_value")
+    @classmethod
+    def _yuvarla(cls, v: float) -> float:
+        # Test raporu #12: mobil Slider kayan nokta artığı gönderiyordu (7 → 7.000000476…),
+        # ortalamalar da bu artığı taşıyordu. Ölçek tam sayı adımlı; 1 ondalığa yuvarlamak
+        # artığı siler, ileride yarım adım (7.5) gelirse de korur. Eski APK'lara karşı koruma.
+        return round(v, 1)
+
 
 class CommentCreate(BaseModel):
     """Yemeğe yorum yaz — POST /menu-api/menu/{id}/comment."""

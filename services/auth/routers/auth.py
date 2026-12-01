@@ -13,6 +13,8 @@ Roller (user/business) aynı akıştan geçer; fark sadece credentials.role ve t
 """
 
 import asyncio
+import hashlib
+import hmac
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -196,6 +198,14 @@ async def register(body: RegisterRequest, request: Request):
             if credential_id is None:
                 raise HTTPException(status_code=409, detail="Bu e-posta zaten kayıtlı.")
 
+            # #4 (test raporu 2026-11-24) — KVKK / kullanım koşulları onayının izi.
+            # Aynı transaction: hesap açılıp onay kaydı düşmezse kayıt da olmamış sayılır.
+            for onay in body.onaylar:
+                await conn.execute(
+                    "INSERT INTO yasal_onaylar (credential_id, belge, surum) VALUES ($1, $2, $3)",
+                    credential_id, onay.belge, onay.surum,
+                )
+
             gonderim = await ev.create_verification(conn, credential_id, code_hash, expires_at)
             if gonderim > MAX_RESEND:
                 # Yeniden kayıt bir yeniden gönderimdir; sınır aşılınca kod yazılmaz
@@ -377,6 +387,45 @@ async def login(body: LoginRequest, request: Request):
 # ---------------------------------------------------------------------------
 # refresh
 # ---------------------------------------------------------------------------
+def _ardil_jti(oncul_hash: str) -> str:
+    """#20 — ardılın jti'si öncülden türetilir (HMAC, JWT sırrıyla). Sırrı bilmeyen
+    türetemez; öncül hash'leri benzersiz olduğu için ardıl jti'leri de benzersizdir."""
+    return hmac.new(settings.jwt_secret.encode(), b"refresh-ardil:" + oncul_hash.encode(),
+                    hashlib.sha256).hexdigest()[:32]
+
+
+def _ardil_token(cred, oncul_hash: str, expire: datetime) -> str:
+    return create_refresh_token(str(cred["id"]), cred["role"], settings,
+                                jti=_ardil_jti(oncul_hash), expire=expire)
+
+
+async def _kayip_yanit_tekrari(pool, oncul_hash: str, subject_id) -> "TokenResponse | None":
+    """#20 (test raporu 2026-11-24) — yakılmış token'ın tekrarı, yanıtı kaybolmuş bir
+    rotasyonun TEKRAR DENEMESİ mi?
+
+    Olay: rotasyon sunucuda oldu, yanıt ağda kayboldu, istemci aynı öncülü tekrar gönderdi
+    → eskiden "çalıntı" sayılıp kullanıcının bütün oturumları kapanıyordu.
+
+    Kural: öncül son N sn içinde yakılmışsa VE ardılı hiç kullanılmamışsa, AYNI ardılı
+    yeniden üretip döndür. YENİ bir zincir AÇILMAZ: çalınmış bir kopya pencere içinde gelse
+    bile meşru kullanıcıyla aynı zinciri paylaşır; ikisinden biri ardılı kullandığında
+    diğerinin sonraki kullanımı yine yeniden kullanım olarak yakalanır. Ardıl kullanılmışsa,
+    pencere geçmişse ya da yeniden üretilen token kayıttakiyle eşleşmiyorsa (ör. rol değişti)
+    None döner ve çağıran eski davranışla tüm oturumları kapatır."""
+    ardil = await rt.get_unused_successor(pool, oncul_hash, settings.refresh_tekrar_penceresi_sn)
+    if ardil is None:
+        return None
+    cred = await cr.get_credential_by_id(pool, subject_id)
+    if cred is None or _askida_mi(cred):
+        return None
+    token = _ardil_token(cred, oncul_hash, ardil["expires_at"])
+    if hash_token(token) != ardil["token_hash"]:
+        return None
+    log.info("Refresh tekrar denemesi (kaybolan yanit) — ayni ardil dondu: subject=%s", subject_id)
+    return TokenResponse(access_token=_access_token(cred), refresh_token=token,
+                         sifre_degismeli=cred["sifre_degismeli"])
+
+
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(body: RefreshRequest):
     """Geçerli refresh token → yeni access + YENİ refresh token (rotasyon, C4).
@@ -405,6 +454,10 @@ async def refresh(body: RefreshRequest):
     # 3) HARCANMIŞ token yeniden geldi = çalıntı sinyali → tüm oturumları kapat.
     #    (Çıkış yapılmış token'lar SİLİNDİĞİ için buraya düşmez — bkz. repository.)
     if row["revoked"]:
+        # #20 — kaybolan yanıtın tekrarı mı? (pencere içinde + ardıl hiç kullanılmamış)
+        tekrar = await _kayip_yanit_tekrari(pool, gelen_hash, row["subject_id"])
+        if tekrar is not None:
+            return tekrar
         await rt.delete_all_for_subject(pool, row["subject_id"])
         log.warning(
             "Refresh token yeniden kullanildi (calinti olabilir) — tum oturumlar iptal edildi: subject=%s",
@@ -427,8 +480,10 @@ async def refresh(body: RefreshRequest):
         # kontrol yarışta arada kalan istek içindir).
         raise HTTPException(status_code=401, detail=_aski_mesaji(cred))
 
-    yeni_refresh = create_refresh_token(str(cred["id"]), cred["role"], settings)
-    yeni_expires = _now() + timedelta(days=settings.refresh_token_ttl_days)
+    # #20 — ardıl DETERMİNİSTİK: jti öncülden türetilir, exp saniyeye yuvarlanıp DB'ye de
+    # aynen yazılır. Yanıt yolda kaybolup aynı öncül tekrar gelirse AYNI token üretilebilir.
+    yeni_expires = (_now() + timedelta(days=settings.refresh_token_ttl_days)).replace(microsecond=0)
+    yeni_refresh = _ardil_token(cred, gelen_hash, yeni_expires)
 
     # 5) ROTASYON — tek transaction: ya ikisi de olur ya hiçbiri.
     #    Ayrı ayrı olsaydı araya düşen bir hata ya kullanıcıyı token'sız bırakır
@@ -437,13 +492,19 @@ async def refresh(body: RefreshRequest):
     async with pool.acquire() as conn:
         async with conn.transaction():
             if await rt.mark_rotated(conn, gelen_hash):
-                await rt.create_refresh_token(
+                ardil_id = await rt.create_refresh_token(
                     conn, cred["id"], hash_token(yeni_refresh), yeni_expires
                 )
+                await rt.set_replaced_by(conn, gelen_hash, ardil_id)
             else:
                 # Aynı token'ı başka bir istek bizden önce çevirdi: ikinci kullanım.
                 yaris = True
     if yaris:
+        # Aynı token'la eşzamanlı ikinci istek (ör. istemcinin bağlantı hatası tekrarı, ilki
+        # henüz yanıtlanmadan): ilki ardılı bastıysa aynı ardılı döndür.
+        tekrar = await _kayip_yanit_tekrari(pool, gelen_hash, row["subject_id"])
+        if tekrar is not None:
+            return tekrar
         await rt.delete_all_for_subject(pool, row["subject_id"])
         log.warning("Refresh token eszamanli yeniden kullanildi — tum oturumlar iptal: subject=%s",
                     row["subject_id"])
