@@ -946,7 +946,20 @@ async def curated(db: DB, kind: str, city: str | None, limit: int) -> list[async
        - top_rated       → en yüksek ortalama yıldız (en az MIN_RATED oy).
        - most_commented  → en çok yorumlanan (>0).
        - rising          → SON 7 GÜNDE en çok yeni oy+yorum alan (gerçek 'yükseliş'; 0 aktivite düşer).
+       - newest          → en son eklenen işletmeler; puan/yorum ŞARTI YOK. Henüz değerlendirme
+                           almamış bir şehirde Keşfet boş kalmasın diye (telefon testi 2026-12-03, Bartın).
     Bilinmeyen kind → boş liste."""
+    if kind == "newest":
+        return await db.fetch(
+            f"""
+            SELECT {_CURATED_COLS}
+            FROM businesses b JOIN business_stats s USING (business_id)
+            WHERE ($1::text IS NULL OR b.city = $1)
+            ORDER BY b.created_at DESC
+            LIMIT $2
+            """,
+            city, limit,
+        )
     if kind == "top_rated":
         return await db.fetch(
             f"""

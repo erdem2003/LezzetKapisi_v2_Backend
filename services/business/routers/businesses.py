@@ -348,7 +348,7 @@ async def search_businesses(
 # ---------------------------------------------------------------------------
 @router.get("/businesses/curated", response_model=list[BusinessOut])
 async def curated_businesses(
-    kind: str = Query(pattern="^(top_rated|most_commented|rising)$", description="Raf türü"),
+    kind: str = Query(pattern="^(top_rated|most_commented|rising|newest)$", description="Raf türü"),
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     limit: int = Query(10, ge=1, le=30),
     user: CurrentUser = Depends(get_current_user),

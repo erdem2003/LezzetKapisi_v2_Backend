@@ -143,21 +143,41 @@ async def curated(
     """Ana sayfa menü rafı. kind:
        - best_pp    → en iyi fiyat/performans (average_price_performance, en az MIN_RATED oy).
        - top_rated  → en beğenilen menüler (average_star, en az MIN_RATED oy).
+       - newest     → en son eklenen menüler; oy ŞARTI YOK (değerlendirmesi olmayan şehirde boş raf olmasın).
     business_ids None → il filtresi yok; [] (boş) → boş liste (o ilde işletme yok);
     [id..] → yalnızca o işletmelerin menüleri. Bilinmeyen kind → boş liste."""
     if business_ids is not None and len(business_ids) == 0:
         return []                                  # şehir seçili ama o ilde işletme yok
     if kind == "best_pp":
-        having, order = "s.count_price_performance", "s.average_price_performance DESC, s.count_price_performance DESC"
+        kosul, order = f"s.count_price_performance >= {MIN_RATED}", "s.average_price_performance DESC, s.count_price_performance DESC"
     elif kind == "top_rated":
-        having, order = "s.count_star", "s.average_star DESC, s.count_star DESC"
+        kosul, order = f"s.count_star >= {MIN_RATED}", "s.average_star DESC, s.count_star DESC"
+    elif kind == "newest":
+        # İşletme başına TEK öğe (en pahalısı = genelde ana yemek), sonra aynı ada TEK öğe. Yoksa raf
+        # son eklenen işletmelerin garnitürleriyle dolup "Patates, İskender, Patates…" diye tekrar ediyordu.
+        return await db.fetch(
+            f"""
+            SELECT * FROM (
+                SELECT DISTINCT ON (lower(t.food_name)) * FROM (
+                    SELECT DISTINCT ON (m.business_id) {_CURATED_COLS}
+                    FROM menu_items m JOIN menu_stats s USING (menu_id)
+                    WHERE m.active AND ($2::uuid[] IS NULL OR m.business_id = ANY($2::uuid[]))
+                    ORDER BY m.business_id, m.food_price DESC
+                ) t
+                ORDER BY lower(t.food_name), t.created_at DESC
+            ) u
+            ORDER BY u.created_at DESC
+            LIMIT $1
+            """,
+            limit, business_ids,
+        )
     else:
         return []
     return await db.fetch(
         f"""
         SELECT {_CURATED_COLS}
         FROM menu_items m JOIN menu_stats s USING (menu_id)
-        WHERE m.active AND {having} >= {MIN_RATED}
+        WHERE m.active AND {kosul}
           AND ($2::uuid[] IS NULL OR m.business_id = ANY($2::uuid[]))
         ORDER BY {order}
         LIMIT $1
