@@ -317,7 +317,7 @@ async def _kademe_coz(user_id: str, menu_id, item: dict) -> "tuple[int, object]"
 
 @router.get("/menu/curated", response_model=list[MenuItemOut])
 async def curated_menu(
-    kind: str = Query(pattern="^(best_pp|top_rated)$", description="best_pp | top_rated"),
+    kind: str = Query(pattern="^(best_pp|top_rated|newest)$", description="best_pp | top_rated | newest"),
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     limit: int = Query(10, ge=1, le=30),
     user: CurrentUser = Depends(get_current_user),
