@@ -8,6 +8,9 @@ Auth endpoint'leri — /auth/*
   POST /auth/refresh    → refresh token → yeni access + YENİ refresh token (rotasyon)
   POST /auth/logout     → refresh token'ı iptal et
   POST /auth/logout-all → kullanıcının tüm oturumlarını iptal et (access token ister)
+  POST /auth/sifre-sifirla/iste    → şifremi unuttum: e-postaya 6 haneli kod
+  POST /auth/sifre-sifirla/onayla  → kod + yeni şifre → şifre değişir, tüm oturumlar kapanır
+  POST /auth/google      → Google kimlik jetonu → hesap bul/aç → access + refresh token
 
 Roller (user/business) aynı akıştan geçer; fark sadece credentials.role ve token'daki role.
 """
@@ -16,6 +19,7 @@ import asyncio
 import hashlib
 import hmac
 import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -43,6 +47,9 @@ from services.auth.schemas import (
     VerifyRequest,
     DeviceTokenRequest,
     DeviceTokensOut,
+    GoogleGirisRequest,
+    SifreSifirlaIsteRequest,
+    SifreSifirlaOnaylaRequest,
 )
 from services.auth.security import (
     generate_activation_code,
@@ -98,6 +105,10 @@ SINIRLAR = {
     "register_ip": (10, 3600),
     "verify_eposta": (10, 3600),
     "resend_eposta": (5, 3600),
+    "sifirla_iste_eposta": (3, 3600),
+    "sifirla_iste_ip": (10, 3600),
+    "sifirla_onayla_eposta": (10, 3600),
+    "google_ip": (30, 900),
 }
 
 
@@ -543,6 +554,158 @@ async def sifre_degistir(body: SifreDegistirRequest, user: CurrentUser = Depends
     await rt.create_refresh_token(pool, guncel["id"], hash_token(refresh),
                                   _now() + timedelta(days=settings.refresh_token_ttl_days))
     return TokenResponse(access_token=_access_token(guncel), refresh_token=refresh)
+
+
+# ---------------------------------------------------------------------------
+# şifremi unuttum (2026-12-04)
+# ---------------------------------------------------------------------------
+SIFIRLAMA_MAX_DENEME = 5     # bu kadar yanlış koddan sonra kod geçersiz; yenisi istenir
+SIFIRLAMA_MAX_GONDERIM = 5   # bir sıfırlama satırı yaşadıkça en fazla kaç kod gider
+_SIFIRLAMA_YANITI = "Bu e-postaya kayıtlı bir hesap varsa sıfırlama kodu gönderildi."
+
+
+async def _kuyruga_sifirlama_maili(email: str, code: str) -> None:
+    try:
+        await event_bus.publish(
+            event_bus.STREAM_MAIL,
+            {"type": event_bus.EVENT_MAIL_SIFRE_SIFIRLAMA, "email": email, "code": code},
+        )
+    except Exception as e:
+        raise HTTPException(status_code=503, detail="Kod şu an gönderilemiyor, birazdan tekrar dene.") from e
+
+
+@router.post("/sifre-sifirla/iste", response_model=MessageResponse)
+async def sifre_sifirla_iste(body: SifreSifirlaIsteRequest, request: Request):
+    """1. adım: hesap varsa e-postaya 6 haneli kod gider.
+
+    Yanıt HESAP OLSA DA OLMASA DA AYNIDIR: "bu e-posta kayıtlı mı" sorusu bu uçtan
+    cevaplanamamalı (hesap taraması). Askıdaki ve çalışan hesaplara kod gitmez — çalışanın
+    şifresini işletme sahibi yönetir (internal /calisan/{id}/sifre)."""
+    await _sinirla("sifirla_iste_ip", _istemci_ip(request))
+    await _sinirla("sifirla_iste_eposta", body.email)
+    pool = get_pool()
+    cred = await cr.get_credential_by_email(pool, body.email)
+    if cred is None or _askida_mi(cred) or cred["isletme_id"] is not None:
+        return MessageResponse(message=_SIFIRLAMA_YANITI)
+
+    code = generate_activation_code()
+    gonderim = await pool.fetchval(
+        """INSERT INTO sifre_sifirlama (credential_id, kod_hash, bitis)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (credential_id) DO UPDATE
+              SET kod_hash = EXCLUDED.kod_hash, bitis = EXCLUDED.bitis, deneme = 0,
+                  gonderim = sifre_sifirlama.gonderim + 1
+            WHERE sifre_sifirlama.gonderim < $4
+           RETURNING gonderim""",
+        cred["id"], hash_token(code), _now() + timedelta(minutes=CODE_TTL_MIN), SIFIRLAMA_MAX_GONDERIM,
+    )
+    if gonderim is None:
+        # Sınır doldu: yeni kod yazılmadı. Yanıt yine aynı (sızıntı yok); kod gitmez.
+        log.warning("Sifre sifirlama gonderim siniri doldu: %s", cred["id"])
+        return MessageResponse(message=_SIFIRLAMA_YANITI)
+    await _kuyruga_sifirlama_maili(cred["email"], code)
+    return MessageResponse(message=_SIFIRLAMA_YANITI)
+
+
+@router.post("/sifre-sifirla/onayla", response_model=MessageResponse)
+async def sifre_sifirla_onayla(body: SifreSifirlaOnaylaRequest):
+    """2. adım: kod doğruysa şifre değişir, e-posta doğrulanmış sayılır (kod o adrese gitti)
+    ve TÜM oturumlar kapanır — şifreyi çalan biri açık oturumda kalmasın."""
+    await _sinirla("sifirla_onayla_eposta", body.email)
+    pool = get_pool()
+    hata = HTTPException(status_code=400, detail="Kod hatalı ya da süresi dolmuş.")
+    cred = await cr.get_credential_by_email(pool, body.email)
+    if cred is None:
+        raise hata
+    kayit = await pool.fetchrow("SELECT * FROM sifre_sifirlama WHERE credential_id = $1", cred["id"])
+    if kayit is None or kayit["bitis"] < _now() or kayit["deneme"] >= SIFIRLAMA_MAX_DENEME:
+        raise hata
+    if not hmac.compare_digest(kayit["kod_hash"], hash_token(body.kod)):
+        await pool.execute("UPDATE sifre_sifirlama SET deneme = deneme + 1 WHERE credential_id = $1", cred["id"])
+        raise hata
+
+    yeni_hash = await asyncio.to_thread(hash_password, body.yeni_sifre)
+    async with pool.acquire() as conn, conn.transaction():
+        await cr.sifre_guncelle(conn, cred["id"], yeni_hash)
+        if not cred["email_verified"]:
+            await cr.set_email_verified(conn, cred["id"])
+        await conn.execute("DELETE FROM sifre_sifirlama WHERE credential_id = $1", cred["id"])
+        await rt.delete_all_for_subject(conn, cred["id"])
+    return MessageResponse(message="Şifren değişti. Yeni şifrenle giriş yapabilirsin.")
+
+
+# ---------------------------------------------------------------------------
+# Google ile giriş (2026-12-04)
+# ---------------------------------------------------------------------------
+def _google_jetonu_dogrula(id_token: str) -> dict:
+    """Jetonu Google'ın açık anahtarlarıyla doğrular (imza, süre, iss, aud).
+    Bloklayıcı (anahtarlar HTTP ile iner, önbelleklenir) → to_thread ile çağrılır."""
+    from google.auth.transport import requests as g_requests
+    from google.oauth2 import id_token as g_id_token
+    bilgi = g_id_token.verify_oauth2_token(id_token, g_requests.Request(), audience=None)
+    if bilgi.get("aud") not in settings.google_client_ids:
+        raise ValueError("aud eslesmedi")
+    return bilgi
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_giris(body: GoogleGirisRequest, request: Request):
+    """Google kimlik jetonu → hesabı bul ya da aç → bizim access + refresh çiftimiz.
+
+    - Google e-postayı doğrulamış olmalı (email_verified); yoksa reddedilir.
+    - Aynı e-postayla hesap VARSA ona girilir (Google adresin sahibi olduğunu kanıtladı).
+      O hesap henüz DOĞRULANMAMIŞSA şifresi sıfırlanır: doğrulanmamış kayıt, adresin sahibi
+      olmayan biri tarafından açılmış olabilir; onun koyduğu şifre geçerli kalmamalı.
+    - Hesap YOKSA 'user' rolüyle açılır, şifresi rastgele (bilinmez). İstenirse sonra
+      "Şifremi unuttum" ile şifre konur. İşletme hesapları e-posta kaydıyla açılır.
+    - Profil (kişiselleştirme) yoksa mobil, /user-api/users/me 404'ünden anlayıp sihirbaza götürür.
+    """
+    await _sinirla("google_ip", _istemci_ip(request))
+    if not settings.google_client_ids:
+        raise HTTPException(status_code=503, detail="Google ile giriş şu an kullanılamıyor.")
+    try:
+        bilgi = await asyncio.to_thread(_google_jetonu_dogrula, body.id_token)
+    except Exception as e:
+        log.info("Google jetonu reddedildi: %s", e)
+        raise HTTPException(status_code=401, detail="Google girişi doğrulanamadı.")
+    email = (bilgi.get("email") or "").strip().lower()
+    if not email or not bilgi.get("email_verified"):
+        raise HTTPException(status_code=401, detail="Google hesabının e-postası doğrulanmamış.")
+
+    pool = get_pool()
+    cred = await cr.get_credential_by_email(pool, email)
+    if cred is not None and cred["isletme_id"] is not None:
+        raise HTTPException(status_code=403, detail="Çalışan hesapları Google ile giriş yapamaz.")
+    if cred is not None and _askida_mi(cred):
+        raise HTTPException(status_code=403, detail=_aski_mesaji(cred))
+
+    rastgele_hash = await asyncio.to_thread(hash_password, secrets.token_urlsafe(32))
+    async with pool.acquire() as conn, conn.transaction():
+        if cred is None:
+            kimlik = await cr.create_credential(conn, email, rastgele_hash, "user")
+            for onay in body.onaylar:
+                await conn.execute(
+                    "INSERT INTO yasal_onaylar (credential_id, belge, surum) VALUES ($1, $2, $3)",
+                    kimlik, onay.belge, onay.surum,
+                )
+        else:
+            kimlik = cred["id"]
+            if not cred["email_verified"]:
+                await cr.sifre_guncelle(conn, kimlik, rastgele_hash)
+        if cred is None or not cred["email_verified"]:
+            await cr.set_email_verified(conn, kimlik)
+    if cred is None:
+        try:
+            await admin_repo.kayit_ip_yaz(pool, kimlik, _ip_ozeti(_istemci_ip(request)))
+        except Exception as e:
+            log.warning("IP ozeti yazilamadi: %s", e)
+
+    guncel = await cr.get_credential_by_id(pool, kimlik)
+    refresh = create_refresh_token(str(kimlik), guncel["role"], settings)
+    await rt.create_refresh_token(pool, kimlik, hash_token(refresh),
+                                  _now() + timedelta(days=settings.refresh_token_ttl_days))
+    return TokenResponse(access_token=_access_token(guncel), refresh_token=refresh,
+                         sifre_degismeli=guncel["sifre_degismeli"])
 
 
 @router.post("/logout", response_model=MessageResponse)

@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi import Query
 
 from shared import event_bus
-from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.auth_dep import CurrentUser, get_current_user, get_okuyucu, require_role
 from shared.internal_auth import require_internal_token
 from shared.internal_token import internal_headers
 from shared.ratelimit import rate_limit
@@ -297,7 +297,7 @@ async def search_users(
 @router.get("/users/batch")
 async def users_batch(
     ids: str = Query(..., max_length=2000),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Birden çok kullanıcının herkese açık özeti (kullanıcı adı + avatar) — tek istekte.
 
@@ -320,7 +320,7 @@ async def users_batch(
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-async def get_user(user_id: UUID, user: CurrentUser = Depends(get_current_user)):
+async def get_user(user_id: UUID, user: CurrentUser = Depends(get_okuyucu)):
     """Bir kullanıcının herkese açık profili (isim + avatar)."""
     row = await ur.get_user_by_id(get_pool(), user_id)
     if row is None:

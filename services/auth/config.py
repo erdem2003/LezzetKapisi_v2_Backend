@@ -30,6 +30,10 @@ class AuthConfig(BaseConfig):
     # IP özeti (kayıt) için HMAC anahtarı; boşsa JWT sırrından türetilir (auth.py::_ip_ozeti).
     ip_hash_secret = os.getenv("IP_HASH_SECRET", "")
 
+    # Google ile giriş: kimlik jetonunun `aud` alanı bu istemci kimliklerinden biri olmalı
+    # (Google Cloud'daki WEB OAuth istemcisi; virgülle birden çok verilebilir). Boşsa uç 503.
+    google_client_ids = [x.strip() for x in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if x.strip()]
+
     # #20 — yakılmış refresh token bu kadar saniye içinde tekrar gelirse ve ardılı hiç
     # kullanılmamışsa "kaybolan yanıt tekrarı" sayılır; aynı ardıl döner, oturumlar kapanmaz.
     # Kısa tutulur: pencere, çalınmış bir kopyanın yeni zincire ortak olabileceği süredir.

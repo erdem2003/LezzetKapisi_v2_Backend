@@ -21,7 +21,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import cache, event_bus, odul
-from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.auth_dep import CurrentUser, get_current_user, require_role, get_okuyucu
 from shared.idempotency import Idem, idempotent
 from shared.internal_auth import internal_headers, require_internal_token
 from shared.kvkk import ANONIM_KULLANICI
@@ -154,7 +154,7 @@ async def _attach_stats(pool, items: list[dict]) -> list[dict]:
 # food-categories (CACHE'li, statik)
 # ---------------------------------------------------------------------------
 @router.get("/food-categories", response_model=list[FoodCategoryOut])
-async def food_categories(user: CurrentUser = Depends(get_current_user)):
+async def food_categories(user: CurrentUser = Depends(get_okuyucu)):
     cached = await cache.get_json(_FOODCAT_KEY)
     if cached is not None:                       # cache HIT
         return cached
@@ -191,7 +191,7 @@ async def create_menu_item(
 @router.get("/menu", response_model=list[MenuItemOut])
 async def list_menu(
     business_id: UUID = Query(..., description="İşletme id'si"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
     ):
     """Bir işletmenin aktif menüsü. Önce cache; miss ise DB'den çek + cache'e yaz."""
     key = _menu_key(str(business_id))
@@ -320,7 +320,7 @@ async def curated_menu(
     kind: str = Query(pattern="^(best_pp|top_rated|newest)$", description="best_pp | top_rated | newest"),
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     limit: int = Query(10, ge=1, le=30),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Ana sayfa menü rafı. city verilirse önce business'tan o ildeki işletme id'leri alınır
     (aggregator), menüler onlarla süzülür; verilmezse tüm iller ('Tümü'). SABİT menü döner,
@@ -420,7 +420,7 @@ async def report_menu_comment(
 async def menu_price_change(
     menu_id: UUID,
     days: int = Query(90, ge=1, le=730, description="Kaç günlük pencere (varsayılan 3 ay)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Bu ürün son `days` günde ne kadar zamlandı?
 
@@ -451,7 +451,7 @@ async def price_index(
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     district: str | None = Query(None, max_length=80, description="İlçe adı (city ile birlikte)"),
     menu_id: UUID | None = Query(None, description="Verilirse bu öğenin endekse göre farkı da döner"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Bir kategorideki fiyatların bölgesel ortalaması + medyanı.
 
@@ -507,7 +507,7 @@ async def fp_champions(
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     limit: int = Query(10, ge=1, le=30),
     max_price: float | None = Query(None, ge=0, description="Üst fiyat sınırı (ör. 80 ₺ altı öğle yemeği)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Bu haftanın en iyi fiyat/performanslı yemekleri.
 
@@ -581,7 +581,7 @@ async def menu_by_category(
     radius_m: int = Query(5000, ge=1, le=200000),
     limit: int = Query(20, ge=1, le=50),
     max_price: float | None = Query(None, ge=0),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """"Bu fotoğraftaki yemek nerede iyi yapılıyor?" — YOLO çıktısını ürüne bağlayan uç.
 
@@ -612,7 +612,7 @@ async def menu_by_category(
 @router.get("/menu/batch", response_model=list[MenuItemOut])
 async def menu_batch(
     ids: str = Query(description="Virgülle ayrılmış menü id'leri (en fazla 50)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Verilen id'lerin menü öğelerini TEK sorguda döner (favori listesinin N+1 çözümü)."""
     parcalar = [p.strip() for p in ids.split(",") if p.strip()]
@@ -941,7 +941,7 @@ async def menu_yorum_analizi(menu_id: UUID, user: CurrentUser = Depends(get_curr
 
 
 @router.get("/menu/{menu_id}", response_model=MenuItemOut)
-async def get_menu_item(menu_id: UUID, user: CurrentUser = Depends(get_current_user)):
+async def get_menu_item(menu_id: UUID, user: CurrentUser = Depends(get_okuyucu)):
     key = _item_key(str(menu_id))
     pool = get_pool()
     cached = await cache.get_json(key)            # cache-aside: önce cache'e bak
@@ -1217,7 +1217,7 @@ async def list_menu_comments(
     offset: int = Query(0, ge=0),
     sort: str = Query("new", pattern="^(new|helpful|trusted)$",
                       description="new = en yeni · helpful = faydalı bulunan (#2)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Yemeğin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları.
     Yazar adı/avatarı MOBİLDE User servisinden sender_id ile çözülür (database-per-service)."""
