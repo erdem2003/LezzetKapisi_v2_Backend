@@ -140,3 +140,21 @@ class CalisanOlusturRequest(BaseModel):
 
 class CalisanSifreRequest(BaseModel):
     password: str = Field(..., min_length=6, max_length=128)
+
+class SifreSifirlaIsteRequest(BaseModel):
+    """Şifremi unuttum 1. adım — kod bu adrese gönderilir (hesap varsa)."""
+    email: EmailStr
+
+
+class SifreSifirlaOnaylaRequest(BaseModel):
+    """Şifremi unuttum 2. adım — e-postadaki kod + yeni şifre."""
+    email: EmailStr
+    kod: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    yeni_sifre: str = Field(min_length=6, max_length=128)
+
+
+class GoogleGirisRequest(BaseModel):
+    """Google ile giriş — cihazdaki Credential Manager'ın verdiği Google kimlik jetonu.
+    onaylar: ilk girişte hesap açılırken KVKK/kullanım onayının izi (kayıttaki gibi)."""
+    id_token: str = Field(min_length=20, max_length=4096)
+    onaylar: list[YasalOnay] = Field(default_factory=list, max_length=4)

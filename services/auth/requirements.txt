@@ -8,3 +8,5 @@ uvicorn[standard]==0.32.1  # ASGI sunucu (uygulamayı çalıştırır)
 email-validator==2.2.0     # pydantic EmailStr doğrulaması (schemas.py)
 redis==5.2.1               # kuyruk Redis'i — stream:mail'e doğrulama maili işi (C2)
 httpx==0.28.1              # #63 — Prometheus HTTP API'sini sorgular (admin/metrics-ozet)
+google-auth==2.35.0       # Google ile giriş — kimlik jetonunu Google'ın anahtarlarıyla doğrular
+requests==2.32.3           # google-auth'un HTTP taşıyıcısı (anahtarları indirir)

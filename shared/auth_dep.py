@@ -57,6 +57,21 @@ async def get_current_user(authorization: str | None = Header(default=None)) -> 
                        isletme_id=isletme_id, sifre_degismeli=payload.get("sifre_degismeli", False))
 
 
+# Misafir (2026-12-04) — giriş yapmadan göz atan kullanıcı.
+# Kimliği "sıfır UUID": hiçbir kayıtla eşleşmez, yani "benim oyum/favorim/katıldım mı"
+# sorguları doğal olarak boş/false döner. Rolü "guest": require_role(...) her zaman reddeder.
+MISAFIR_ID = "00000000-0000-0000-0000-000000000000"
+
+
+async def get_okuyucu(authorization: str | None = Header(default=None)) -> CurrentUser:
+    """YALNIZ OKUMA uçları için: başlık YOKSA misafir döner; başlık VARSA get_current_user ile
+    aynı kural (geçersiz/süresi dolmuş token yine 401 — mobil yenileme akışı bozulmasın).
+    Yazma uçlarında KULLANILMAZ: orada get_current_user / require_role kalır."""
+    if not authorization:
+        return CurrentUser(user_id=MISAFIR_ID, role="guest")
+    return await get_current_user(authorization)
+
+
 def require_role(role: str):
     """Belirli bir rolü zorunlu kılan dependency üretir. Rol uymazsa 403."""
     async def checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:

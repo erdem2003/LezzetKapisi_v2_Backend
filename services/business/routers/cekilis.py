@@ -19,7 +19,7 @@ from shared.mesafe import mesafe_yazi
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from shared import drand, event_bus, qr_sign
-from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.auth_dep import CurrentUser, get_current_user, require_role, get_okuyucu
 from shared.internal_auth import internal_headers, require_internal_token
 from shared.ratelimit import rate_limit
 
@@ -202,7 +202,7 @@ async def _katilim_isaretle(pool, rows, user: CurrentUser) -> list[dict]:
 async def cekilis_feed(
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Ana akış: katılıma açık ve süresi dolmamış tüm çekilişler, en yeni önce."""
     pool = get_pool()
@@ -215,7 +215,7 @@ async def cekilis_yakinimdaki(
     lng: float = Query(..., ge=-180, le=180),
     radius_m: int = Query(10_000, ge=100, le=100_000),
     limit: int = Query(20, ge=1, le=50),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Yakınımdaki çekilişler — PostGIS mesafesi, `list_nearby` deseninin aynısı."""
     pool = get_pool()
@@ -272,7 +272,7 @@ async def katildiklarim(
 # olarak yutardı. 3+ segmentli yollarla (`.../katil`, `.../dogrula`) çakışma YOK, onlar
 # zaten farklı segment sayısıyla ayrışıyor.
 @router.get("/cekilisler/{cekilis_id}", response_model=CekilisOut)
-async def get_cekilis(cekilis_id: UUID, user: CurrentUser = Depends(get_current_user)):
+async def get_cekilis(cekilis_id: UUID, user: CurrentUser = Depends(get_okuyucu)):
     """Tek çekiliş detayı — Detay+Katılım ekranı açılışında çağrılır. `katildim`: isteği
     yapanın katılım durumu (ekrana tekrar girildiğinde "Katıl" düğmesi yerine durum gösterilir)."""
     pool = get_pool()

@@ -28,7 +28,7 @@ from shared.ratelimit import rate_limit
 from services.business import saatler
 from services.business.config import settings
 from services.business.db import get_pool
-from shared.auth_dep import CurrentUser, get_current_user, require_role
+from shared.auth_dep import CurrentUser, get_current_user, require_role, get_okuyucu
 from services.business import message_client
 from services.business.repository import doluluk_repo
 from services.business.repository import rezervasyon_repo
@@ -269,7 +269,7 @@ async def list_businesses(
     city: str = Query(min_length=1, max_length=2, description="Plaka kodu, ör. 06"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Bir ildeki işletmeler (en yeni önce, sayfalı)."""
     pool = get_pool()
@@ -292,7 +292,7 @@ async def nearby(
     manzara: str | None = Query(None, pattern="^(deniz|orman|dag|gol|sehir|bahce)$",
                                 description="Faz 10 — yalnız bu manzaraya sahip kat/bölümü olanlar"),
     rezervasyon: bool = Query(False, description="Faz 12 — yalnız rezervasyon alanlar (grup kararı 'Öner')"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """(lat,lng) merkezinin radius_m metre içindeki işletmeler, EN YAKIN önce (mesafe_m ile).
     #1: open_now / price_level filtreleri SQL'de uygulanır (LIMIT'ten önce elenmeleri gerekir).
@@ -334,7 +334,7 @@ async def search_businesses(
     offset: int = Query(0, ge=0),
     open_now: bool = Query(False, description="#1 — yalnızca ŞU AN açık olanlar"),
     price_level: int | None = Query(None, ge=1, le=4, description="#1 — fiyat segmenti"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Adı q'yu İÇEREN işletmeler + opsiyonel şehir filtresi + sıralama (name|rating|comments)."""
     pool = get_pool()
@@ -351,7 +351,7 @@ async def curated_businesses(
     kind: str = Query(pattern="^(top_rated|most_commented|rising|newest)$", description="Raf türü"),
     city: str | None = Query(None, min_length=1, max_length=2, description="Plaka; boş=Tümü"),
     limit: int = Query(10, ge=1, le=30),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Ana sayfa rafı: top_rated | most_commented | rising. city verilmezse tüm iller ('Tümü').
     SABİT profil döner; oynak sayaçlar TAZE bindirilir (liste uçlarıyla aynı BusinessOut şekli)."""
@@ -367,7 +367,7 @@ async def curated_businesses(
 @router.get("/businesses/batch", response_model=list[BusinessOut])
 async def businesses_batch(
     ids: str = Query(description="Virgülle ayrılmış işletme id'leri (en fazla 50)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Verilen id'lerin profillerini TEK sorguda döner (WHERE business_id = ANY($1)).
 
@@ -454,7 +454,7 @@ async def discover(
     price_level: int | None = Query(default=None, ge=1, le=4),
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """#16 — Birleşik filtre + SIRALAMA ŞEFFAFLIĞI.
 
@@ -500,7 +500,7 @@ async def discover(
 @router.get("/businesses/{business_id}", response_model=BusinessOut)
 async def get_business(
     business_id: UUID,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """İşletme detayı. SABİT profil CACHE'ten gelir (yoksa DB→cache); OYNAK sayaçlar
     business_stats'tan TAZE + her görüntülemede count_clicks artar. Böylece profil cache'i,
@@ -617,7 +617,7 @@ async def list_questions(
     business_id: UUID,
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Sorular + cevapları TEK sorguda (N+1 kırıldı; cevaplar JSON dizisi olarak gömülü)."""
     rows = await qa.questions_with_answers(get_pool(), business_id, limit, offset)
@@ -750,7 +750,7 @@ async def confirm_verification(
 # #20 — Popüler saatler
 # ---------------------------------------------------------------------------
 @router.get("/businesses/{business_id}/popular-hours", response_model=list[PopularHourOut])
-async def popular_hours(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
+async def popular_hours(business_id: UUID, user: CurrentUser = Depends(get_okuyucu)):
     """Gün/saat yoğunluğu (0-100 normalize).
 
     ⚠️ Bu İLGİ yoğunluğudur, GERÇEK DOLULUK DEĞİL — sayfa görüntülemelerinden
@@ -779,7 +779,7 @@ async def campaign_feed(
     limit: int = Query(20, ge=1, le=50),
     city: str | None = Query(default=None, max_length=2),
     bugun_biten: bool = Query(False, description="Yalnızca bugün süresi dolacak kampanyalar"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Ana akış: şu an yayında olan kampanyalar. İl verilirse ona göre süzülür.
     bugun_biten=true → mobil "Bugün biten" sekmesi (expires_at bugün içinde kalanlar).
@@ -797,7 +797,7 @@ async def campaign_yakinimda(
     lng: float = Query(..., ge=-180, le=180),
     radius_m: int = Query(10_000, ge=100, le=100_000),
     limit: int = Query(20, ge=1, le=50),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """Yakınımdaki kampanyalar — mobil "Yakınımda" sekmesi. PostGIS mesafesi,
     `cekilis_yakinimdaki` deseninin aynısı (cekilis.py). Salt-okunur bir liste ucu;
@@ -810,7 +810,7 @@ async def campaign_yakinimda(
 
 @router.get("/businesses/{business_id}/campaigns", response_model=list[CampaignOut])
 async def business_campaigns(
-    business_id: UUID, user: CurrentUser = Depends(get_current_user),
+    business_id: UUID, user: CurrentUser = Depends(get_okuyucu),
 ):
     """İşletme sayfasındaki aktif duyurular."""
     rows = await c_repo.active_for_business(get_pool(), business_id)
@@ -1169,7 +1169,7 @@ async def list_business_comments(
     sort: str = Query("new", pattern="^(new|helpful|trusted)$",
                       description="new = en yeni · helpful = faydalı bulunan (#2) · trusted = yerinde yazılan (#23)"),
     olumlu: bool = Query(False, description="Yalnız NLP'nin tamamen olumlu bulduğu yorumlar (ana sayfa balonu)"),
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_okuyucu),
 ):
     """İşletmenin GÖRÜNÜR yorumları (moderasyonda kaldırılanlar hariç) + faydalılık sayaçları
     + işletmenin cevabı + "yerinde yazıldı" rozeti. Yazar adı/avatarı MOBİLDE User servisinden
@@ -1613,7 +1613,7 @@ def _summary_key(business_id: str) -> str:
 
 
 @router.get("/businesses/{business_id}/summary", response_model=SummaryOut)
-async def business_summary(business_id: UUID, user: CurrentUser = Depends(get_current_user)):
+async def business_summary(business_id: UUID, user: CurrentUser = Depends(get_okuyucu)):
     """İşletmenin yorumlarının LLM özeti — cache'ten ANINDA gelir.
 
     summary=null → henüz üretilmemiş (yeterli yorum yok / OpenAI anahtarı tanımsız).
