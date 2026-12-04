@@ -63,6 +63,7 @@ KARAR_ZAMANLAYICI_KEY = "karar:zamanlayici"
 # tek kullanımlık ve tek başına işe yaramaz (e-posta da gerekir).
 EVENT_MAIL_VERIFICATION = "mail.verification"
 EVENT_MAIL_WELCOME = "mail.welcome"
+EVENT_MAIL_SIFRE_SIFIRLAMA = "mail.sifre_sifirlama"   # şifremi unuttum kodu {"email","code"}
 
 # --- Rating event kaynağı (source) ---
 # stream:star / stream:price ORTAK altyapıdır: hem menü hem işletme yıldızları buraya düşer.

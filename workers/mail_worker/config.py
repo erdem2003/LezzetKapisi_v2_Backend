@@ -8,6 +8,8 @@ Kullandığı env:
   - SMTP_*                             → smtp taşıyıcısı
   - BREVO_API_KEY                      → brevo taşıyıcısı (Render gibi SMTP'si kapalı ortamlar)
   - MAIL_FROM                          → gönderen adres (verilmezse SMTP_USER)
+  - MAIL_MASKOT_URL                    → HTML maildeki Tadım görselinin herkese açık URL'si
+                                         (verilmezse mail görselsiz gider, bozulmaz)
 """
 
 import os
@@ -31,6 +33,11 @@ class MailWorkerConfig(BaseConfig):
     # Gönderen adres: SMTP'de giriş yapılan hesap, Brevo'da doğrulanmış gönderen.
     # İkisi de aynı adres olabildiği için varsayılanı SMTP_USER.
     mail_gonderen = os.getenv("MAIL_FROM") or os.getenv("SMTP_USER")
+
+    # HTML mailde Tadım görseli. Gmail data: URI görselleri engellediği için görsel
+    # herkese açık bir URL'den gelmeli (ör. GCS bucket'ına yüklenmiş
+    # sablonlar/tadim_merhaba_mail.png). Boşsa görsel satırı hiç basılmaz.
+    mail_maskot_url = os.getenv("MAIL_MASKOT_URL", "").strip()
 
 
 settings = MailWorkerConfig()
