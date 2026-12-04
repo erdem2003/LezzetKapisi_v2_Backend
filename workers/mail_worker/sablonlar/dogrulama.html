@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!--
+  Doğrulama kodu maili — Tasarım A "Servis Tepsisi" (2026-12-03 seçildi).
+  Tablo tabanlı + inline CSS: Outlook flex/grid desteklemez, Gmail <style>'ı
+  bazı görünümlerde atar. Yer tutucular mailer.py'de doldurulur:
+    {{ON_IZLEME}}    gelen kutusunda konunun yanında görünen kısa metin
+    {{MASKOT}}       Tadım görseli (<img>) ya da boş (MAIL_MASKOT_URL yoksa)
+    {{KOD_KUTULARI}} her rakam için bir <td>
+    {{KOD}}          kodun düz hali (erişilebilirlik / kopyalama için)
+    {{SURE}}         geçerlilik süresi (dakika)
+-->
+<html lang="tr" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Lezzet Kapısı — Doğrulama Kodu</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800;900&amp;display=swap" rel="stylesheet">
+<style>
+  @media (max-width:480px){
+    .govde{padding:24px 18px 26px !important}
+    .rakam{width:38px !important;height:50px !important;font-size:26px !important}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#EEF0F2;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#EEF0F2;">{{ON_IZLEME}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EEF0F2;">
+<tr><td align="center" style="padding:24px 12px;">
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#FFFFFF;border-radius:22px;overflow:hidden;font-family:Nunito,'Segoe UI',Arial,Helvetica,sans-serif;color:#1F1A17;">
+
+    <!-- mercan başlık + Tadım -->
+    <tr><td align="center" style="background:#FF5A36;padding:26px 24px 0;color:#FFFFFF;">
+      <div style="font-size:20px;font-weight:900;line-height:1.2;">Lezzet Kapısı</div>
+      {{MASKOT}}
+    </td></tr>
+
+    <!-- içerik -->
+    <tr><td class="govde" align="center" style="padding:28px 32px 30px;">
+      <h1 style="margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:900;color:#1F1A17;">Hoş geldin, kapı aralandı!</h1>
+      <p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#6B625B;">Hesabını açmak için son adım. Bu kodu uygulamaya yaz:</p>
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" aria-label="Doğrulama kodu {{KOD}}">
+        <tr>{{KOD_KUTULARI}}</tr>
+      </table>
+
+      <!-- Tadım'ın turkuaz tepsisi -->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:360px;margin:12px auto 0;">
+        <tr><td style="height:10px;line-height:10px;font-size:0;background:#2EC4B6;border-radius:999px;">&nbsp;</td></tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:300px;margin:3px auto 22px;">
+        <tr><td style="height:8px;line-height:8px;font-size:0;background:#1E9E8F;border-radius:999px;">&nbsp;</td></tr>
+      </table>
+
+      <span style="display:inline-block;background:#FFF6DE;color:#8A5A00;font-weight:800;font-size:14px;border-radius:999px;padding:6px 14px;">Kod {{SURE}} dakika geçerli</span>
+
+      <p style="margin:18px 0 0;font-size:14px;line-height:1.5;color:#6B625B;">Kodu kimseyle paylaşma. Lezzet Kapısı ekibi kodunu asla sormaz.</p>
+    </td></tr>
+
+    <!-- alt bilgi -->
+    <tr><td align="center" style="padding:18px 24px 22px;border-top:1px solid #ECE6DF;font-size:13px;line-height:1.5;color:#8A8178;">
+      Bu kaydı sen yapmadıysan bu e-postayı yok sayabilirsin.<br>
+      Lezzet Kapısı
+    </td></tr>
+
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

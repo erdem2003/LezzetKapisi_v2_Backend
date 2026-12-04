@@ -5,7 +5,7 @@ Döngü, XACK/retry ve DLQ mantığı `shared/consumer.py`'de (üç worker ortak
 Burada yalnızca "bir mail işi nasıl yapılır" var.
 
 İzolasyon: yalnızca stream:mail okunur (başka stream görülmez).
-İş türleri: mail.verification (doğrulama kodu) · mail.welcome (hoş geldin).
+İş türleri: mail.verification (doğrulama kodu) · mail.welcome (hoş geldin) · mail.sifre_sifirlama (şifremi unuttum kodu).
 
 C2'den sonra SMTP'ye YALNIZCA bu worker dokunur — Auth servisi yalnızca iş bırakır.
 Teslim: at-least-once → nadiren aynı mail iki kez gidebilir (kabul edilebilir).
@@ -20,7 +20,7 @@ import socket
 
 from shared.consumer import StreamConsumer
 from shared.logging_setup import setup_logging
-from shared.event_bus import STREAM_MAIL, EVENT_MAIL_VERIFICATION, EVENT_MAIL_WELCOME
+from shared.event_bus import STREAM_MAIL, EVENT_MAIL_VERIFICATION, EVENT_MAIL_WELCOME, EVENT_MAIL_SIFRE_SIFIRLAMA
 from workers.mail_worker import auth_client, mailer
 from workers.mail_worker.auth_client import CredentialNotFound
 from workers.mail_worker.config import settings
@@ -58,10 +58,22 @@ def _hos_geldin_maili(fields: dict) -> None:
     log.info("Hos geldin maili islendi: sub_id=%s", sub_id)
 
 
+def _sifirlama_maili(fields: dict) -> None:
+    """mail.sifre_sifirlama → {"email", "code"} (doğrulama koduyla aynı biçim)."""
+    email = fields.get("email")
+    code = fields.get("code")
+    if not email or not code:
+        log.warning("Eksik alanli sifirlama isi atlaniyor")
+        return
+    mailer.send_password_reset_email(email, code)
+    log.info("Sifre sifirlama maili islendi: %s", email)
+
+
 # İş türü → işleyici. Yeni mail türü eklemek = buraya bir satır.
 HANDLERS = {
     EVENT_MAIL_VERIFICATION: _dogrulama_maili,
     EVENT_MAIL_WELCOME: _hos_geldin_maili,
+    EVENT_MAIL_SIFRE_SIFIRLAMA: _sifirlama_maili,
 }
 
 
