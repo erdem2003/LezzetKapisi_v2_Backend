@@ -58,7 +58,7 @@ async def test_yanit_kota_bilgisi_tasir(chatbot_client, auth_header, cevap_ver, 
                                   headers=auth_header(str(uuid4())))
     assert r.status_code == 200, r.text
     kota = r.json()["kota"]
-    assert kota["limit"] == 10 and kota["kalan"] == 9   # 2026-12-01: saatte 10 soru
+    assert kota["limit"] == 4 and kota["kalan"] == 3   # 2026-12-05: saatte 4 soru
     assert 0 < kota["yenilenme_s"] <= 3600
 
 
