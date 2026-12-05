@@ -34,9 +34,10 @@ from services.chatbot import saglayici
 # --- #4 — chatbot uçlarında hız sınırı KRİTİK: her istek OpenAI'ye para harcıyor ---
 # NGINX'in IP limiti (5r/s burst) kimliksiz seli eler; bu katman TEK BİR HESABIN
 # faturayı şişirmesini engeller.
-# 2026-12-01 (kullanıcı kararı): 30 → 10. Hak bitince ödüllü reklamla +10 soru.
-SOHBET_KOTA, SOHBET_PENCERE = 10, 3600
-SOHBET_LIMITI = rate_limit("chatbot", limit=SOHBET_KOTA, window_s=SOHBET_PENCERE)   # 10 soru / saat
+# 2026-12-01 (kullanıcı kararı): 30 → 10. 2026-12-05 (kullanıcı kararı): 10 → 4.
+# Hak bitince ödüllü reklamla +10 soru.
+SOHBET_KOTA, SOHBET_PENCERE = 4, 3600
+SOHBET_LIMITI = rate_limit("chatbot", limit=SOHBET_KOTA, window_s=SOHBET_PENCERE)   # 4 soru / saat
 SES_LIMITI = rate_limit("transcribe", limit=20, window_s=3600)      # 20 ses kaydı / saat
 TTS_LIMITI = rate_limit("tts", limit=30, window_s=3600)             # 30 sesli yanıt / saat
 
