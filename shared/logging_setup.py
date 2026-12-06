@@ -221,6 +221,9 @@ class RequestIdMiddleware:
 def install_request_id(app, service: str = "") -> None:
     """FastAPI uygulamasına request-id middleware'ini takar (main.py'de tek satır)."""
     app.add_middleware(RequestIdMiddleware, service=service)
+    # Yanıt dili (Accept-Language): dili ayarlar, İngilizce isteklerde mesajları çevirir.
+    from shared.dil import DilMiddleware
+    app.add_middleware(DilMiddleware)
 
 
 def trace_headers() -> dict[str, str]:

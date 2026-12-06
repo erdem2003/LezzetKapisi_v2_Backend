@@ -17,6 +17,8 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
+from shared.dil import cevir, istek_dili
+
 from shared.auth_dep import CurrentUser, get_current_user, require_role
 from shared.internal_auth import require_internal_token
 from shared.ratelimit import kota_durumu, rate_limit
@@ -129,7 +131,7 @@ def _hata_siniflandir(e: Exception) -> "tuple[str, int, str]":
     çizileceğini seçer (hafiza/chef-v2.md §19); mesajlar eski istemci için aynı kaldı."""
     if isinstance(e, RuntimeError):
         # OPENAI_API_KEY yok gibi yapılandırma hataları — kullanıcının isteğinde sorun yok.
-        return "yapilandirma", 503, "Asistan şu an kullanılamıyor."
+        return "yapilandirma", 503, cevir("Asistan şu an kullanılamıyor.")
     try:
         import openai
         yogun = (openai.RateLimitError, openai.APITimeoutError,
@@ -137,8 +139,8 @@ def _hata_siniflandir(e: Exception) -> "tuple[str, int, str]":
     except ImportError:          # pragma: no cover — openai langchain_openai ile gelir
         yogun = ()
     if yogun and isinstance(e, yogun):
-        return "servis_yogun", 503, "Asistan şu an çok yoğun, birazdan tekrar dene."
-    return "genel", 502, "Asistan yanıt üretemedi."
+        return "servis_yogun", 503, cevir("Asistan şu an çok yoğun, birazdan tekrar dene.")
+    return "genel", 502, cevir("Asistan yanıt üretemedi.")
 
 
 async def _yanit(cevap: dict, sohbet_id: str, kullanici: str, hb: "dict | None" = None) -> PromptResponse:
@@ -403,7 +405,7 @@ async def acilis(
 
     if kaynak in _BILDIRIM:
         selam, cip = _BILDIRIM[kaynak]
-        return {"selam": selam, "alt": None, "ogun": None, "cipler": [cip, "Bana bir şey öner"]}
+        return {"selam": cevir(selam), "alt": None, "ogun": None, "cipler": [cip, "Bana bir şey öner"]}
     saat = datetime.now(timezone(timedelta(hours=3))).hour
     _, _, ogun, selam = next(o for o in _OGUN if o[0] <= (saat if saat >= 5 else saat + 24) < o[1])
     alt, cipler = None, ["Bana bir şey öner", "En ucuz yemekler"]
@@ -415,15 +417,16 @@ async def acilis(
             )
             acik = sum(1 for b in yakin if b.get("open_now"))
             firsat_sayisi = len(firsat.get("kampanyalar") or []) + len(firsat.get("cekilisler") or [])
-            parcalar = [f"2 km içinde {acik} açık yer"] if acik else []
+            en = istek_dili() == "en"
+            parcalar = [(f"{acik} open places within 2 km" if en else f"2 km içinde {acik} açık yer")] if acik else []
             if firsat_sayisi:
-                parcalar.append(f"{firsat_sayisi} fırsat")
+                parcalar.append(f"{firsat_sayisi} deals" if en else f"{firsat_sayisi} fırsat")
             alt = " · ".join(parcalar) or None
             cipler = (["Yakınımda ne var?"] + (["Fırsatlar"] if firsat_sayisi else [])
                       + (["Akşam planı yap"] if ogun == "akşam" else []) + ["Bana bir şey öner"])
         except Exception as e:  # noqa: BLE001 — açılış mesajı best-effort
             log.warning("acilis baglami alinamadi: %s", e)
-    return {"selam": selam, "alt": alt, "ogun": ogun, "cipler": cipler[:4]}
+    return {"selam": cevir(selam), "alt": alt, "ogun": ogun, "cipler": cipler[:4]}
 
 
 # ---------------------------------------------------------------------------

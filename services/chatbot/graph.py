@@ -247,8 +247,20 @@ def _sistem_mesaji(state: AgentState) -> SystemMessage:
     return SystemMessage(content=SISTEM_TALIMATI + (("\n\n" + ek) if ek else ""))
 
 
+_INGILIZCE_NOTU = (
+    "LANGUAGE: The user's app is set to English. Reply in natural English, even though the "
+    "instructions above are in Turkish and tool results may contain Turkish text. Keep "
+    "business names, dish names and addresses as they are (do not translate proper names)."
+)
+
+
 def _baglam_mesaji(state: AgentState) -> "SystemMessage | None":
     ek = _baglam_metni(state)
+    # Yanıt dili: uygulama İngilizceyse (Accept-Language) model İngilizce cevaplar.
+    # Sabit sistem mesajına DEĞİL bağlam mesajına eklenir — önek önbelleği bozulmasın.
+    from shared.dil import istek_dili
+    if istek_dili() == "en":
+        ek = (ek + chr(10) * 2 if ek else "") + _INGILIZCE_NOTU
     return SystemMessage(content=ek) if ek else None
 
 
