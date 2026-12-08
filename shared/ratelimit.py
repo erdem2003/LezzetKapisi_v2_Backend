@@ -86,10 +86,15 @@ async def kota_durumu(scope: str, sub: str, limit: int, window_s: int) -> "dict 
         key = _key(scope, sub)
         sayac = int(await client.get(key) or 0)
         ttl = await client.ttl(key)
+        # Ödül bonusu (kasa / reklam) ayrı bakiyede durur; ekranda "kalan" ile birlikte
+        # gösterilsin diye okunur. Bonus taban kota bitince harcanır (rate_limit).
+        bonus = int(await client.get(odul.bonus_key(scope, sub)) or 0)
     except Exception as e:
         log.warning("kota durumu okunamadi: %s", e)
         return None
-    return {"limit": limit, "kalan": max(limit - sayac, 0),
+    kalan = max(limit - sayac, 0)
+    bonus = max(bonus, 0)
+    return {"limit": limit, "kalan": kalan, "bonus": bonus, "toplam": kalan + bonus,
             "yenilenme_s": ttl if ttl and ttl > 0 else window_s}
 
 

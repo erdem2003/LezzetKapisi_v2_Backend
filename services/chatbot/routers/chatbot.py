@@ -27,7 +27,7 @@ from services.chatbot import graph as agent
 from services.chatbot import summary as ozetleyici
 from services.chatbot.config import settings
 from services.chatbot.schemas import (
-    PromptRequest, PromptResponse, SpeakRequest, TranscribeResponse,
+    KotaOut, PromptRequest, PromptResponse, SpeakRequest, TranscribeResponse,
 )
 from services.chatbot import kimlik
 from services.chatbot import hafiza, oturum
@@ -390,6 +390,15 @@ _BILDIRIM = {
     "cekilis": ("Çekilişin sonuçlandı. Sonucuna bakalım mı?", "Çekiliş sonucum"),
     "rezervasyon": ("Rezervasyonunla ilgili bir güncelleme var.", "Rezervasyonlarım"),
 }
+
+
+@router.get("/kota", response_model=KotaOut)
+async def kota(user: CurrentUser = Depends(get_current_user)) -> KotaOut:
+    """Chef başlığındaki soru sayacı: ekran açılınca, uygulamaya dönünce ve ödülden sonra
+    çağrılır. Sayacı ARTIRMAZ. Redis yoksa tam hak döner (fail-open, rate_limit ile aynı)."""
+    d = await kota_durumu("chatbot", user.user_id, SOHBET_KOTA, SOHBET_PENCERE)
+    return KotaOut(**(d or {"limit": SOHBET_KOTA, "kalan": SOHBET_KOTA, "bonus": 0,
+                            "toplam": SOHBET_KOTA, "yenilenme_s": SOHBET_PENCERE}))
 
 
 @router.get("/acilis")

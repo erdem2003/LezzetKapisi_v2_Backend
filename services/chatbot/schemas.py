@@ -68,8 +68,10 @@ class HafizaOut(BaseModel):
 
 class KotaOut(BaseModel):
     limit: int
-    kalan: int
+    kalan: int                 # bu saatlik pencerede kalan taban hak
     yenilenme_s: int
+    bonus: int = 0             # kasa / reklamla gelen ek hak (24 sa geçerli)
+    toplam: int = 0            # kalan + bonus — ekranda gösterilen sayı
 
 
 class TranscribeResponse(BaseModel):

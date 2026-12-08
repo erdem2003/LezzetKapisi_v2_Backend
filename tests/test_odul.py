@@ -104,12 +104,12 @@ async def test_talep_bonus_verir_ve_durum_artar(user_client, auth_header, cache_
     assert resp.status_code == 200
     veri = resp.json()
     assert veri["tur"] == "chatbot" and veri["verildi"] is True
-    assert veri["durum"]["chatbot"] == {"bonus": 10, "gunluk_kalan": None}
+    assert veri["durum"]["chatbot"] == {"bonus": 3, "gunluk_kalan": None}
     assert veri["durum"]["tts"]["bonus"] == 0
     assert veri["durum"]["istemci_talebi"] is True
 
     durum = (await user_client.get("/user-api/odul/durum", headers=auth_header(sub))).json()
-    assert durum["chatbot"]["bonus"] == 10
+    assert durum["chatbot"]["bonus"] == 3
 
 
 async def test_ayni_islem_id_ikinci_kez_verilmez(user_client, auth_header, cache_acik, talep_acik):
@@ -123,7 +123,7 @@ async def test_ayni_islem_id_ikinci_kez_verilmez(user_client, auth_header, cache
 
 
 async def test_gunluk_sinir_yok_istedigi_kadar_izler(user_client, auth_header, cache_acik, talep_acik):
-    """Günlük tavan kaldırıldı: 8 reklam = 8 ödül (+80 soru). Her gösterim ayrı işlem kimliği."""
+    """Günlük tavan kaldırıldı: 8 reklam = 8 ödül (+24 soru). Her gösterim ayrı işlem kimliği."""
     sub = uuid4()
     for _ in range(8):
         r = await user_client.post("/user-api/odul/talep", json=_talep("chatbot"),
@@ -131,7 +131,7 @@ async def test_gunluk_sinir_yok_istedigi_kadar_izler(user_client, auth_header, c
         assert r.status_code == 200 and r.json()["verildi"] is True
 
     durum = (await user_client.get("/user-api/odul/durum", headers=auth_header(sub))).json()
-    assert durum["chatbot"] == {"bonus": 80, "gunluk_kalan": None}
+    assert durum["chatbot"] == {"bonus": 24, "gunluk_kalan": None}
 
 
 async def test_kasa_tekrar_tekrar_acilir(user_client, auth_header, cache_acik, talep_acik):
@@ -227,7 +227,7 @@ async def test_ssv_gecerli_imza_hak_verir_ve_idempotent(user_client, auth_header
     assert ikinci.status_code == 200 and ikinci.json() == {"verildi": False}
 
     durum = (await user_client.get("/user-api/odul/durum", headers=auth_header(sub))).json()
-    assert durum["chatbot"] == {"bonus": 10, "gunluk_kalan": None}
+    assert durum["chatbot"] == {"bonus": 3, "gunluk_kalan": None}
 
 
 async def test_ssv_oynanmis_sorgu_400(user_client, auth_header, cache_acik, ssv_anahtari):
@@ -297,14 +297,14 @@ async def test_sinir_asilinca_bonus_harcanir_yoksa_429_odul_mumkun(auth_header, 
         assert red.headers.get("X-Odul-Mumkun") == "1"
         assert red.json()["detail"] == "Çok fazla istek gönderdin, lütfen biraz bekle."
 
-        # Reklam izlendi → +10; sınır hâlâ aşılı ama istek bonustan geçer.
+        # Reklam izlendi → +3; sınır hâlâ aşılı ama istek bonustan geçer.
         assert await odul.hak_ver(str(sub), "chatbot", None, "rl-bonus-islem-1") is True
         gecti = await c.get("/sohbet", headers=h)
         assert gecti.status_code == 200
-        assert gecti.headers.get("X-Odul-Bonus") == "9"
+        assert gecti.headers.get("X-Odul-Bonus") == "2"
 
         durum = await odul.durum(str(sub))
-        assert durum["chatbot"]["bonus"] == 9
+        assert durum["chatbot"]["bonus"] == 2
 
         # Ödül desteklemeyen scope: 429'da X-Odul-Mumkun YOK (mobil boşuna reklam önermesin).
         await c.get("/yorum", headers=h)

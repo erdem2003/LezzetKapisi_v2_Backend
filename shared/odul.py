@@ -58,7 +58,7 @@ BONUS_KAPSAMLARI = ("chatbot", "tts", "foto_ara", "karar_create")
 
 # Hangi tür hangi kapsama kaç kredi yükler.
 _BONUS_MIKTARI: dict[str, dict[str, int]] = {
-    "chatbot": {"chatbot": 10},
+    "chatbot": {"chatbot": 3},            # 2026-12-07: reklam +3 soru (kasa +5)
     "tts": {"tts": 10},
     "gunluk_kasa": {"chatbot": 5, "tts": 5},
     "foto_ara": {"foto_ara": 5},          # fotoğrafla yemek tanıma: +5 deneme

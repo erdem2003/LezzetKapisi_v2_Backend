@@ -60,6 +60,19 @@ async def test_yanit_kota_bilgisi_tasir(chatbot_client, auth_header, cevap_ver, 
     kota = r.json()["kota"]
     assert kota["limit"] == 4 and kota["kalan"] == 3   # 2026-12-05: saatte 4 soru
     assert 0 < kota["yenilenme_s"] <= 3600
+    assert kota["bonus"] == 0 and kota["toplam"] == 3
+
+
+async def test_kota_ucu_bonusu_toplama_katar(chatbot_client, auth_header, cache_acik):
+    """Kasa / reklam bonusu Chef başlığındaki sayıya eklenir (2026-12-07 tutarsızlık düzeltmesi)."""
+    from uuid import uuid4
+    from shared import odul
+    sub = uuid4()
+    await cache_acik.set(odul.bonus_key("chatbot", str(sub)), 5)
+    r = await chatbot_client.get("/chatbot/kota", headers=auth_header(sub))
+    assert r.status_code == 200
+    k = r.json()
+    assert k["limit"] == 4 and k["kalan"] == 4 and k["bonus"] == 5 and k["toplam"] == 9
 
 
 async def test_kota_dolunca_429_kod_ve_gercek_bekleme(chatbot_client, auth_header, cevap_ver, cache_acik):
