@@ -1,0 +1,4 @@
+# İndirilen ham setler ve birleşik çıktı repoya girmez (onlarca bin görsel, GB'lar).
+ham/
+birlesik/
+__pycache__/

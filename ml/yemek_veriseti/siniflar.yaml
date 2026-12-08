@@ -1,0 +1,40 @@
+# Hedef sınıflar — v1 (34 sınıf).
+# SIRA KUTSALDIR: YOLO sınıf indeksi = listedeki sıra (0'dan), food_id = indeks + 1.
+# 1–22 mevcut best.pt ile birebir aynı (menu_db.food_categories bunlara bağlı).
+# Yeni sınıf her zaman SONA eklenir; asla araya ekleme, silme, yeniden sıralama yapma.
+siniflar:
+  - patates_kizartmasi   # 1
+  - bulgur_pilavi        # 2
+  - balik                # 3
+  - gozleme              # 4
+  - hamburger            # 5
+  - iskender             # 6
+  - karniyarik           # 7
+  - kisir                # 8
+  - kofte                # 9
+  - kumpir               # 10
+  - kunefe               # 11
+  - kuru_fasulye         # 12
+  - lahmacun             # 13
+  - manti                # 14
+  - menemen              # 15
+  - mihlama              # 16
+  - pide                 # 17
+  - pirinc_pilav         # 18
+  - pizza                # 19
+  - sekerpare            # 20
+  - tulumba_tatlisi      # 21
+  - yaprak_sarma         # 22
+  # ---- v1 eklemeleri ----
+  - tavuk_doner          # 23
+  - et_doner             # 24
+  - cig_kofte            # 25
+  - adana_kebap          # 26
+  - mercimek_corbasi     # 27
+  - tantuni              # 28
+  - baklava              # 29
+  - waffle               # 30
+  - tavuk_kanat          # 31
+  - sushi                # 32
+  - makarna              # 33
+  - salata               # 34

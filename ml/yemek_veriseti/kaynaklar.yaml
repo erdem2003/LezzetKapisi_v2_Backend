@@ -1,0 +1,67 @@
+# Kaynak veri setleri. Hepsi Roboflow Universe, nesne tespiti, CC BY 4.0
+# (lisans gereği kaynak gösterilmeli — README'deki atıf listesi).
+#
+# tur: universe -> indir.py Roboflow SDK ile YOLOv8 formatında indirir
+# tur: yerel    -> klasör zaten diskte (ör. eski food-8 seti); indir.py atlar
+kaynaklar:
+  - ad: poloplus
+    tur: universe
+    workspace: poloplus
+    proje: food-detection-ggdes
+    surum: 1
+    not: "6.7k görsel, 28 sınıf — döner/kebapçı menüsü"
+
+  - ad: yemek_tanima
+    tur: universe
+    workspace: yemektanima
+    proje: yemek_tanima-mxo08
+    surum: 2
+    not: "5.7k görsel, 39 sınıf — tantuni, künefe, pide çeşitleri"
+
+  - ad: food_detection_3
+    tur: universe
+    workspace: bitirmedeneme
+    proje: food-detection_3
+    surum: 1
+    not: "6.6k görsel, 15 sınıf — lahmacun, pide, çorbalar"
+
+  - ad: abdulrahman
+    tur: universe
+    workspace: abdulrahman-5zzoy
+    proje: food-detection-b5zgs
+    surum: 4
+    not: "3k görsel, 19 sınıf — food_detection_3 ile kopya olabilir (birleştirmede ayıklanır)"
+
+  - ad: turk15
+    tur: universe
+    workspace: trk15
+    proje: turk-15-gb2g6
+    surum: 4
+    not: "7k görsel, 15 sınıf — mantı, kebap, yaprak sarma, kısır, kuru fasulye"
+
+  - ad: tubitak
+    tur: universe
+    workspace: tubitak-wgw7f
+    proje: food-guqq1
+    surum: 11
+    not: "7.4k görsel, 48 sınıf — mevcut sınıflara ek veri (gözleme, karnıyarık, kısır...)"
+
+  - ad: smarton
+    tur: universe
+    workspace: ksy-u4uwm
+    proje: 2025-bounding-boxing
+    surum: 6
+    not: "5k görsel, 46 sınıf — dünya mutfağı: waffle, tavuk kanat, sushi, makarna, salata"
+
+  - ad: salih_doner
+    tur: universe
+    workspace: salih-nan
+    proje: burger-fyla2
+    surum: 4
+    not: "2.5k görsel, 10 sınıf — döner, burger, pizza"
+
+  # Eski modelin (best.pt) eğitildiği set. Colab/Drive'da: BitirmeProjemiz/food-8
+  # İndirip ham/food8/ altına koy (içinde data.yaml + train/valid/test olmalı).
+  - ad: food8
+    tur: yerel
+    not: "Mevcut 22 sınıfın asıl verisi — mutlaka dahil edilmeli, yoksa model eskileri unutur"

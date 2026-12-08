@@ -1,0 +1,89 @@
+# Kaynak etiket -> hedef sınıf eşlemesi.
+#
+# Anahtarlar NORMALİZE edilmiş adlardır: küçük harf, Türkçe karakterler ASCII'ye
+# (ç->c, ğ->g, ı->i, İ->i, ö->o, ş->s, ü->u), boşluk ve tire -> alt çizgi.
+# Böylece "Servis Döner", "Servis Doner", "servis-doner" hepsi `servis_doner` olur.
+#
+# Burada OLMAYAN bir etiketin kutuları atılır (ayran, çay, ekmek, su gibi).
+# `null` = bilerek atılıyor (belirsiz ya da hedef dışı).
+# analiz.py, eşlenmemiş tüm etiketleri sayılarıyla listeler -> bu dosyayı ona göre tamamla.
+
+genel:
+  # --- mevcut 22 sınıf ---
+  patates_kizartmasi: patates_kizartmasi
+  french_fries: patates_kizartmasi
+  fries: patates_kizartmasi
+  bulgur_pilavi: bulgur_pilavi
+  balik: balik
+  fried_fish: balik
+  hamsi: balik
+  hamsi_tava: balik
+  gozleme: gozleme
+  hamburger: hamburger
+  burger: hamburger
+  iskender: iskender
+  et_iskender: iskender
+  karniyarik: karniyarik
+  kisir: kisir
+  kofte: kofte
+  izgara_kofte: kofte
+  kumpir: kumpir
+  kunefe: kunefe
+  kuru_fasulye: kuru_fasulye
+  lahmacun: lahmacun
+  manti: manti
+  menemen: menemen
+  mihlama: mihlama
+  pide: pide
+  kasarli_pide: pide
+  kiymali_pide: pide
+  kusbasili_pide: pide
+  karisik_pide: pide
+  sucuklu_pide: pide
+  pirinc_pilav: pirinc_pilav
+  pirinc_pilavi: pirinc_pilav
+  pizza: pizza
+  sekerpare: sekerpare
+  tulumba: tulumba_tatlisi
+  tulumba_tatlisi: tulumba_tatlisi
+  yaprak_sarma: yaprak_sarma
+
+  # --- v1 yeni sınıflar ---
+  servis_tavuk_doner: tavuk_doner
+  tavuk_doner: tavuk_doner
+  servis_doner: et_doner
+  et_doner: et_doner
+  cig_kofte: cig_kofte
+  cigkofte: cig_kofte
+  adana_kebap: adana_kebap
+  adana_kebabi: adana_kebap
+  mercimek_corbasi: mercimek_corbasi
+  ekmek_arasi_et_tantuni: tantuni
+  ekemk_arasi_et_tantuni: tantuni      # kaynaktaki yazım hatası
+  ekmek_arasi_tavuk_tantuni: tantuni
+  baklava: baklava
+  waffle: waffle
+  waffles: waffle
+  chicken_wing: tavuk_kanat
+  chicken_wings: tavuk_kanat
+  sushi: sushi
+  makarna: makarna
+  pasta: makarna
+  carbonara_spaghetti: makarna
+  spaghetti_carbonara: makarna
+  spaghetti_bolognese: makarna
+  coban_salata: salata
+  coban_salatasi: salata
+  caesar_salad: salata
+  greek_salad: salata
+
+  # --- bilerek atılanlar (belirsiz) ---
+  kebap: null          # hangi kebap olduğu belli değil; adana ile karışır
+  kebab: null
+  izmir_koftesi: null  # soslu fırın yemeği, ızgara köfteyle aynı sınıf olmamalı
+  kir_pidesi: null     # ekmek benzeri, kapalı pide değil
+
+# Kaynağa özel istisnalar (genel eşlemeyi ezer).
+kaynak_ozel:
+  salih_doner:
+    doner: null        # Orta Asya dürümü; tavuk mu et mi belli değil -> sadece burger/pizza alınır
