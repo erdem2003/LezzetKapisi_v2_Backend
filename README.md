@@ -9,12 +9,141 @@ Kullanıcıların **işletmeleri ve yemekleri** yıldızla puanladığı, yoruml
 > Amacı keşif ve objektif değerlendirmedir.
 
 Bartın Üniversitesi Bilgisayar Mühendisliği bitirme projesi.
-Mobil istemci ayrı repoda (Kotlin + Jetpack Compose).
+Mobil istemci ayrı repoda: [LezzetKapisi_v2_Mobil](https://github.com/erdem2003/LezzetKapisi_v2_Mobil) (Kotlin + Jetpack Compose).
+
+## Bir bakışta
+
+| | |
+|---|---|
+| **Mimari** | 9 FastAPI mikroservisi + NGINX API Gateway + 7 event-driven worker |
+| **Veri** | PostgreSQL 16 + PostGIS, **database-per-service**, ham SQL (`asyncpg`), 52 versiyonlu migration |
+| **Asenkron iş** | Redis Streams + Consumer Group, retry ve **DLQ** |
+| **Yapay zekâ** | LangGraph ajanı + RAG (Chef), Türkçe BERT yorum analizi, YOLO yemek tanıma |
+| **Güvenlik** | JWT + refresh rotation ve çalıntı tespiti, internal token, kullanıcı başına hız sınırı, KVKK silme |
+| **Gözlemlenebilirlik** | Prometheus + Grafana, OpenTelemetry, yapılandırılmış loglar |
+| **Kalite** | ~670 otomatik test (gerçek PostgreSQL ve Redis'e karşı), GitHub Actions CI |
+| **Dağıtım** | Docker Compose (yerel), Kubernetes manifest'leri (GKE), Render + Vercel (ücretsiz canlı ortam) |
+
+---
+
+## Mimari kararlar ve gerekçeleri
+
+Bu bölüm "ne kullanıldı" sorusundan çok **"neden"** sorusunu cevaplar. Her kararın
+karşılığında bir bedel ödendi; bedeli de yazıldı.
+
+### 1. Neden mikroservis?
+Projenin v1 sürümü 7 FastAPI uygulamasının **tek bir ortak Firestore** veritabanını
+paylaştığı bir yapıydı: servisler ayrıydı ama veri ayrı değildi, biri şemayı değiştirince
+diğeri kırılıyordu. v2'de amaç her alanın (kimlik, işletme, menü, mesajlaşma, yapay zekâ)
+**bağımsız dağıtılabilmesi ve ölçeklenebilmesiydi**. Somut faydası: torch ve 470 MB model
+ağırlığı taşıyan NLP/YOLO servisleri ayrı imajda durur, giriş yapan kullanıcının yolundaki
+auth servisi hafif kalır; yapay zekâ servisi çökse bile giriş, puanlama ve yorum çalışır.
+
+*Bedel:* servisler arası veri birleştirme (JOIN) yapılamaz, ağ çağrısı ve dağıtık hata
+yönetimi gerekir. Bu bedel aşağıdaki kararlarla yönetildi.
+
+### 2. Neden database-per-service?
+Ortak veritabanı, mikroservisi "ağ üzerinden konuşan monolit"e çevirir. Her servis yalnızca
+kendi veritabanına yazar; başka servisin verisine ihtiyaç duyan, onun `internal` HTTP ucunu
+çağırır. Chatbot başlangıçta salt okunur bir rolle doğrudan SQL okuyordu; bir mimari
+denetimde kural ihlali olarak işaretlendi ve HTTP'ye taşındı, rol veritabanından silindi.
+
+### 3. Neden ORM yerine ham SQL + `asyncpg`?
+Sorguların önemli kısmı PostGIS mesafe hesapları (`ST_DWithin`), pencere fonksiyonları ve
+`UPSERT` içeriyor. ORM bunları ya desteklemiyor ya da okunması zor bir soyutlamanın arkasına
+saklıyor. `asyncpg`, Python'daki en hızlı PostgreSQL sürücülerinden biri ve FastAPI'nin
+async yapısıyla doğal çalışıyor. Şema da kodun değil **versiyonlu `.sql` migration**'ların
+(dbmate) işi: her değişiklik geri alınabilir (`migrate:down`).
+
+### 4. Neden PostgreSQL + PostGIS?
+"Yakınımdaki en iyi dönerci" bir mesafe sorgusudur. v1'de yalnızca il (plaka) tutuluyordu.
+PostGIS'in `geography` tipi ve uzamsal indeksi bu sorguyu veritabanında, metre hassasiyetiyle
+ve hızlı yapar. Yerinde yorum doğrulaması (kullanıcı gerçekten işletmede mi) da aynı altyapıyı kullanır.
+
+### 5. Neden FastAPI?
+Yapay zekâ ekosistemi (PyTorch, Transformers, LangGraph) Python'da. Backend'i başka dilde
+yazmak, model servisleri için ikinci bir dil ve araç zinciri demekti. FastAPI async desteği,
+Pydantic ile otomatik doğrulama ve her servis için kendiliğinden üretilen **OpenAPI**
+şeması sağlıyor.
+
+### 6. Neden API Gateway?
+Mobil uygulama servis portlarını bilmemeli: aksi hâlde her servis taşındığında uygulamanın
+yeniden yayınlanması gerekir. NGINX tek giriş noktası olarak yönlendirme, hız sınırı ve
+**`/*/internal/*` uçlarının dışarıya tek regex ile kapatılmasını** üstlenir. Uygulama
+servislerinin hiçbirinde port yayınlanmaz; dışarı açılan tek kapı gateway'dir.
+
+### 7. Neden cronjob yerine event-driven (Redis Streams)?
+v1'de ortalama puan **5 dakikada bir tüm koleksiyonu tarayan** bir cronjob ile
+hesaplanıyordu: veri 5 dakika eskiydi ve hiçbir şey değişmese de tarama yapılıyordu.
+v2'de yıldız verilince servis kuyruğa yalnızca `{source, target_id}` bırakır ve hemen
+cevap döner; worker milisaniyeler içinde ortalamayı **sıfırdan** yeniden hesaplatır.
+Event değeri değil hedefi taşıdığı için aynı event iki kez işlense de sonuç bozulmaz (idempotent).
+
+Kafka/RabbitMQ yerine Redis Streams seçildi: proje zaten Redis kullanıyordu, Streams
+Consumer Group ve teslim sayacı (PEL) ile ihtiyaç duyulan "en az bir kez teslim + yeniden
+deneme" garantisini veriyor. Ek bir altyapı bileşeni işletmek bu ölçekte gereksizdi.
+
+### 8. Neden iki ayrı Redis?
+Cache `allkeys-lru` ister (yer dolunca eskiyi at), kuyruk `noeviction` + AOF ister (hiçbir
+işi atma). Tek Redis'te cache baskısı kuyruktaki doğrulama mailini silebilirdi. Bu yüzden
+roller ayrıldı.
+
+### 9. Neden DLQ?
+Kalıcı hata veren bir iş tekrar denenerek düzelmez; sonsuza kadar denenirse kuyruğu
+tıkar. 5 başarısız teslimden sonra iş `stream:*:dlq`'ya taşınır, silinmez; hata bilgisiyle
+kenara alınır ve düzeltildikten sonra yeniden işlenebilir.
+
+### 10. Neden kendi JWT'miz (Firebase Auth değil)?
+Firebase Auth kimliği bir dış sağlayıcıya bağlıyordu; rol (kullanıcı/işletme/admin),
+hesap silme ve oturum iptali gibi kurallar istemci tarafına kayıyordu. v2'de kısa ömürlü
+access token (15 dk) + veritabanında **hash'i** tutulan refresh token (30 gün) kullanılır.
+Refresh token her kullanımda döndürülür; harcanmış bir token tekrar gelirse bu çalıntı
+kabul edilir ve kullanıcının tüm oturumları kapatılır. Google ile giriş de desteklenir:
+Google'ın kimlik jetonu sunucuda doğrulanır, sonrasında yine kendi JWT'miz verilir.
+
+### 11. Neden Chef için LangGraph + RAG?
+Kullanıcı soruları iki türlü: uygulama hakkında ("projeyi kim geliştirdi") ve canlı veri
+hakkında ("Bartın'da en ucuz lahmacun"). İlki belgelerden, ikincisi veritabanından gelir.
+v1'de bir benzerlik eşiği soruyu ikisinden birine yönlendiriyordu; ölçümde eşiğin bu iki
+türü güvenilir ayıramadığı görüldü. v2'de belgeler modele **bağlam** olarak verilir, veri
+gerekiyorsa model 33 tool'dan birini çağırır. LangGraph bu döngüyü (RAG → model → tool →
+model → cevap) açık bir durum grafiği olarak tanımlamayı sağlar. Cevaplar **SSE** ile akış
+hâlinde gönderilir.
+
+Sohbet modeli tek sağlayıcıya bağlı değil: **Gemini → Groq → OpenAI** sırasıyla denenir,
+kota (429) veya hata alan sağlayıcı geçici olarak atlanır. Böylece ücretsiz kotalar
+öncelikli kullanılır ve bir sağlayıcının kesintisi Chef'i durdurmaz.
+
+### 12. Neden Türkçe BERT ve YOLO kendi sunucumuzda?
+Yorumların her biri için ücretli bir LLM çağırmak hem pahalı hem yavaş olurdu.
+`dbmdz/bert-base-turkish-cased` üzerine eğitilen çok etiketli sınıflandırıcı yorumdan
+hijyen, porsiyon, fiyat problemi gibi 8 etiket çıkarır ve kuyruktan asenkron çalışır.
+YOLO, yüklenen yemek fotoğrafından kategori önerir ve "fotoğrafla arama"yı besler.
+
+### 13. Neden çekilişte commit-reveal + drand?
+İşletme çekilişinde "sonuç önceden ayarlandı mı?" sorusu güven sorunudur. Çekiliş açılırken
+gizli tohumun **hash'i** yayınlanır (commit), çekilişte tohum açıklanır (reveal) ve herkes
+kazananı yeniden hesaplayabilir. Platformun bile sonucu önceden hesaplayamaması için tohum,
+taahhüt anında henüz üretilmemiş bir **drand** (League of Entropy) kamusal rastgelelik
+turuyla karıştırılır.
+
+### 14. Neden üç dağıtım hedefi?
+- **Docker Compose** yerel geliştirme içindir; ağır yapay zekâ servisleri `profiles:` ile
+  isteğe bağlıdır, çekirdek ~410 MB RAM ile döner.
+- **Kubernetes (GKE)** manifest'leri üretim hedefidir: servis başına Deployment, HPA,
+  migrate Job, Secret şablonu.
+- **Render + Vercel** ücretsiz canlı ortamdır. Ücretsiz planda arka plan worker'ı olmadığı
+  için worker'lar, event'i üreten servisin sürecinde thread olarak çalışır
+  (`shared/embedded_workers.py`); worker kodu değişmez. Gateway olarak NGINX yerine
+  Vercel rewrite'ları kullanılır, böylece uyuyan servislerin önüne ikinci bir soğuk açılış eklenmez.
+
+Aynı kod üç ortamda da çalışır; fark yalnızca ortam değişkenlerindedir. **Kodda sabit IP yoktur.**
 
 ---
 
 ## İçindekiler
 
+- [Mimari kararlar ve gerekçeleri](#mimari-kararlar-ve-gerekçeleri)
 - [Genel mimari](#genel-mimari)
 - [Servisler](#servisler)
 - [Veri: database-per-service](#veri-database-per-service)
@@ -106,7 +235,8 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | **Menu** | 8005 | 26 | Yemek CRUD, yıldız, **fiyat/performans**, yorum, **zam takibi · fiyat endeksi · haftalık F/P şampiyonları · fotoğrafla arama** | `menu_db` |
 | **User** | 8006 | 9 | Kullanıcı profili, **favoriler** | `user_db` |
 | **NLP** | 8007 | 1 | Türkçe BERT çok-etiketli yorum sınıflandırma | — |
-| **Chatbot** | 8008 | 3 | LangGraph agent + RAG + 33 tool, **yorum özeti üretimi** | *(kendi DB'si yok — business/menu'yü internal HTTP ile okur)* |
+| **Chatbot** | 8008 | — | LangGraph agent + RAG + 33 tool, SSE akış, sesli soru/okuma, **yorum özeti üretimi** | *(kendi DB'si yok — business/menu'yü internal HTTP ile okur)* |
+| **Message** | — | — | Arkadaşlık, birebir sohbet (**WebSocket**), Redis Pub/Sub ile replikalar arası duyuru | kendi DB'si |
 
 <sub>* Geliştirme portları. Konteynerde hepsi **8000** dinler; dışarı açılan tek port gateway'inkidir.</sub>
 
@@ -118,6 +248,9 @@ Worker'lar bile veriyi doğrudan değiştirmez — sahibinin `internal` HTTP ucu
 | **NLP Worker** | `stream:comment` | BERT ile 8 etiket çıkarır, `labels` sayaçlarını güncelletir |
 | **Mail Worker** | `stream:mail` | Doğrulama kodu ve hoş geldin e-postasını gönderir |
 | **Account Worker** | `stream:account_deleted` | Hesap silinince her servisin internal silme ucunu çağırır (KVKK) |
+| **Push Worker** | `stream:push` | FCM ile push bildirimi gönderir |
+| **Audit Worker** | `stream:audit` | Üç serviste verilen admin kararlarını tek yazıcı olarak denetim kaydına yazdırır |
+| **Çekiliş Worker** | Redis ZSET zamanlayıcı | Süresi dolan çekilişlerin çekimini tetikler |
 
 ---
 
@@ -161,7 +294,7 @@ graph LR
 Oynak sayaçlar (ortalama, yorum sayısı, tıklama) ayrı tabloda tutulur — profil
 satırı sık güncellenmez, cache'i boşuna düşmez.
 
-35 migration dosyası, `-- migrate:up` / `-- migrate:down` blokları ile
+52 migration dosyası, `-- migrate:up` / `-- migrate:down` blokları ile
 (**dbmate** formatı; ORM yok, tüm sorgular ham SQL + `asyncpg`).
 
 ---
@@ -354,7 +487,7 @@ database-per-service ihlali olarak işaretledi, F3'te HTTP'ye taşındı, F4'te
 ```mermaid
 graph LR
     S(["Soru"]) --> RAG["rag_check<br/>Chroma'dan ilgili belgeler"]
-    RAG --> MODEL["model<br/>gpt-4o-mini + 33 tool"]
+    RAG --> MODEL["model<br/>Gemini → Groq → OpenAI<br/>+ 33 tool"]
     MODEL -->|tool istedi| TOOLS["tools<br/>SQL çalıştır"]
     TOOLS --> MODEL
     MODEL -->|tool istemedi| RESP["response_generator<br/>doğal Türkçe"]
@@ -395,7 +528,7 @@ Ses desteği: `/chatbot/transcribe` (Whisper) — mikrofonla soru sorma.
 |---|---|---|
 | **Türkçe BERT** (`dbmdz/bert-base-turkish-cased`) | NLP Service | Yorumdan 8 etiket: hijyen, kurye, kötü lezzet, porsiyon, eksik ürün, fiyat problemi, genel olumlu, belirsiz. Eşik 0.5 |
 | **YOLO** | Food Classification | Yemek fotoğrafından kategori önerisi (`conf > 0.5`) |
-| **gpt-4o-mini + Chroma** | Chatbot | Agent + RAG |
+| **Gemini / Groq / OpenAI + Chroma** | Chatbot | Agent + RAG (sağlayıcı sırası, kota dolunca sıradakine geçer) |
 
 Model ağırlıkları (473 MB) **repoda değildir**; imaj derlenirken eklenir.
 
@@ -525,7 +658,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**293 test · %76 kapsam.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
+**~670 test.** Gerçek şema üzerinde, ayrı `*_test_db` veritabanlarında çalışır —
 geliştirme verisine dokunmaz (DSN'in `_test_db` ile bittiğini doğrulayan bir
 güvenlik kilidi vardır).
 
@@ -569,7 +702,7 @@ güvenlik kilidi vardır).
 ├── scripts/
 │   ├── dlq.py          DLQ inceleme aracı
 │   └── openapi.py      OpenAPI şemalarını dosyaya döker (#F5)
-└── tests/              293 test
+└── tests/              ~670 test
 ```
 
 Her servisin kendi `requirements.txt` ve `Dockerfile`'ı vardır — NLP'nin torch'u
@@ -594,10 +727,13 @@ Her serviste katmanlar: `router → deps(JWT) → repository(ham SQL) → Postgr
 | Kimlik | JWT (`python-jose`) · `bcrypt` |
 | E-posta | `smtplib` (Mail Worker üzerinden asenkron) |
 | Nesne depolama | Google Cloud Storage |
-| AI | PyTorch · HuggingFace Transformers · Ultralytics YOLO · LangGraph · Chroma · OpenAI |
+| AI | PyTorch · HuggingFace Transformers · Ultralytics YOLO · LangGraph · Chroma · Gemini · Groq · OpenAI (Whisper, embedding) |
+| Gerçek zamanlı | WebSocket (mesajlaşma) · SSE (Chef akışı) · Redis Pub/Sub |
+| Gözlemlenebilirlik | Prometheus · Grafana · OpenTelemetry |
+| CI | GitHub Actions (PostGIS + Redis servisleriyle test, imaj derleme) |
 | Gateway | NGINX |
 | Container | Docker (servis başına ayrı imaj, multi-stage, non-root) |
-| Hedef ortam | Google Kubernetes Engine |
+| Hedef ortam | Google Kubernetes Engine · canlı: Render + Vercel |
 
 ---
 
@@ -610,5 +746,5 @@ Her serviste katmanlar: `router → deps(JWT) → repository(ham SQL) → Postgr
 | Zamanlı işler | 2 cronjob, **5 dakikada bir tüm koleksiyonu tara** | Redis Streams, event-driven |
 | Cache | yok | Redis (cache-aside + event invalidation) |
 | Konum | yalnızca il (plaka) | PostGIS — yakınlık sorguları, mesafe |
-| Mimari | 7 FastAPI + **ortak** Firestore | 8 servis + gateway + 6 worker, bağımsız DB |
+| Mimari | 7 FastAPI + **ortak** Firestore | 9 servis + gateway + 7 worker, bağımsız DB |
 | Adresler | kod içinde sabit IP | K8s Service DNS + env |
